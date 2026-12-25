@@ -35,6 +35,17 @@ describe('Profile', () => {
     expect(page.all('saved')).toHaveLength(0); // Changed since it was saved.
   });
 
+  it('does not say saved beside a number changed while it was saving', async () => {
+    let finish = (): void => undefined;
+    const saveProfile = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }), saveProfile });
+    await page.click('save-profile');
+    await page.fill('max-swell', '1.4');
+    finish();
+    await page.settle();
+    expect(page.all('saved')).toHaveLength(0);
+  });
+
   it('refuses a range that is upside down or not a number, without saving', async () => {
     const saveProfile = saved();
     const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }), saveProfile });
