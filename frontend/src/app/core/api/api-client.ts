@@ -1,0 +1,104 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import type {
+  BestPlaces,
+  ConditionsResult,
+  Location,
+  LocationCheck,
+  LocationInput,
+  LocationWithSpots,
+  Rating,
+  RatingInput,
+  Spot,
+  SpotInput,
+} from '@surftracker/surf-core';
+import { firstValueFrom, type Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+
+/** For a PATCH: null clears an optional field, and a field left out stays as it is. */
+export type Patch<T> = { [K in keyof T]?: T[K] | null };
+
+const url = (...parts: string[]): string => [environment.apiBaseUrl, ...parts.map(encodeURIComponent)].join('/');
+
+/** The surftracker API. Failures reject with an HttpErrorResponse: show them with `errorText`. */
+@Injectable({ providedIn: 'root' })
+export class ApiClient {
+  private readonly http = inject(HttpClient);
+
+  private readonly once = <T>(reply: Observable<T>): Promise<T> => firstValueFrom(reply);
+
+  async locations(): Promise<LocationWithSpots[]> {
+    return (await this.once(this.http.get<{ locations: LocationWithSpots[] }>(url('locations')))).locations;
+  }
+  addLocation(input: LocationInput): Promise<Location> {
+    return this.once(this.http.post<Location>(url('locations'), input));
+  }
+  changeLocation(id: string, patch: Patch<LocationInput>): Promise<Location> {
+    return this.once(this.http.patch<Location>(url('locations', id), patch));
+  }
+  /** Without `confirm`, a location that has ratings answers 409: see `ratingCountToConfirm`. */
+  async deleteLocation(id: string, confirm: boolean): Promise<void> {
+    await this.once(this.http.delete(url('locations', id), { params: confirm ? { confirm } : {} }));
+  }
+
+  addSpot(locationId: string, input: SpotInput): Promise<Spot> {
+    return this.once(this.http.post<Spot>(url('locations', locationId, 'spots'), input));
+  }
+  changeSpot(id: string, patch: Patch<SpotInput>): Promise<Spot> {
+    return this.once(this.http.patch<Spot>(url('spots', id), patch));
+  }
+  /** As for `deleteLocation`. */
+  async deleteSpot(id: string, confirm: boolean): Promise<void> {
+    await this.once(this.http.delete(url('spots', id), { params: confirm ? { confirm } : {} }));
+  }
+
+  async ratings(): Promise<Rating[]> {
+    return (await this.once(this.http.get<{ ratings: Rating[] }>(url('ratings')))).ratings;
+  }
+  addRating(input: RatingInput): Promise<Rating> {
+    return this.once(this.http.post<Rating>(url('ratings'), input));
+  }
+  changeRating(id: string, patch: Patch<RatingInput>): Promise<Rating> {
+    return this.once(this.http.patch<Rating>(url('ratings', id), patch));
+  }
+  async deleteRating(id: string): Promise<void> {
+    await this.once(this.http.delete(url('ratings', id)));
+  }
+
+  conditions(spotId: string, at: string): Promise<ConditionsResult> {
+    return this.once(this.http.get<ConditionsResult>(url('conditions'), { params: { spotId, at } }));
+  }
+  check(locationId: string, at: string): Promise<LocationCheck> {
+    return this.once(this.http.get<LocationCheck>(url('locations', locationId, 'check'), { params: { at } }));
+  }
+  best(date: string): Promise<BestPlaces> {
+    return this.once(this.http.get<BestPlaces>(url('best'), { params: { date } }));
+  }
+}
+
+interface ErrorBody {
+  error?: string;
+  message?: string;
+  ratingCount?: number;
+}
+const bodyOf = (err: HttpErrorResponse): ErrorBody => (typeof err.error === 'object' && err.error !== null ? (err.error as ErrorBody) : {});
+
+/** The number of ratings that would go too, when a delete was refused until the person confirms it. */
+export function ratingCountToConfirm(err: unknown): number | undefined {
+  if (!(err instanceof HttpErrorResponse) || err.status !== 409) return undefined;
+  const { error, ratingCount } = bodyOf(err);
+  return error === 'confirm_required' ? ratingCount : undefined;
+}
+
+/** What to tell the person about a failure. Anything unexpected is also logged. */
+export function errorText(err: unknown): string {
+  if (err instanceof HttpErrorResponse) {
+    if (err.status === 0) return 'Could not reach surftracker. Check your connection and try again.';
+    if (err.status === 401) return 'Please sign in again.';
+    if (err.status === 404) return 'This was not found. It may have been deleted.';
+    const { error, message } = bodyOf(err);
+    if (error === 'validation' && message) return message;
+  }
+  console.error(err);
+  return 'Something went wrong. Please try again.';
+}

@@ -1,0 +1,42 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const script = resolve(__dirname, '../../scripts/build-env.mjs');
+const ALL = {
+  NG_APP_API_BASE_URL: 'https://api.surftracker.example.com/',
+  NG_APP_COGNITO_REGION: 'us-east-1',
+  NG_APP_COGNITO_USER_POOL_ID: 'us-east-1_abc',
+  NG_APP_COGNITO_CLIENT_ID: 'client',
+  NG_APP_COGNITO_DOMAIN: 'auth.example.com',
+  NG_APP_COGNITO_REDIRECT_URI: 'https://surftracker.example.com/callback',
+};
+
+describe('scripts/build-env.mjs', () => {
+  let dir: string;
+  beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'surftracker-env-'))));
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function run(vars: Record<string, string>): string {
+    const env: NodeJS.ProcessEnv = { PATH: process.env['PATH'], SystemRoot: process.env['SystemRoot'], ...vars };
+    execFileSync(process.execPath, [script, dir], { stdio: 'pipe', env });
+    return readFileSync(join(dir, 'environment.production.ts'), 'utf8');
+  }
+
+  it('writes the given settings, with login always on', () => {
+    const written = run(ALL);
+    expect(written).toContain('"apiBaseUrl": "https://api.surftracker.example.com"');
+    expect(written).toContain('"disableAuth": false');
+  });
+
+  it('writes placeholders when nothing is set, so a build still works', () => {
+    expect(run({})).toContain('surftracker.invalid');
+  });
+
+  it('refuses half the settings, or a local or plain-http API', () => {
+    expect(() => run({ NG_APP_API_BASE_URL: ALL.NG_APP_API_BASE_URL })).toThrow('missing required variables');
+    expect(() => run({ ...ALL, NG_APP_API_BASE_URL: 'https://localhost:3020' })).toThrow('public https');
+    expect(() => run({ ...ALL, NG_APP_API_BASE_URL: 'http://api.example.com' })).toThrow('public https');
+  });
+});

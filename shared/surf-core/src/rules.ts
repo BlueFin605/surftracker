@@ -27,7 +27,10 @@ export const CONDITION_LIMITS = {
 export type NumericCondition = keyof typeof CONDITION_LIMITS;
 export const NUMERIC_CONDITIONS = Object.keys(CONDITION_LIMITS) as NumericCondition[];
 
-type Obj = Record<string, unknown>;
+/** An untrusted object: any known field may be there, holding anything. */
+type Obj = {
+  [Field in (typeof LOCATION_FIELDS | typeof SPOT_FIELDS | typeof RATING_FIELDS)[number] | keyof Conditions]?: unknown;
+};
 
 /** Thrown and caught inside this file only, so the parsers read top to bottom. */
 class Refused extends Error {
