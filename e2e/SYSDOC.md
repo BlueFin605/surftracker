@@ -1,6 +1,6 @@
 # e2e: surftracker
 
-What this is: the local stack, and browser tests of the main flows at 375 px wide.
+What this is: the local stack, and browser tests of the main flows, on a phone (375 px wide) and a desktop browser.
 
 Built with: Playwright, and LocalStack in Docker for DynamoDB.
 

@@ -47,7 +47,7 @@ If a port is taken, set `SURFTRACKER_LOCALSTACK_PORT` (4587), `SURFTRACKER_BACKE
 | Types and lint | `npm run typecheck` and `npm run lint` |
 | Unit tests | `npm test` |
 | Infrastructure (.NET 10) | `npm run build -w backend`, then `dotnet test infrastructure/test/Infrastructure.Tests` |
-| Browser, at phone width | `npx playwright install chromium` once, `npm run stack:up`, then `npm run e2e -w e2e` |
+| Browser, at phone and desktop width | `npx playwright install chromium` once, `npm run stack:up`, then `npm run e2e -w e2e` |
 | API | `npm run stack:api -w e2e`, then run the FullyRested collection in `backend/tests/api` on its `local` environment |
 
 No test calls Open-Meteo or AWS.
