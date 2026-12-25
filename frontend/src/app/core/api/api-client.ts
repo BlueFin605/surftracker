@@ -4,7 +4,7 @@ import type {
   BestPlaces,
   ConditionsResult,
   Location,
-  LocationCheck,
+  LocationForecast,
   LocationInput,
   LocationWithSpots,
   Rating,
@@ -65,11 +65,12 @@ export class ApiClient {
     await this.once(this.http.delete(url('ratings', id)));
   }
 
-  conditions(spotId: string, at: string): Promise<ConditionsResult> {
-    return this.once(this.http.get<ConditionsResult>(url('conditions'), { params: { spotId, at } }));
+  conditions(locationId: string, at: string): Promise<ConditionsResult> {
+    return this.once(this.http.get<ConditionsResult>(url('conditions'), { params: { locationId, at } }));
   }
-  check(locationId: string, at: string): Promise<LocationCheck> {
-    return this.once(this.http.get<LocationCheck>(url('locations', locationId, 'check'), { params: { at } }));
+  /** Seven days from a date such as 2026-12-27. */
+  forecast(locationId: string, from: string): Promise<LocationForecast> {
+    return this.once(this.http.get<LocationForecast>(url('locations', locationId, 'forecast'), { params: { from } }));
   }
   best(date: string): Promise<BestPlaces> {
     return this.once(this.http.get<BestPlaces>(url('best'), { params: { date } }));

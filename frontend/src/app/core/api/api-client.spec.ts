@@ -11,11 +11,11 @@ describe('ApiClient', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     const api = TestBed.inject(ApiClient);
     const server = TestBed.inject(HttpTestingController);
-    const replies = Promise.all([api.locations(), api.deleteSpot('s 1', false), api.deleteLocation('l1', true), api.conditions('s1', '2026-12-25T00:00:00Z')]);
+    const replies = Promise.all([api.locations(), api.deleteSpot('s 1', false), api.deleteLocation('l1', true), api.conditions('l1', '2026-12-25T00:00:00Z')]);
     server.expectOne({ method: 'GET', url: `${API}/locations` }).flush({ locations: [] });
     server.expectOne({ method: 'DELETE', url: `${API}/spots/s%201` }).flush(null);
     server.expectOne({ method: 'DELETE', url: `${API}/locations/l1?confirm=true` }).flush(null);
-    server.expectOne((r) => r.url === `${API}/conditions` && r.params.get('spotId') === 's1' && r.params.get('at') === '2026-12-25T00:00:00Z').flush({});
+    server.expectOne((r) => r.url === `${API}/conditions` && r.params.get('locationId') === 'l1' && r.params.get('at') === '2026-12-25T00:00:00Z').flush({});
     expect((await replies)[0]).toEqual([]);
     server.verify();
   });

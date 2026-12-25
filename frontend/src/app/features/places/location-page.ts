@@ -1,16 +1,15 @@
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { parseLocation, type LocationWithSpots } from '@surftracker/surf-core';
+import type { LocationInput, LocationWithSpots } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
+import { LocationForm } from './location-form';
 
-/** One location: its spots, its name and links, and deleting it. */
+/** One location: its spots, its name, pin and links, and deleting it. */
 @Component({
   selector: 'app-location-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [RouterLink, MatButtonModule, LocationForm],
   template: `
     <p><a routerLink="/places">All places</a></p>
     @if (location(); as place) {
@@ -28,30 +27,15 @@ import { Confirm } from '../../shared/confirm-dialog';
             <div class="muted">{{ spot.lat }}, {{ spot.lon }}</div>
           </li>
         } @empty {
-          <li class="notice">No spots yet. Add one to log a surf or see conditions here.</li>
+          <li class="notice">No spots yet. Add one to log a surf here.</li>
         }
       </ul>
       <a mat-flat-button routerLink="spots/new" data-testid="add-spot">Add a spot</a>
 
-      <h2>Name and links</h2>
-      <form novalidate (submit)="save($event, name.value, surfline.value, swellmap.value)">
-        <mat-form-field>
-          <mat-label>Name</mat-label>
-          <input matInput #name [value]="place.name" maxlength="80" autocomplete="off" data-testid="location-name" />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Surfline page (optional)</mat-label>
-          <input matInput #surfline type="url" [value]="place.surflineUrl ?? ''" placeholder="https://" data-testid="surfline-url" />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>SwellMap page (optional)</mat-label>
-          <input matInput #swellmap type="url" [value]="place.swellmapUrl ?? ''" placeholder="https://" data-testid="swellmap-url" />
-        </mat-form-field>
-        <div class="actions">
-          <button mat-flat-button type="submit" [disabled]="busy()" data-testid="save-location">Save</button>
-          <button mat-button type="button" [disabled]="busy()" data-testid="delete-location" (click)="remove(place)">Delete location</button>
-        </div>
-      </form>
+      <h2>Name, pin and links</h2>
+      <app-location-form [location]="place" [busy]="busy()" (saved)="save($event)" (problem)="error.set($event)">
+        <button mat-button type="button" [disabled]="busy()" data-testid="delete-location" (click)="remove(place)">Delete location</button>
+      </app-location-form>
       @if (saved()) {
         <p role="status">Saved.</p>
       }
@@ -88,17 +72,11 @@ export class LocationPage {
     }
   }
 
-  protected async save(event: Event, name: string, surflineUrl: string, swellmapUrl: string): Promise<void> {
-    event.preventDefault();
+  protected async save(input: LocationInput): Promise<void> {
     this.saved.set(false);
-    const checked = parseLocation({ name, surflineUrl, swellmapUrl });
-    if (!checked.ok) {
-      this.error.set(checked.message);
-      return;
-    }
     await this.run(async () => {
-      const { surflineUrl: surfline = null, swellmapUrl: swellmap = null } = checked.value;
-      const changed = await this.api.changeLocation(this.locationId(), { name: checked.value.name, surflineUrl: surfline, swellmapUrl: swellmap });
+      const { surflineUrl = null, swellmapUrl = null } = input; // Null tells the server to clear a link.
+      const changed = await this.api.changeLocation(this.locationId(), { ...input, surflineUrl, swellmapUrl });
       this.location.update((current) => ({ ...changed, spots: current?.spots ?? [] }));
       this.saved.set(true);
     });

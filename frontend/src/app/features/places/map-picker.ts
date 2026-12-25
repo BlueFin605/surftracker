@@ -32,6 +32,8 @@ const round = (degrees: number): number => Math.round(degrees * 1e5) / 1e5;
 })
 export class MapPicker {
   readonly point = input<Point | null>(null);
+  /** Where to open while there is no pin. */
+  readonly start = input<Point | null>(null);
   readonly picked = output<Point>();
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('map');
@@ -40,12 +42,17 @@ export class MapPicker {
 
   constructor() {
     afterNextRender(() => this.createMap());
+    effect(() => {
+      const start = this.start();
+      if (start && !this.marker) this.map?.setView([start.lat, start.lon], PIN_ZOOM);
+    });
     effect(() => this.showPin(this.point()));
     inject(DestroyRef).onDestroy(() => this.map?.remove());
   }
 
   private createMap(): void {
-    this.map = L.map(this.host().nativeElement).setView(START, START_ZOOM);
+    const start = this.start();
+    this.map = L.map(this.host().nativeElement).setView(start ? [start.lat, start.lon] : START, start ? PIN_ZOOM : START_ZOOM);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -79,7 +86,7 @@ export class MapPicker {
       iconSize: [30, 45],
       iconAnchor: [15, 45],
     });
-    const marker = L.marker(at, { icon, draggable: true, alt: 'Spot', keyboard: false }).addTo(this.map);
+    const marker = L.marker(at, { icon, draggable: true, alt: 'Pin', keyboard: false }).addTo(this.map);
     marker.on('dragend', () => this.pick(marker.getLatLng()));
     this.marker = marker;
     this.map.setView(at, Math.max(this.map.getZoom(), PIN_ZOOM));
