@@ -5,7 +5,8 @@
  * On only when NODE_ENV=development AND SURFTRACKER_FIXTURE_FORECAST=1. Any other combination gives undefined.
  *
  * Every place gets the recorded Omaha day, moved to the date asked for. Dates before 2026 have no tide, and dates more
- * than 10 days ahead have no swell, like the real service.
+ * than 10 days ahead have no swell, like the real service. Several places get a list and one gets a single object, also
+ * like the service.
  */
 import beyondForecast from '../test/fixtures/omaha-beyond-forecast.json';
 import forecastDay from '../test/fixtures/omaha-forecast-day.json';
@@ -32,6 +33,7 @@ export function fixtureFetch(env: NodeJS.ProcessEnv = process.env, now: () => Da
     const date = url.searchParams.get('start_date') ?? '';
     const saved = savedDayFor(date, now());
     const body = url.hostname.startsWith('marine') ? movedTo(saved.marine, date) : movedTo(saved.wind, date);
-    return new Response(JSON.stringify(body));
+    const places = (url.searchParams.get('latitude') ?? '').split(',').length;
+    return new Response(JSON.stringify(places === 1 ? body : Array(places).fill(body)));
   };
 }

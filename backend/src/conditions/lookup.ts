@@ -1,15 +1,34 @@
 /**
- * Conditions for a place and time: cached by place and day, capped each UTC day, and never throwing. Any failure is
+ * Conditions for places and times: cached by place and day, capped each UTC day, and never throwing. Any failure is
  * logged and answered as `unavailable`, so an outage cannot stop a person saving or reading ratings (NFR5).
+ *
+ * Places wanted together are asked for together, because a request for each place is too slow for a page of them
+ * (NFR4). One place is a list of one.
  */
 import { tideAt, type Conditions, type ConditionsResult, type HourConditions, type LookupStatus } from '@surftracker/surf-core';
-import { conditionsKey, usageKey, type Db } from '../db';
-import { HOURS, fetchMarine, fetchWind, type FetchOptions, type HourlyReply, type HourlyValues, type MarineField, type Place, type WindField } from './open-meteo';
+import { conditionsKey, usageKey, type Db, type Key } from '../db';
+import {
+  HOURS,
+  fetchMarine,
+  fetchWind,
+  type FetchOptions,
+  type HourlyReply,
+  type HourlyValues,
+  type MarineField,
+  type Place,
+  type PlaceReply,
+  type WindField,
+} from './open-meteo';
 
-/** Outside calls allowed each UTC day. The free limit is 10,000; one new place and day costs two calls (swell and wind). */
+/**
+ * Outside calls allowed each UTC day. The free limit is 10,000. One new place and day costs two calls (swell and
+ * wind), however many places share a request.
+ */
 export const GLOBAL_DAILY_CALLS = 8000;
 export const PERSON_DAILY_CALLS = 500;
-const CALLS_PER_DAY_LOOKUP = 2;
+const CALLS_PER_PLACE = 2;
+
+const PLACES_PER_REQUEST = 100;
 
 /** The service refuses dates further ahead than this. */
 const FURTHEST_DAYS_AHEAD = 15;
@@ -33,10 +52,27 @@ interface LoadedDay {
   status: LookupStatus;
   day?: ConditionsDay;
 }
+const UNAVAILABLE: LoadedDay = { status: 'unavailable' };
+
+/** A place and its local date. Places that round to the same one share an `id`. */
+interface PlaceDay<P extends Place = Place> {
+  id: string;
+  place: P;
+  date: string;
+}
+
+interface DayResult {
+  status: LookupStatus;
+  hours: HourConditions[];
+}
 
 export interface ConditionsLookup {
   at(sub: string, place: Place, at: string): Promise<ConditionsResult>;
-  day(sub: string, place: Place, date: string): Promise<{ status: LookupStatus; hours: HourConditions[] }>;
+  day(sub: string, place: Place, date: string): Promise<DayResult>;
+  /** `at` for several places in one lookup, in the order given. */
+  atEach<P extends Place>(sub: string, places: readonly P[], at: string): Promise<(ConditionsResult & { place: P })[]>;
+  /** `day` for several places in one lookup, in the order given. */
+  dayEach<P extends Place>(sub: string, places: readonly P[], date: string): Promise<(DayResult & { place: P })[]>;
 }
 
 export interface LookupDeps {
@@ -56,10 +92,33 @@ function logFailure(source: string, reason: unknown): void {
   console.error(JSON.stringify({ evt: 'conditions_lookup_failed', source, reason: message }));
 }
 
-function settled<T>(source: string, result: PromiseSettledResult<T>): T | undefined {
-  if (result.status === 'fulfilled') return result.value;
-  logFailure(source, result.reason);
-  return undefined;
+function placeDay<P extends Place>(place: P, date: string): PlaceDay<P> {
+  const { pk, sk } = conditionsKey(place.lat, place.lon, date);
+  return { id: `${pk} ${sk}`, place, date };
+}
+
+/** Split for the service: a request holds places for one date, and at most PLACES_PER_REQUEST of them. */
+function groupsOf(wanted: readonly PlaceDay[]): PlaceDay[][] {
+  const groups: PlaceDay[][] = [];
+  for (const date of new Set(wanted.map((w) => w.date))) {
+    const sameDate = wanted.filter((w) => w.date === date);
+    for (let i = 0; i < sameDate.length; i += PLACES_PER_REQUEST) groups.push(sameDate.slice(i, i + PLACES_PER_REQUEST));
+  }
+  return groups;
+}
+
+/** Waits for a request and gives each place's reply by position. A failed request, or a bad answer, is logged and left out. */
+async function goodReplies<Field extends string>(source: string, request: Promise<PlaceReply<Field>[]>): Promise<(HourlyReply<Field> | undefined)[]> {
+  try {
+    return (await request).map((reply) => {
+      if (!(reply instanceof Error)) return reply;
+      logFailure(source, reply);
+      return undefined;
+    });
+  } catch (err) {
+    logFailure(source, err);
+    return [];
+  }
 }
 
 const missing = (): HourlyValues => Array<null>(HOURS).fill(null);
@@ -93,28 +152,57 @@ function statusOf(day: ConditionsDay, isComing: boolean): LookupStatus {
   return isComing && day.values.swellHeightM.every((v) => v === null) ? 'beyond_forecast' : 'ok';
 }
 
+function resultAt({ status, day }: LoadedDay, atSeconds: number): ConditionsResult {
+  if (!day) return { status, conditions: {} };
+  const hour = Math.round((atSeconds - day.startsAt) / HOUR_S);
+  return { status, conditions: conditionsAtHour(day, Math.min(HOURS - 1, Math.max(0, hour))) };
+}
+
+function resultForDay({ status, day }: LoadedDay): DayResult {
+  if (!day) return { status, hours: [] };
+  const hours = localHours(day).map((localHour, hour) => ({
+    at: new Date((day.startsAt + hour * HOUR_S) * 1000).toISOString(),
+    localHour,
+    conditions: conditionsAtHour(day, hour),
+  }));
+  return { status, hours };
+}
+
 export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: LookupDeps): ConditionsLookup {
   const options: FetchOptions = { fetch, timeoutMs };
   const inFlight = new Map<string, Promise<LoadedDay>>();
   const nowSeconds = (): number => Math.floor(now().getTime() / 1000);
   const today = (): string => isoDate(nowSeconds());
 
-  /** Takes the calls out of both daily allowances. False means a cap is reached and nothing may be called. */
-  async function claimCalls(sub: string): Promise<boolean> {
-    const ttl = nowSeconds() + COUNTER_TTL_S;
-    const add = ({ pk, sk }: { pk: string; sk: string }) => db().addToCounter(pk, sk, CALLS_PER_DAY_LOOKUP, ttl);
-    if ((await add(usageKey(sub, today()))) > PERSON_DAILY_CALLS) return false;
-    return (await add(usageKey(undefined, today()))) <= GLOBAL_DAILY_CALLS;
+  /** Adds the calls for these places to one counter, and gives how many of the places were still under its cap. */
+  async function claimFrom({ pk, sk }: Key, places: number, cap: number): Promise<number> {
+    const calls = places * CALLS_PER_PLACE;
+    const before = (await db().addToCounter(pk, sk, calls, nowSeconds() + COUNTER_TTL_S)) - calls;
+    return Math.min(places, Math.max(0, Math.floor((cap - before) / CALLS_PER_PLACE)));
   }
 
-  async function readCache(place: Place, date: string): Promise<ConditionsDay | undefined> {
+  /** How many places both daily allowances let us look up. None when a counter cannot be read. */
+  async function claimPlaces(sub: string, places: number): Promise<number> {
+    if (places === 0) return 0;
+    try {
+      const forPerson = await claimFrom(usageKey(sub, today()), places, PERSON_DAILY_CALLS);
+      const allowed = forPerson === 0 ? 0 : await claimFrom(usageKey(undefined, today()), forPerson, GLOBAL_DAILY_CALLS);
+      if (allowed < places) console.warn(JSON.stringify({ evt: 'conditions_lookup_capped' }));
+      return allowed;
+    } catch (err) {
+      logFailure('lookup', err);
+      return 0;
+    }
+  }
+
+  async function readCache({ place, date }: PlaceDay): Promise<ConditionsDay | undefined> {
     const { pk, sk } = conditionsKey(place.lat, place.lon, date);
     const item = await db().getItem(pk, sk);
     // The table removes expired items late, so check here too.
     return item && Number(item.ttl) > nowSeconds() ? (item as unknown as ConditionsDay) : undefined;
   }
 
-  async function writeCache(place: Place, date: string, day: ConditionsDay): Promise<void> {
+  async function writeCache({ place, date }: PlaceDay, day: ConditionsDay): Promise<void> {
     const isPast = day.startsAt + DAY_S <= nowSeconds();
     const ttl = nowSeconds() + (isPast ? PAST_DAY_TTL_S : COMING_DAY_TTL_S);
     try {
@@ -124,72 +212,98 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
     }
   }
 
-  async function fetchDay(sub: string, place: Place, date: string): Promise<LoadedDay> {
-    const daysAhead = daysBetween(today(), date);
+  /** The answer when it needs no outside call, or undefined when it does. */
+  async function answerWithoutCalling(wanted: PlaceDay): Promise<LoadedDay | undefined> {
+    const daysAhead = daysBetween(today(), wanted.date);
     if (daysAhead > FURTHEST_DAYS_AHEAD) return { status: 'beyond_forecast' };
-    if (date < EARLIEST_DATE) return { status: 'unavailable' };
-
-    const cached = await readCache(place, date);
-    if (cached) return { status: statusOf(cached, daysAhead > 0), day: cached };
-    if (!(await claimCalls(sub))) {
-      console.warn(JSON.stringify({ evt: 'conditions_lookup_capped' }));
-      return { status: 'unavailable' };
+    if (wanted.date < EARLIEST_DATE) return UNAVAILABLE;
+    try {
+      const cached = await readCache(wanted);
+      return cached && { status: statusOf(cached, daysAhead > 0), day: cached };
+    } catch (err) {
+      logFailure('lookup', err);
+      return UNAVAILABLE;
     }
+  }
 
-    const [marineResult, windResult] = await Promise.allSettled([
-      fetchMarine(place, date, options),
-      fetchWind(place, date, -daysAhead, options),
+  /** Looks up one group, for one date, and adds the days it finds. */
+  async function fetchGroup(group: readonly PlaceDay[], found: Map<string, LoadedDay>): Promise<void> {
+    const { date } = group[0];
+    const daysAhead = daysBetween(today(), date);
+    const places = group.map((w) => w.place);
+    const [marines, winds] = await Promise.all([
+      goodReplies('marine', fetchMarine(places, date, options)),
+      goodReplies('wind', fetchWind(places, date, -daysAhead, options)),
     ]);
-    const marine = settled('marine', marineResult);
-    const wind = settled('wind', windResult);
-    const day = combine(marine, wind);
-    if (!day) return { status: 'unavailable' };
-    // Half a day is worth showing but not worth keeping: the next request tries again.
-    if (marine && wind) await writeCache(place, date, day);
-    return { status: marine ? statusOf(day, daysAhead > 0) : 'unavailable', day };
+    await Promise.all(
+      group.map(async (wanted, i) => {
+        const day = combine(marines[i], winds[i]);
+        if (!day) return;
+        found.set(wanted.id, { status: marines[i] ? statusOf(day, daysAhead > 0) : 'unavailable', day });
+        // Half a day is worth showing but not worth keeping: the next request tries again.
+        if (marines[i] && winds[i]) await writeCache(wanted, day);
+      }),
+    );
   }
 
-  function loadDay(sub: string, place: Place, date: string): Promise<LoadedDay> {
-    const key = conditionsKey(place.lat, place.lon, date);
-    const id = `${key.pk} ${key.sk}`;
-    const running = inFlight.get(id);
-    if (running) return running;
-    const started = fetchDay(sub, place, date)
-      .catch((err: unknown): LoadedDay => {
-        logFailure('lookup', err);
-        return { status: 'unavailable' };
-      })
-      .finally(() => inFlight.delete(id));
-    inFlight.set(id, started);
-    return started;
+  /** The days found, by id. A place left out is unavailable. */
+  async function findDays(sub: string, wanted: readonly PlaceDay[]): Promise<Map<string, LoadedDay>> {
+    const found = new Map<string, LoadedDay>();
+    await Promise.all(
+      wanted.map(async (w) => {
+        const answer = await answerWithoutCalling(w);
+        if (answer) found.set(w.id, answer);
+      }),
+    );
+    const unsaved = wanted.filter((w) => !found.has(w.id));
+    const allowed = await claimPlaces(sub, unsaved.length);
+    await Promise.all(groupsOf(unsaved.slice(0, allowed)).map((group) => fetchGroup(group, found)));
+    return found;
   }
 
-  /** The day at the place that holds this moment. Longitude gives a first guess at the date; the reply settles it. */
-  async function loadDayHolding(sub: string, place: Place, atSeconds: number): Promise<LoadedDay> {
-    const guess = isoDate(atSeconds + Math.round(place.lon / 15) * HOUR_S);
-    const first = await loadDay(sub, place, guess);
-    if (!first.day) return first;
-    const offset = Math.floor((atSeconds - first.day.startsAt) / DAY_S);
-    return offset === 0 ? first : loadDay(sub, place, addDays(guess, Math.sign(offset)));
+  /** Loads the days in the order given. Each place and day is asked for once, also when a lookup for it is already running. */
+  function loadDays<P extends Place>(sub: string, wanted: readonly PlaceDay<P>[]): Promise<(PlaceDay<P> & LoadedDay)[]> {
+    const fresh = new Map(wanted.filter((w) => !inFlight.has(w.id)).map((w) => [w.id, w]));
+    const finding = findDays(sub, [...fresh.values()]);
+    for (const id of fresh.keys()) {
+      inFlight.set(
+        id,
+        finding.then((found) => found.get(id) ?? UNAVAILABLE).finally(() => inFlight.delete(id)),
+      );
+    }
+    return Promise.all(wanted.map(async (w) => ({ ...w, ...(await (inFlight.get(w.id) ?? UNAVAILABLE)) })));
+  }
+
+  /** The day at each place that holds this moment. Longitude gives a first guess at the date; the reply settles it. */
+  async function loadDaysHolding<P extends Place>(sub: string, places: readonly P[], atSeconds: number): Promise<(PlaceDay<P> & LoadedDay)[]> {
+    const guess = ({ lon }: Place): string => isoDate(atSeconds + Math.round(lon / 15) * HOUR_S);
+    const first = await loadDays(sub, places.map((place) => placeDay(place, guess(place))));
+    const wrong = first.flatMap(({ place, date, day }) => {
+      const offset = day ? Math.floor((atSeconds - day.startsAt) / DAY_S) : 0;
+      return offset === 0 ? [] : [placeDay(place, addDays(date, Math.sign(offset)))];
+    });
+    const second = await loadDays(sub, wrong);
+    return first.map((loaded) => second.find((s) => s.place === loaded.place) ?? loaded);
   }
 
   return {
     async at(sub, place, at) {
       const atSeconds = Date.parse(at) / 1000;
-      const { status, day } = await loadDayHolding(sub, place, atSeconds);
-      if (!day) return { status, conditions: {} };
-      const hour = Math.round((atSeconds - day.startsAt) / HOUR_S);
-      return { status, conditions: conditionsAtHour(day, Math.min(HOURS - 1, Math.max(0, hour))) };
+      const [loaded] = await loadDaysHolding(sub, [place], atSeconds);
+      return resultAt(loaded, atSeconds);
     },
     async day(sub, place, date) {
-      const { status, day } = await loadDay(sub, place, date);
-      if (!day) return { status, hours: [] };
-      const hours = localHours(day).map((localHour, hour) => ({
-        at: new Date((day.startsAt + hour * HOUR_S) * 1000).toISOString(),
-        localHour,
-        conditions: conditionsAtHour(day, hour),
-      }));
-      return { status, hours };
+      const [loaded] = await loadDays(sub, [placeDay(place, date)]);
+      return resultForDay(loaded);
+    },
+    async atEach(sub, places, at) {
+      const atSeconds = Date.parse(at) / 1000;
+      const loaded = await loadDaysHolding(sub, places, atSeconds);
+      return loaded.map((l) => ({ place: l.place, ...resultAt(l, atSeconds) }));
+    },
+    async dayEach(sub, places, date) {
+      const loaded = await loadDays(sub, places.map((place) => placeDay(place, date)));
+      return loaded.map((l) => ({ place: l.place, ...resultForDay(l) }));
     },
   };
 }

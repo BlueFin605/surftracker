@@ -23,6 +23,16 @@ describe('saved-forecast mode', () => {
     expect((await answer('api.open-meteo.com', '2024-03-01')).wind_speed_10m![9]).toBe(13.2);
   });
 
+  it('gives a list for several places and a single object for one, like the service', async () => {
+    const answer = async (latitude: string) => {
+      const query = new URLSearchParams({ start_date: '2026-12-30', latitude });
+      return (await fixtureFetch(ON, now)!(`https://marine-api.open-meteo.com/v1/marine?${query}`)).json();
+    };
+    const one = await answer('-36.34');
+    expect(one).toHaveProperty('hourly.swell_wave_height');
+    expect(await answer('-36.34,-36.84')).toEqual([one, one]);
+  });
+
   it('cannot be reached from the deployed handlers', () => {
     const src = new URL('../src/', import.meta.url);
     const deployed = [...readdirSync(new URL('handlers/', src)).map((f) => `handlers/${f}`), 'api.ts', 'conditions/lookup.ts', 'conditions/open-meteo.ts'];

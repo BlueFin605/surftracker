@@ -1,7 +1,6 @@
 import type { BestPlaces, LocationCheck } from '@surftracker/surf-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupApi } from './support/api';
-import { savedResponses } from './support/open-meteo-fake';
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -81,20 +80,16 @@ describe('GET /best (FR7)', () => {
     expect((body as BestPlaces).entries).toMatchObject([{ source: 'none', status: 'beyond_forecast' }, { source: 'none' }]);
   });
 
-  it('looks up 20 spots side by side, not one after another (NFR4)', async () => {
-    const saved = savedResponses();
-    let [running, most] = [0, 0];
-    const slow = vi.fn<typeof fetch>(async (input) => {
-      most = Math.max(most, ++running);
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      running--;
-      return saved(input);
-    });
-    const { call, addLocation, addSpot } = setupApi(slow);
-    const { id } = await addLocation();
-    for (let i = 0; i < 20; i++) await addSpot(id, { name: `Spot ${i}`, lat: -36 - i / 10 });
-    expect(((await call('GET', '/best?date=2026-12-27')).body as BestPlaces).entries).toHaveLength(20);
-    expect(most).toBe(40);
+  it('makes 2 requests, not 40, to look up 20 spots for either page (NFR4)', async () => {
+    const pages: ((locationId: string) => string)[] = [() => '/best?date=2026-12-27', (id) => `/locations/${id}/check?at=${MORNING}`];
+    for (const page of pages) {
+      const { call, addLocation, addSpot, fetchImpl } = setupApi();
+      const { id } = await addLocation();
+      for (let i = 0; i < 20; i++) await addSpot(id, { name: `Spot ${i}`, lat: -36 - i / 10 });
+      const body = (await call('GET', page(id))).body as Partial<BestPlaces & LocationCheck>;
+      expect((body.entries ?? body.spots)!.map((s) => s.status)).toEqual(Array(20).fill('ok'));
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
   });
 
   it('refuses a bad date, and is empty for a person with no spots', async () => {
