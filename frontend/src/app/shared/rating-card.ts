@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { effectiveConditions, sizeBand, type Rating } from '@surftracker/surf-core';
+import { BREAKING_SCALE, SIZE_SCALE, describeScore, effectiveConditions, type Band, type Rating } from '@surftracker/surf-core';
 import { ConditionsView } from './conditions-view';
 
 /** One past rating: when, the scores, the conditions with any corrections applied, and the note. */
@@ -14,12 +14,9 @@ import { ConditionsView } from './conditions-view';
       <div>{{ place() }}</div>
     }
     <div class="scores">
-      @if (size(); as size) {
-        <span class="size size-{{ size.band.name }}" data-testid="size">Size {{ size.score }}: {{ size.band.label.toLowerCase() }}</span>
-      } @else {
-        <span class="muted" data-testid="size">Size not scored</span>
+      @for (tag of tags(); track tag.name) {
+        <span class="tag side-{{ tag.side }}" [attr.data-testid]="tag.name.toLowerCase()">{{ tag.name }} {{ tag.score }}: {{ tag.text }}</span>
       }
-      <span><strong>Quality {{ rating().quality }}</strong>&ngsp;<span class="muted">out of 5</span></span>
     </div>
     <app-conditions [conditions]="conditions()" />
     @if (siteRatings(); as text) {
@@ -34,14 +31,14 @@ import { ConditionsView } from './conditions-view';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px 12px;
+      gap: 6px;
       margin: 4px 0;
     }
-    span.size {
+    .tag {
       padding: 2px 10px;
       border-radius: 12px;
-      background: var(--size-color);
-      color: var(--size-text);
+      background: var(--side-color);
+      color: var(--side-text);
       font-weight: 600;
     }
     .note {
@@ -54,13 +51,15 @@ export class RatingCard {
   /** Where it was, for lists that cover more than one spot. */
   readonly place = input('');
 
-  protected readonly size = computed(() => {
-    const score = this.rating().sizeFit;
-    return score === undefined ? undefined : { score, band: sizeBand(score) };
-  });
+  protected readonly tags = computed(() => [this.tag('Size', SIZE_SCALE, this.rating().size), this.tag('Breaking', BREAKING_SCALE, this.rating().breaking)]);
   protected readonly conditions = computed(() => effectiveConditions(this.rating().lookedUp, this.rating().corrections));
   protected readonly siteRatings = computed(() => {
     const { surflineRating, swellmapRating } = this.rating();
     return [surflineRating && `Surfline: ${surflineRating}`, swellmapRating && `SwellMap: ${swellmapRating}`].filter(Boolean).join(', ');
   });
+
+  private tag(name: string, scale: readonly Band[], score: number) {
+    const { side, text } = describeScore(scale, score);
+    return { name, score, side, text: text.toLowerCase() };
+  }
 }

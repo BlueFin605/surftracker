@@ -43,20 +43,20 @@ a {
   background: none;
 }
 
-/* The bands of the size score. */
-.size-small {
-  --size-color: #f28c28;
-  --size-text: #1b1b1f;
+/* Which side of perfect a surf was on. */
+.side-under {
+  --side-color: #f28c28;
+  --side-text: #1b1b1f;
 }
 
-.size-perfect {
-  --size-color: #2e7d32;
-  --size-text: #fff;
+.side-good {
+  --side-color: #2e7d32;
+  --side-text: #fff;
 }
 
-.size-big {
-  --size-color: #c62828;
-  --size-text: #fff;
+.side-over {
+  --side-color: #c62828;
+  --side-text: #fff;
 }
 
 /* Shared page pieces. Everything is one column, so it fits a 375 px phone. */

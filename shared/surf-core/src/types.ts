@@ -57,19 +57,17 @@ export interface RatingInput {
   /** UTC ISO time. */
   at: string;
   /** 1 to 9, from far too small to far too big for the person. 4 to 6 is the perfect size. */
-  sizeFit: number;
-  /** 1 to 5. */
-  quality: number;
+  size: number;
+  /** 1 to 9, from hardly breaking to dumping in the shallows. 5 is perfect. */
+  breaking: number;
   note?: string;
   corrections: Conditions;
   surflineRating?: string;
   swellmapRating?: string;
 }
 
-export interface Rating extends Omit<RatingInput, 'sizeFit'> {
+export interface Rating extends RatingInput {
   id: string;
-  /** Absent on ratings saved before 26 December 2026. Those hold `size` instead, 1 small to 5 huge, which says nothing about fit. */
-  sizeFit?: number;
   locationId: string;
   /** What the server looked up. Kept beside `corrections`; use `effectiveConditions` to read both. */
   lookedUp: Conditions;
@@ -128,8 +126,6 @@ export interface SpotScore {
   ratingCount: number;
   /** 1 to 5. Absent when `source` is `none`. */
   score?: number;
-  /** How far the ratings' sizes were from perfect on average, used to order ties. Present only when some of them have a size score. */
-  sizeMiss?: number;
   best?: HourConditions;
 }
 

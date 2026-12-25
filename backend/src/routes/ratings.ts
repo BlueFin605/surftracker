@@ -1,7 +1,7 @@
 /**
  * Ratings and the conditions that fill them in.
  *   GET    /ratings?locationId=       {ratings: [...]} newest first; every rating when locationId is left out
- *   POST   /ratings                   {spotId, at, sizeFit, quality, note?, corrections?, surflineRating?, swellmapRating?} -> 201 rating
+ *   POST   /ratings                   {spotId, at, size, breaking, note?, corrections?, surflineRating?, swellmapRating?} -> 201 rating
  *   PATCH  /ratings/{id}              any of those; null clears an optional field, corrections are replaced as a whole
  *   DELETE /ratings/{id}              204
  *   GET    /conditions?locationId=&at= {status, conditions}

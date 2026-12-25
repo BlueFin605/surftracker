@@ -27,8 +27,8 @@ const aDay = (date: string, over: Partial<ForecastDay> = {}): ForecastDay => ({
   })),
   ...over,
 });
-const rated = aRating({ lookedUp: { swellHeightM: 0.5 }, quality: 5 });
-const bigDay = aRating({ id: 'r2', lookedUp: { swellHeightM: 1.5 }, quality: 2 });
+const rated = aRating({ lookedUp: { swellHeightM: 0.5 }, breaking: 5 });
+const bigDay = aRating({ id: 'r2', lookedUp: { swellHeightM: 1.5 }, breaking: 8 });
 
 describe('forecast model', () => {
   it('starts the week today, or three days before a date outside the coming week', () => {
@@ -121,7 +121,7 @@ describe('Check (FR6)', () => {
     expect(page.all('best-hour')).toHaveLength(1);
     expect(page.all('tide-turn').map((t) => t.textContent)).toEqual(['High 08:30', 'Low 14:30']);
     expect(page.get('selected-time').textContent).toContain('09:00');
-    const ratings = () => page.all('past-rating').map((r) => [r.textContent.includes('Similar conditions'), r.textContent.includes('Quality 5')]);
+    const ratings = () => page.all('past-rating').map((r) => [r.textContent.includes('Similar conditions'), r.textContent.includes('Breaking 5')]);
     expect(ratings()).toEqual([
       [true, true],
       [false, false],
@@ -139,7 +139,7 @@ describe('Check (FR6)', () => {
     chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     await page.settle();
     expect(page.get('swell-caption').textContent).toContain('1.5 m');
-    expect(page.all('past-rating')[0].textContent).toMatch(/Similar conditions.*Quality 2/);
+    expect(page.all('past-rating')[0].textContent).toMatch(/Similar conditions.*Breaking 8: dumping/);
     chart.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
     await page.settle();
     expect(page.get('selected-time').textContent).toContain('20:00');

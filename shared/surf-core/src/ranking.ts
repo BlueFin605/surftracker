@@ -1,6 +1,6 @@
 import { angleBetween, effectiveConditions } from './conditions';
 import { forecastScore } from './forecast-score';
-import { sizeMiss } from './size';
+import { surfScore } from './surf-scales';
 import type { BestEntry, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
 
 /** How close two sets of conditions must be to count as similar (FR7.2). Starting values, to adjust against real trips. */
@@ -11,7 +11,7 @@ export const FIRST_DAYLIGHT_HOUR = 6;
 export const LAST_DAYLIGHT_HOUR = 20;
 
 /** The parts of a rating the scores need. */
-export type RatedConditions = Pick<Rating, 'sizeFit' | 'quality' | 'lookedUp' | 'corrections'>;
+export type RatedConditions = Pick<Rating, 'size' | 'breaking' | 'lookedUp' | 'corrections'>;
 
 /** Absorbs floating-point error, so 0.8 m and 1.3 m are 0.5 m apart. */
 const EPSILON = 1e-9;
@@ -41,27 +41,18 @@ export function isSimilar(a: Conditions, b: Conditions): boolean {
   );
 }
 
-/** Further from perfect than any size score can be. */
-const UNKNOWN_MISS = 10;
-
 const average = (values: number[]): number => values.reduce((sum, v) => sum + v, 0) / values.length;
 
 export interface HistoryScore {
   score: number;
-  sizeMiss?: number;
   ratingCount: number;
 }
 
-/** FR7.3: average quality (and distance from the perfect size, for ties) of the ratings made in similar conditions; undefined when there are none. */
+/** FR7.3: average score of the surfs rated in similar conditions; undefined when there are none. */
 export function historyScore(conditions: Conditions, ratings: readonly RatedConditions[]): HistoryScore | undefined {
   const similar = ratings.filter((r) => isSimilar(conditions, effectiveConditions(r.lookedUp, r.corrections)));
   if (similar.length === 0) return undefined;
-  const misses = similar.flatMap((r) => (r.sizeFit === undefined ? [] : [sizeMiss(r.sizeFit)]));
-  return {
-    score: average(similar.map((r) => r.quality)),
-    ...(misses.length > 0 ? { sizeMiss: average(misses) } : {}),
-    ratingCount: similar.length,
-  };
+  return { score: average(similar.map(surfScore)), ratingCount: similar.length };
 }
 
 export interface HourScore {
@@ -84,10 +75,7 @@ export function similarFirst<R extends RatedConditions>(ratings: readonly R[], c
     .sort((a, b) => Number(b.similar) - Number(a.similar));
 }
 
-type Ordered = Pick<SpotScore, 'score' | 'sizeMiss'>;
-/** Highest first. On a tie, closest to the perfect size first, and an unknown size last. */
-const byScore = (a: Ordered, b: Ordered): number =>
-  (b.score ?? 0) - (a.score ?? 0) || (a.sizeMiss ?? UNKNOWN_MISS) - (b.sizeMiss ?? UNKNOWN_MISS);
+const byScore = (a: Pick<SpotScore, 'score'>, b: Pick<SpotScore, 'score'>): number => (b.score ?? 0) - (a.score ?? 0);
 
 /**
  * Best daylight hour for one spot. When any daylight hour has similar past ratings the spot is scored from ratings
@@ -110,7 +98,7 @@ export function scoreSpot(hours: readonly HourConditions[], ratings: readonly Ra
   return forecast.sort(byScore)[0] ?? { source: 'none', ratingCount: 0 };
 }
 
-/** Best to worst; ties by the size closest to perfect, then name. Spots with no score come last. */
+/** Best to worst; ties by name. Spots with no score come last. */
 export function rankEntries<E extends SpotScore & Pick<BestEntry, 'spotName'>>(entries: readonly E[]): E[] {
   return [...entries].sort(
     (a, b) => Number(a.source === 'none') - Number(b.source === 'none') || byScore(a, b) || a.spotName.localeCompare(b.spotName),

@@ -44,7 +44,7 @@ export function setupApi(fetchImpl = savedResponses(), now = NOW) {
   const addSpot = (locationId: string, over: object = {}, as = 'u1') =>
     create<Spot>(`/locations/${locationId}/spots`, { name: 'North end', ...OMAHA, ...over }, as);
   const addRating = (spotId: string, over: object = {}, as = 'u1') =>
-    create<Rating>('/ratings', { spotId, at: '2025-01-14T20:00:00Z', sizeFit: 3, quality: 4, ...over }, as);
+    create<Rating>('/ratings', { spotId, at: '2025-01-14T20:00:00Z', size: 5, breaking: 4, ...over }, as);
 
   return { db, clock, call, addLocation, addSpot, addRating, fetchImpl };
 }
