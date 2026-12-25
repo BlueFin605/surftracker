@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergePatch, parseCoordinates, parseIsoTime, parseLocation, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
+import { mergePatch, parseCoordinates, parseIsoTime, parseLocation, parseProfile, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
 
 const NOW = new Date('2026-12-25T10:00:00.000Z');
 const rating = { spotId: 'spot-1', at: '2026-12-25T09:00:00Z', size: 3, quality: 4 };
@@ -122,5 +122,23 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
 describe('parseIsoTime', () => {
   it.each(['2026-02-30T10:00:00Z', '2026-12-25', '2026-12-25T10:00:00', 'yesterday', 12])('refuses %j', (at) => {
     expect(parseIsoTime(at)).toMatchObject({ ok: false, field: 'at' });
+  });
+});
+
+describe('profile rules', () => {
+  it('accepts a range, including one where both ends are the same', () => {
+    expect(parseProfile({ minSwellM: 0.5, maxSwellM: 1, sub: 'evil' })).toEqual({ ok: true, value: { minSwellM: 0.5, maxSwellM: 1 } });
+    expect(parseProfile({ minSwellM: 1, maxSwellM: 1 })).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    [{ maxSwellM: 1 }, 'minSwellM'],
+    [{ minSwellM: 0, maxSwellM: 1 }, 'minSwellM'],
+    [{ minSwellM: '0.5', maxSwellM: 1 }, 'minSwellM'],
+    [{ minSwellM: 0.5, maxSwellM: 11 }, 'maxSwellM'],
+    [{ minSwellM: 2, maxSwellM: 1 }, 'maxSwellM'],
+    [null, 'body'],
+  ])('refuses %j and names the field', (input, field) => {
+    expect(parseProfile(input)).toMatchObject({ ok: false, field });
   });
 });

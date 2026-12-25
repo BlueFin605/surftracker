@@ -13,6 +13,12 @@ export interface Conditions {
   tideRising?: boolean;
 }
 
+/** What a person has said about themselves: the swell they like best, in metres. Used only by the forecast score. */
+export interface Profile {
+  minSwellM: number;
+  maxSwellM: number;
+}
+
 /** The fields a person can write on a location. */
 export interface LocationInput {
   name: string;
@@ -97,6 +103,8 @@ export interface LocationForecast {
   location: Location;
   days: ForecastDay[];
   spots: SpotWithRatings[];
+  /** Whose scores to work out. */
+  profile: Profile;
 }
 
 /** One hour of a day at a location. `localHour` is the hour of the day (0 to 23) in the location's own time zone. */
@@ -134,4 +142,6 @@ export interface BestEntry extends SpotScore {
 export interface BestPlaces {
   date: string;
   entries: BestEntry[];
+  /** What the forecast scores were worked out for. */
+  profile: Profile;
 }

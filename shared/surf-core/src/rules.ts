@@ -1,4 +1,4 @@
-import type { Conditions, LocationInput, RatingInput, SpotInput, TideStage } from './types';
+import type { Conditions, LocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
 
 /** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; field: string; message: string };
@@ -9,10 +9,13 @@ export const MAX_SITE_RATING = 40;
 export const MAX_URL = 500;
 export const MIN_SCORE = 1;
 export const MAX_SCORE = 5;
+/** Allowed range of the preferred swell, in metres. */
+export const PREFERRED_SWELL = { min: 0.1, max: 10 } as const;
 export const TIDE_STAGES: readonly TideStage[] = ['low', 'mid', 'high'];
 
 export const LOCATION_FIELDS = ['name', 'lat', 'lon', 'surflineUrl', 'swellmapUrl'] as const;
 export const SPOT_FIELDS = ['name', 'lat', 'lon', 'facingDeg'] as const;
+export const PROFILE_FIELDS = ['minSwellM', 'maxSwellM'] as const;
 export const RATING_FIELDS = ['spotId', 'at', 'size', 'quality', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
 
 /** Allowed range of each number in {@link Conditions}. Generous: these stop nonsense, not unusual surf. */
@@ -29,7 +32,7 @@ export const NUMERIC_CONDITIONS = Object.keys(CONDITION_LIMITS) as NumericCondit
 
 /** An untrusted object: any known field may be there, holding anything. */
 type Obj = {
-  [Field in (typeof LOCATION_FIELDS | typeof SPOT_FIELDS | typeof RATING_FIELDS)[number] | keyof Conditions]?: unknown;
+  [Field in (typeof LOCATION_FIELDS | typeof SPOT_FIELDS | typeof PROFILE_FIELDS | typeof RATING_FIELDS)[number] | keyof Conditions]?: unknown;
 };
 
 /** Thrown and caught inside this file only, so the parsers read top to bottom. */
@@ -174,6 +177,16 @@ export const parseSpot = (input: unknown): Checked<SpotInput> =>
       ...coordinates(o),
       ...present('facingDeg', isBlank(o.facingDeg) ? undefined : numberBetween(o.facingDeg, 'facingDeg', 'The facing direction', 0, 359)),
     };
+  });
+
+export const parseProfile = (input: unknown): Checked<Profile> =>
+  check(() => {
+    const o = body(input);
+    const { min, max } = PREFERRED_SWELL;
+    const minSwellM = numberBetween(o.minSwellM, 'minSwellM', 'The smallest swell', min, max);
+    const maxSwellM = numberBetween(o.maxSwellM, 'maxSwellM', 'The biggest swell', min, max);
+    if (maxSwellM < minSwellM) throw new Refused('maxSwellM', 'The biggest swell cannot be less than the smallest.');
+    return { minSwellM, maxSwellM };
   });
 
 /** Checks a rating against the given clock. Looked-up conditions or an owner in the input are ignored. */

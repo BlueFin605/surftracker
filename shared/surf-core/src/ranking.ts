@@ -1,6 +1,6 @@
 import { angleBetween, effectiveConditions } from './conditions';
-import { MAX_SCORE, MIN_SCORE } from './rules';
-import type { BestEntry, Conditions, HourConditions, Rating, ScoreSource, SpotScore } from './types';
+import { forecastScore } from './forecast-score';
+import type { BestEntry, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
 
 /** How close two sets of conditions must be to count as similar (FR7.2). Starting values, to adjust against real trips. */
 export const SIMILAR = { swellHeightM: 0.5, directionDeg: 45, swellPeriodS: 3 } as const;
@@ -55,46 +55,16 @@ export function historyScore(conditions: Conditions, ratings: readonly RatedCond
   return { score: average(similar.map((r) => r.quality)), sizeScore: average(similar.map((r) => r.size)), ratingCount: similar.length };
 }
 
-function heightScore(swellHeightM: number): number {
-  if (swellHeightM < 0.3) return 1;
-  if (swellHeightM < 0.6) return 2;
-  if (swellHeightM < 1) return 3;
-  return swellHeightM <= 2 ? 4 : 3;
-}
-
-function periodAdjustment(swellPeriodS: number | undefined): number {
-  if (swellPeriodS === undefined) return 0;
-  if (swellPeriodS >= 10) return 0.5;
-  return swellPeriodS < 6 ? -0.5 : 0;
-}
-
-/** Wind directions say where the wind comes from, so wind from the way the beach faces is blowing off the sea. */
-function windAdjustment({ windSpeedKmh, windDirectionDeg }: Conditions, facingDeg: number | undefined): number {
-  if (windSpeedKmh === undefined) return 0;
-  const strong = windSpeedKmh > 25 ? -1 : 0;
-  if (facingDeg === undefined || windDirectionDeg === undefined || windSpeedKmh < 10) return strong;
-  const fromSea = angleBetween(windDirectionDeg, facingDeg);
-  if (fromSea === 90) return strong;
-  return strong + (fromSea > 90 ? 0.5 : -0.5);
-}
-
-/** FR7.4: general score from swell and wind, 1 to 5. Undefined without a swell height. A starting guess, not surf science. */
-export function forecastScore(conditions: Conditions, facingDeg?: number): number | undefined {
-  if (conditions.swellHeightM === undefined) return undefined;
-  const score = heightScore(conditions.swellHeightM) + periodAdjustment(conditions.swellPeriodS) + windAdjustment(conditions, facingDeg);
-  return Math.min(MAX_SCORE, Math.max(MIN_SCORE, score));
-}
-
 export interface HourScore {
   source: ScoreSource;
   score?: number;
 }
 
 /** Score for one hour at a spot: from similar past ratings when there are any, otherwise from the forecast. */
-export function scoreHour(conditions: Conditions, ratings: readonly RatedConditions[], facingDeg?: number): HourScore {
+export function scoreHour(conditions: Conditions, ratings: readonly RatedConditions[], profile: Profile, facingDeg?: number): HourScore {
   const history = historyScore(conditions, ratings);
   if (history) return { source: 'ratings', score: history.score };
-  const score = forecastScore(conditions, facingDeg);
+  const score = forecastScore(conditions, profile, facingDeg);
   return score === undefined ? { source: 'none' } : { source: 'forecast', score };
 }
 
@@ -112,7 +82,7 @@ const byScore = (a: { score?: number; sizeScore?: number }, b: { score?: number;
  * Best daylight hour for one spot. When any daylight hour has similar past ratings the spot is scored from ratings
  * alone, so a general forecast score never outranks what the person actually thought of the spot.
  */
-export function scoreSpot(hours: readonly HourConditions[], ratings: readonly RatedConditions[], facingDeg?: number): SpotScore {
+export function scoreSpot(hours: readonly HourConditions[], ratings: readonly RatedConditions[], profile: Profile, facingDeg?: number): SpotScore {
   const daylight = hours.filter((h) => h.localHour >= FIRST_DAYLIGHT_HOUR && h.localHour <= LAST_DAYLIGHT_HOUR);
 
   const rated = daylight.flatMap((best) => {
@@ -123,7 +93,7 @@ export function scoreSpot(hours: readonly HourConditions[], ratings: readonly Ra
   if (rated.length > 0) return rated.sort(byScore)[0]!;
 
   const forecast = daylight.flatMap((best) => {
-    const score = forecastScore(best.conditions, facingDeg);
+    const score = forecastScore(best.conditions, profile, facingDeg);
     return score === undefined ? [] : [{ source: 'forecast' as const, ratingCount: 0, score, best }];
   });
   return forecast.sort(byScore)[0] ?? { source: 'none', ratingCount: 0 };
