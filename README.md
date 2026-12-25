@@ -1,5 +1,98 @@
 # surftracker
 
-A surf tracking app. Early days: the repository is set up, and there is no code yet.
+A private surf log for your phone. Pin the spots you surf, rate the size and quality out of 5, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
 
-It will be an AWS serverless application (Angular SPA, Node.js Lambda backend, CDK in C#). A `config.example.json` with setup and deploy steps will be added when the infrastructure lands.
+- **Places:** a location (a beach) holds one or more spots, each pinned on a map.
+- **Log:** two scores per surf, with the conditions looked up for that spot and time. Correct any value; the looked-up one is kept beside it.
+- **Check:** conditions at a location for any time, with your past ratings from similar conditions first.
+- **Best:** your spots ranked for a date, scored from your own ratings where the conditions are similar, otherwise from the forecast.
+
+Everything is private to the person who logged it.
+
+## Where the conditions come from
+
+[Open-Meteo](https://open-meteo.com) provides the swell, wind and sea level, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It needs no key. Things to know:
+
+- **The free service is for non-commercial use**, up to 10,000 requests a day. surftracker stops at 8,000 a day for the whole app and 500 a day for each person, then shows conditions as not available until the next day (UTC). A new place and day costs two requests; repeats are served from a cache.
+- Swell is forecast about 8 to 11 days ahead. Further out, there is no ranking.
+- The tide comes from modelled sea level on a coarse grid, and may be missing for older dates. **Do not use it for navigation.**
+- Spot coordinates are sent rounded to two decimals (about 1 km), with nothing about who is asking.
+
+Map tiles come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Surfline and SwellMap are links only: the app never reads their pages.
+
+## Run it
+
+You need Node.js 24 or later and Docker.
+
+```
+npm install
+npm run stack:up
+```
+
+Open http://127.0.0.1:4220. You are signed in as a local test user, and conditions come from saved replies, so no internet or AWS account is needed. `npm run stack:down` stops it.
+
+To work on the frontend with live reload, run only the API in the stack and serve the app at the address that API accepts:
+
+```
+npm run stack:api -w e2e
+npm start -w frontend -- --host 127.0.0.1 --port 4220
+```
+
+If a port is taken, set `SURFTRACKER_LOCALSTACK_PORT` (4587), `SURFTRACKER_BACKEND_PORT` (3020) or `SURFTRACKER_FRONTEND_PORT` (4220). A frontend served with `npm start` always calls port 3020.
+
+## Test it
+
+| What | Command |
+|---|---|
+| Types and lint | `npm run typecheck` and `npm run lint` |
+| Unit tests | `npm test` |
+| Infrastructure (.NET 10) | `npm run build -w backend`, then `dotnet test infrastructure/test/Infrastructure.Tests` |
+| Browser, at phone width | `npx playwright install chromium` once, `npm run stack:up`, then `npm run e2e -w e2e` |
+| API | `npm run stack:api -w e2e`, then run the FullyRested collection in `backend/tests/api` on its `local` environment |
+
+No test calls Open-Meteo or AWS.
+
+## Deploy it
+
+You need the .NET 10 SDK, the AWS CDK CLI, AWS credentials, a Route 53 hosted zone for the parent of your domain, and a certificate for the domain in `us-east-1` (CloudFront accepts no other region).
+
+1. Copy `config.example.json` to `config.json`, which git ignores, and fill it in:
+
+   | Key | Meaning |
+   |---|---|
+   | `prefix`, `environment` | Start and end of every resource name |
+   | `region` | AWS region |
+   | `domain` | Website address. The API is served at `api.` plus this. |
+   | `hostedZoneId` | Optional. Leave it out to look the zone up by name. |
+   | `identity` | Optional. An existing Cognito user pool, with Google sign-in set up, and its login domain. Leave it out to create a pool with email sign-in. |
+
+2. Build the API, then deploy from `infrastructure/`:
+
+   ```
+   npm run build -w backend
+   cd infrastructure
+   cdk deploy -c globalCertArn=<certificate ARN>
+   ```
+
+   `-c configFile=<path>` reads the settings from somewhere else. `-c identityUserPoolId=... -c identityDomain=...` override `identity`.
+
+3. Build the website with the stack's outputs in these variables, then copy `frontend/dist/browser` to the `SpaBucketName` bucket and invalidate the `DistributionId` distribution:
+
+   | Variable | Value |
+   |---|---|
+   | `NG_APP_API_BASE_URL` | output `ApiUrl` |
+   | `NG_APP_COGNITO_REGION` | your region |
+   | `NG_APP_COGNITO_USER_POOL_ID` | output `UserPoolId` |
+   | `NG_APP_COGNITO_CLIENT_ID` | output `UserPoolClientId` |
+   | `NG_APP_COGNITO_DOMAIN` | output `AuthDomain` |
+   | `NG_APP_COGNITO_REDIRECT_URI` | `https://<domain>/callback` |
+
+   ```
+   npm run build -w frontend
+   ```
+
+   Built with none of them set, the site is a placeholder that cannot be used.
+
+Two CloudWatch alarms show API failures, and the `ConditionsLookupFailed` metric counts failed requests to Open-Meteo. The alarms notify nobody until you add an action to them.
+
+For how the repository is laid out, see [SYSDOC.md](SYSDOC.md).

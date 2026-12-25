@@ -13,7 +13,7 @@ var config = SurftrackerConfig.Load(Context("configFile") ?? "../config.json", C
 // CloudFront takes only a us-east-1 certificate, so it is made outside this regional stack and passed in.
 var certificateArn = Context("globalCertArn");
 if (string.IsNullOrWhiteSpace(certificateArn))
-    throw new InvalidOperationException("context \"globalCertArn\" is required: pass it with -c globalCertArn=... (see infrastructure/SYSDOC.md)");
+    throw new InvalidOperationException("context \"globalCertArn\" is required: pass it with -c globalCertArn=... (see README.md)");
 
 _ = new SurftrackerStack(
     app,

@@ -1,15 +1,33 @@
 # surftracker
 
-## Purpose
-
-A surf tracking app.
+Purpose: a private surf log. People rate surfs at pinned spots, conditions are looked up for them, and the app checks and ranks their places by date.
 
 ## Tech stack
 
-Planned: Angular SPA frontend, Node.js Lambda backend, CDK (C#) infrastructure.
+Angular single-page app / Node.js 24 TypeScript Lambda / DynamoDB / CDK (C#, .NET 10). Sign-in is Cognito. Conditions come from Open-Meteo.
 
-## Layout
+## Where things are
 
-- `.github/CODEOWNERS`: every change is owned by the repository owner.
+| Path | What | Doc |
+|---|---|---|
+| `shared/surf-core` | Types, input rules, tide and similarity logic, ranking: no input or output | [SYSDOC](shared/surf-core/SYSDOC.md) |
+| `backend` | The API, the Open-Meteo client and cache, the local server, the API collection | [SYSDOC](backend/SYSDOC.md) |
+| `frontend` | The web app | [SYSDOC](frontend/SYSDOC.md) |
+| `infrastructure` | The CDK app | [SYSDOC](infrastructure/SYSDOC.md) |
+| `e2e` | The local stack and the browser tests | [SYSDOC](e2e/SYSDOC.md) |
+| `config.example.json` | Shape of the deployment settings | [README](README.md) |
+| `.github/workflows/build.yml` | Checks run on every pull request; it does not deploy | |
 
-No application code yet. Each big area (frontend, backend, infrastructure) gets its own `SYSDOC.md` when it is added.
+`shared/*`, `backend`, `frontend` and `e2e` are npm workspaces. `infrastructure` is .NET.
+
+## How the pieces connect
+
+```mermaid
+flowchart LR
+  B[Browser] -->|website| CF[CloudFront] --> S3[(S3)]
+  B -->|sign in| C[Cognito]
+  B -->|map tiles| OSM[OpenStreetMap]
+  B -->|token| A[API Gateway] --> L[API Lambda]
+  L --> D[(DynamoDB)]
+  L -->|not cached yet| O[Open-Meteo]
+```
