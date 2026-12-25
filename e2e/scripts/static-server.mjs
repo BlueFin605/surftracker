@@ -22,8 +22,21 @@ async function isFile(path) {
   }
 }
 
+/** The file path a request asks for, or undefined when its address is malformed. */
+function targetOf(url) {
+  try {
+    return normalize(join(root, decodeURIComponent(new URL(url, 'http://x').pathname)));
+  } catch {
+    return undefined;
+  }
+}
+
 createServer(async (req, res) => {
-  const target = normalize(join(root, decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)));
+  const target = targetOf(req.url ?? '/');
+  if (target === undefined) {
+    res.writeHead(400).end();
+    return;
+  }
   const file = target.startsWith(root + sep) && (await isFile(target)) ? target : join(root, 'index.html');
   try {
     const content = await readFile(file);

@@ -78,8 +78,6 @@ export function createStore(db: Db, sub: string) {
   };
 }
 
-export type Store = ReturnType<typeof createStore>;
-
 /** Oldest first, so lists keep the order things were added in. */
 export const byCreated = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }): number =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);

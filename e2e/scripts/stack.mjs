@@ -38,21 +38,29 @@ async function waitFor(url, label) {
   throw new Error(`${label} did not answer at ${url}; see the logs in ${stateDir}`);
 }
 
+const TASKKILL_NOT_FOUND = 128;
+
+/** Stops a process and its children. False when it could not be stopped, so it may still be running. */
 function stopProcess(pid) {
   try {
-    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' });
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'pipe' });
     else process.kill(-pid, 'SIGTERM');
-  } catch {
-    console.log(`process ${pid} had already stopped`);
+    return true;
+  } catch (err) {
+    const alreadyStopped = err.status === TASKKILL_NOT_FOUND || err.code === 'ESRCH';
+    console.log(alreadyStopped ? `process ${pid} had already stopped` : `process ${pid} could not be stopped: ${err.message}`);
+    return alreadyStopped;
   }
 }
 
 function down() {
-  if (existsSync(stateFile)) {
-    for (const pid of JSON.parse(readFileSync(stateFile, 'utf8')).pids) stopProcess(pid);
-    rmSync(stateFile);
-  }
+  const recorded = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')).pids : [];
+  const running = recorded.filter((pid) => !stopProcess(pid));
+  // Keep a record of what is still running, so the next `down` tries again.
+  if (running.length > 0) writeFileSync(stateFile, JSON.stringify({ pids: running }));
+  else rmSync(stateFile, { force: true });
   if (containerExists()) docker('rm', '-f', container);
+  if (running.length > 0) throw new Error(`still running: ${running.join(', ')}`);
 }
 
 const pids = [];
