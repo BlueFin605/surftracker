@@ -25,7 +25,7 @@ import { ApiClient, errorText } from '../../core/api/api-client';
       </ul>
 
       <h2>Add a location</h2>
-      <form (submit)="add($event, name.value)">
+      <form novalidate (submit)="add($event, name.value)">
         <mat-form-field>
           <mat-label>Name</mat-label>
           <input matInput #name maxlength="80" autocomplete="off" data-testid="new-location-name" />

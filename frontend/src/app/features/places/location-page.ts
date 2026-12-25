@@ -34,7 +34,7 @@ import { Confirm } from '../../shared/confirm-dialog';
       <a mat-flat-button routerLink="spots/new" data-testid="add-spot">Add a spot</a>
 
       <h2>Name and links</h2>
-      <form (submit)="save($event, name.value, surfline.value, swellmap.value)">
+      <form novalidate (submit)="save($event, name.value, surfline.value, swellmap.value)">
         <mat-form-field>
           <mat-label>Name</mat-label>
           <input matInput #name [value]="place.name" maxlength="80" autocomplete="off" data-testid="location-name" />

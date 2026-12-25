@@ -19,7 +19,7 @@ const typedNumber = (text: string): number | undefined => (text.trim() === '' ? 
     <p><a [routerLink]="['/places', locationId()]">Back to the location</a></p>
     <h1>{{ isNew() ? 'Add a spot' : 'Change spot' }}</h1>
     @if (ready()) {
-      <form (submit)="save($event)">
+      <form novalidate (submit)="save($event)">
         <mat-form-field>
           <mat-label>Name</mat-label>
           <input matInput #nameBox [value]="name()" (input)="name.set(nameBox.value)" maxlength="80" autocomplete="off" data-testid="spot-name" />

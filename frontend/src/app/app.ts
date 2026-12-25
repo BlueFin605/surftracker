@@ -13,7 +13,10 @@ export class App {
   protected readonly auth = inject(Auth);
   private readonly router = inject(Router);
 
-  protected readonly tabs = [{ link: '/places', label: 'Places' }];
+  protected readonly tabs = [
+    { link: '/log', label: 'Log' },
+    { link: '/places', label: 'Places' },
+  ];
 
   protected signOut(): void {
     if (!this.auth.logout()) void this.router.navigate(['/signin']);

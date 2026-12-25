@@ -1,0 +1,220 @@
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { Router, RouterLink } from '@angular/router';
+import { parseRating, type Conditions, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
+import { ApiClient, errorText, type Patch } from '../../core/api/api-client';
+import { Confirm } from '../../shared/confirm-dialog';
+import { DataCredit } from '../../shared/data-credit';
+import { fromLocalInput, toLocalInput } from '../../shared/local-time';
+import { SiteLinks } from '../../shared/site-links';
+import { ConditionsForm } from './conditions-form';
+import { ScorePicker } from './score-picker';
+
+/** Logs a rating (`ratingId` is `new`) or changes one. */
+@Component({
+  selector: 'app-rating-page',
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, ScorePicker, SiteLinks],
+  templateUrl: './rating-page.html',
+})
+export class RatingPage {
+  readonly ratingId = input.required<string>();
+  /** Location to start with, from links on other pages. */
+  readonly locationId = input<string | undefined>();
+
+  private readonly api = inject(ApiClient);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(Confirm);
+
+  protected readonly isNew = computed(() => this.ratingId() === 'new');
+  protected readonly locations = signal<LocationWithSpots[] | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly saved = signal<string | null>(null);
+  protected readonly busy = signal(false);
+
+  protected readonly chosenLocation = signal('');
+  protected readonly spotId = signal('');
+  /** Value of the date-time box, in the device's time zone. */
+  protected readonly when = signal(toLocalInput(new Date().toISOString()));
+  protected readonly size = signal<number | undefined>(undefined);
+  protected readonly quality = signal<number | undefined>(undefined);
+  protected readonly note = signal('');
+  protected readonly surflineRating = signal('');
+  protected readonly swellmapRating = signal('');
+
+  protected readonly lookedUp = signal<Conditions>({});
+  protected readonly corrections = signal<Conditions>({});
+  protected readonly lookup = signal<LookupStatus | 'waiting' | 'running'>('waiting');
+
+  protected readonly location = computed(() => this.locations()?.find((l) => l.id === this.chosenLocation()));
+  protected readonly spots = computed(() => this.location()?.spots ?? []);
+  protected readonly withSpots = computed(() => this.locations()?.filter((l) => l.spots.length > 0) ?? []);
+  protected readonly latest = toLocalInput(new Date().toISOString());
+
+  private readonly moment = computed(
+    () => {
+      const at = fromLocalInput(this.when());
+      return this.spotId() && at ? { spotId: this.spotId(), at } : null;
+    },
+    { equal: (a, b) => a?.spotId === b?.spotId && a?.at === b?.at },
+  );
+  /** The spot and time whose conditions are already on the page. */
+  private shownMoment: { spotId: string; at: string } | null = null;
+  private lookups = 0;
+
+  constructor() {
+    effect(() => {
+      const id = this.ratingId();
+      untracked(() => void this.load(id));
+    });
+    effect(() => {
+      const moment = this.moment();
+      if (moment) untracked(() => void this.lookUp(moment.spotId, moment.at));
+    });
+  }
+
+  private async load(id: string): Promise<void> {
+    try {
+      const [locations, ratings] = await Promise.all([this.api.locations(), id === 'new' ? [] : this.api.ratings()]);
+      if (id === 'new') {
+        const start = locations.find((l) => l.id === this.locationId() && l.spots.length > 0);
+        const only = locations.filter((l) => l.spots.length > 0);
+        this.chooseLocation(start ?? (only.length === 1 ? only[0] : undefined));
+      } else {
+        const rating = ratings.find((r) => r.id === id);
+        if (!rating) {
+          this.error.set('This rating was not found. It may have been deleted.');
+          return;
+        }
+        this.show(rating);
+      }
+      this.locations.set(locations);
+    } catch (err: unknown) {
+      this.error.set(errorText(err));
+    }
+  }
+
+  private show(rating: Rating): void {
+    this.when.set(toLocalInput(rating.at));
+    this.chosenLocation.set(rating.locationId);
+    this.spotId.set(rating.spotId);
+    this.size.set(rating.size);
+    this.quality.set(rating.quality);
+    this.note.set(rating.note ?? '');
+    this.surflineRating.set(rating.surflineRating ?? '');
+    this.swellmapRating.set(rating.swellmapRating ?? '');
+    this.corrections.set(rating.corrections);
+    this.showStored(rating);
+  }
+
+  /** Uses the conditions stored with a rating, so opening it does not look them up again. */
+  private showStored({ spotId, lookedUp }: Rating): void {
+    if (Object.keys(lookedUp).length === 0) return; // Saved during an outage: worth another try.
+    this.lookedUp.set(lookedUp);
+    this.lookup.set('ok');
+    const at = fromLocalInput(this.when());
+    if (at) this.shownMoment = { spotId, at };
+  }
+
+  protected pickLocation(id: string): void {
+    this.chooseLocation(this.locations()?.find((l) => l.id === id));
+  }
+
+  private chooseLocation(location: LocationWithSpots | undefined): void {
+    this.chosenLocation.set(location?.id ?? '');
+    this.spotId.set(location?.spots[0]?.id ?? '');
+  }
+
+  private async lookUp(spotId: string, at: string): Promise<void> {
+    if (this.shownMoment?.spotId === spotId && this.shownMoment.at === at) return;
+    const turn = ++this.lookups;
+    this.shownMoment = { spotId, at };
+    this.lookup.set('running');
+    let found: { status: LookupStatus; conditions: Conditions } = { status: 'unavailable', conditions: {} };
+    try {
+      found = await this.api.conditions(spotId, at);
+    } catch (err: unknown) {
+      console.warn('The conditions lookup failed', err); // The rating can still be saved without them.
+    }
+    if (turn !== this.lookups) return; // The person has chosen another spot or time since.
+    this.lookedUp.set(found.conditions);
+    this.lookup.set(found.status);
+  }
+
+  private input(): RatingInput | null {
+    const checked = parseRating(
+      {
+        spotId: this.spotId(),
+        at: fromLocalInput(this.when()),
+        size: this.size(),
+        quality: this.quality(),
+        note: this.note(),
+        corrections: this.corrections(),
+        surflineRating: this.surflineRating(),
+        swellmapRating: this.swellmapRating(),
+      },
+      new Date(),
+    );
+    if (checked.ok) return checked.value;
+    this.error.set(this.messageFor(checked.field, checked.message));
+    return null;
+  }
+
+  private messageFor(field: string, message: string): string {
+    if (field === 'spotId') return 'Choose a location and a spot.';
+    if (field === 'size' || field === 'quality') return `Choose a ${field} score from 1 to 5.`;
+    return message;
+  }
+
+  protected async save(event: Event, addAnother: boolean): Promise<void> {
+    event.preventDefault();
+    this.error.set(null);
+    this.saved.set(null);
+    const input = this.input();
+    if (!input) return;
+    await this.run(async () => {
+      if (this.isNew()) {
+        await this.api.addRating(input);
+      } else {
+        // Null tells the server to clear a box the person has emptied.
+        const { note = null, surflineRating = null, swellmapRating = null } = input;
+        const patch: Patch<RatingInput> = { ...input, note, surflineRating, swellmapRating };
+        await this.api.changeRating(this.ratingId(), patch);
+      }
+      if (addAnother) this.startAnother();
+      else await this.router.navigate(['/log']);
+    });
+  }
+
+  /** FR3.3: the location, spot and time stay, ready to be changed; what was said about the last surf does not. */
+  private startAnother(): void {
+    this.size.set(undefined);
+    this.quality.set(undefined);
+    this.note.set('');
+    this.surflineRating.set('');
+    this.swellmapRating.set('');
+    this.corrections.set({});
+    this.saved.set('Saved. Change the spot or time to add another.');
+  }
+
+  protected async remove(): Promise<void> {
+    if (!(await this.confirm.ask('Delete this rating?', 'This cannot be undone.', 'Delete'))) return;
+    await this.run(async () => {
+      await this.api.deleteRating(this.ratingId());
+      await this.router.navigate(['/log']);
+    });
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await action();
+    } catch (err: unknown) {
+      this.error.set(errorText(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
