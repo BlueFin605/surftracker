@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import type { RatingInput } from '@surftracker/surf-core';
 import { fromLocalInput, toLocalInput } from '../../shared/local-time';
-import { aLocation, aRating, aSpot, openPage } from '../../testing/page';
+import { aDay, aLocation, aRating, aSpot, openPage } from '../../testing/page';
 import { Log } from './log';
 import { RatingPage } from './rating-page';
 
@@ -14,7 +14,8 @@ function open(url: string, over: object = {}) {
   const api = {
     locations: jest.fn().mockResolvedValue([aLocation({ surflineUrl: 'https://example.com/omaha', spots: [aSpot(), aSpot({ id: 's2', name: 'South end' })] })]),
     ratings: jest.fn().mockResolvedValue([aRating({ at })]),
-    conditions: jest.fn().mockResolvedValue({ status: 'ok', conditions: LOOKED_UP }),
+    conditions: jest.fn().mockResolvedValue({ status: 'ok', conditions: LOOKED_UP, day: aDay() }),
+    ratingDay: jest.fn().mockResolvedValue(aDay()),
     addRating: jest.fn((input: RatingInput) => Promise.resolve(aRating(input))),
     changeRating: jest.fn().mockResolvedValue(aRating()),
     deleteRating: jest.fn().mockResolvedValue(undefined),
@@ -137,6 +138,48 @@ describe('changing a rating (FR3.4, FR4.3)', () => {
     await page.click('confirm-ok');
     expect(page.api.deleteRating).toHaveBeenCalledWith('r1');
     expect(address()).toBe('/log');
+  });
+});
+
+describe("the surf's day", () => {
+  const SURF = '2026-12-20T20:30:00.000Z'; // 09:30 at the location, whatever this device's time zone is.
+  const stored = (over: object = {}) => ({ ratings: jest.fn().mockResolvedValue([aRating({ at: SURF })]), ...over });
+
+  it('shows the kept day with a line at the time of the surf, and other hours can still be read', async () => {
+    const page = await open('/log/r1', stored());
+    expect(page.api.ratingDay).toHaveBeenCalledWith('r1');
+    expect(page.api.conditions).not.toHaveBeenCalled();
+    expect(page.get('marked-time').textContent).toBe('Your surf 09:30');
+    expect(page.get('swell-caption').textContent).toContain('1.0 m'); // From 10:00, as saved with the surf.
+    page.get('forecast-chart').dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    await page.settle();
+    expect(page.get('swell-caption').textContent).toContain('2.0 m');
+    expect(page.get('marked-time').textContent).toBe('Your surf 09:30');
+    expect(page.all('score')).toHaveLength(0);
+  });
+
+  it('reaches a surf outside the usual daylight hours', async () => {
+    const page = await open('/log/r1', stored({ ratings: jest.fn().mockResolvedValue([aRating({ at: '2026-12-20T15:45:00.000Z' })]) }));
+    expect(page.get('marked-time').textContent).toBe('Your surf 04:45');
+    expect(page.get('forecast-chart').getAttribute('aria-valuemax')).toBe('16');
+  });
+
+  it('moves the line when the time is changed', async () => {
+    const page = await open('/log/r1', stored());
+    await page.fill('rating-when', toLocalInput('2026-12-21T01:00:00.000Z'));
+    expect(page.get('marked-time').textContent).toBe('Your surf 14:00');
+  });
+
+  it('leaves the chart out when the day is not known, and the rating can still be changed', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const failed = await open('/log/r1', stored({ ratingDay: jest.fn().mockRejectedValue(new Error('down')) }));
+    expect(failed.all('logged-day')).toHaveLength(0);
+    await failed.click('save-rating');
+    expect(failed.api.changeRating).toHaveBeenCalled();
+    TestBed.resetTestingModule();
+    const empty = await open('/log/r1', stored({ ratingDay: jest.fn().mockResolvedValue(aDay({ status: 'unavailable', hours: [] })) }));
+    expect(empty.all('logged-day')).toHaveLength(0);
+    warn.mockRestore();
   });
 });
 

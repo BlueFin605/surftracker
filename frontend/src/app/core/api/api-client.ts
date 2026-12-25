@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import type {
   BestPlaces,
   ConditionsResult,
+  ForecastDay,
   Location,
   LocationForecast,
   LocationInput,
@@ -71,6 +72,11 @@ export class ApiClient {
   }
   async deleteRating(id: string): Promise<void> {
     await this.once(this.http.delete(url('ratings', id)));
+  }
+
+  /** Every hour of the day a surf was on, as kept with it. */
+  ratingDay(id: string): Promise<ForecastDay> {
+    return this.once(this.http.get<ForecastDay>(url('ratings', id, 'day')));
   }
 
   conditions(locationId: string, at: string): Promise<ConditionsResult> {

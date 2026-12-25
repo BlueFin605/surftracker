@@ -1,5 +1,5 @@
 /** One person's locations, spots, ratings and profile. Every read and write is inside their own partition. */
-import { DEFAULT_PROFILE, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
+import { DEFAULT_PROFILE, type ForecastDay, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
 import {
   ConditionFailedError,
   LOCATION_PREFIX,
@@ -7,6 +7,7 @@ import {
   SPOT_PREFIX,
   locationKey,
   profileKey,
+  ratingDayKey,
   ratingKey,
   spotKey,
   userPk,
@@ -75,7 +76,24 @@ export function createStore(db: Db, sub: string) {
     ratings: () => list<Rating>(RATING_PREFIX),
     addRating: (record: Rating) => add(ratingKey, record),
     replaceRating: (record: Rating) => replace(ratingKey, record),
-    removeRatings: (records: readonly Rating[]) => removeAll(ratingKey, records),
+    async removeRatings(records: readonly Rating[]): Promise<void> {
+      await removeAll(ratingDayKey, records);
+      await removeAll(ratingKey, records);
+    },
+
+    /** The day kept with a rating, if there is one. */
+    async ratingDay(ratingId: string): Promise<ForecastDay | undefined> {
+      const { pk, sk } = ratingDayKey(sub, ratingId);
+      const item = await db.getItem(pk, sk);
+      return item && toRecord<ForecastDay>(item);
+    },
+    /** Keeps a day with a rating for good. One missing its swell or wind is not kept, and removes any before it. */
+    async saveRatingDay(ratingId: string, day: ForecastDay): Promise<void> {
+      const key = ratingDayKey(sub, ratingId);
+      const isWhole = (['swellHeightM', 'windSpeedKmh'] as const).every((field) => day.hours.some((h) => h.conditions[field] !== undefined));
+      if (isWhole) await db.putItem({ ...key, ...day });
+      else await db.deleteItem(key.pk, key.sk);
+    },
 
     async profile(): Promise<Profile> {
       const { pk, sk } = profileKey(sub);

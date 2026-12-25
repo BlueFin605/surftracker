@@ -7,13 +7,13 @@ import { parseDate, similarFirst, type LocationForecast, type LocationWithSpots 
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { ConditionsView } from '../../shared/conditions-view';
 import { DataCredit } from '../../shared/data-credit';
+import { ForecastChart } from '../../shared/forecast-chart/forecast-chart';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
 import { RatingCard } from '../../shared/rating-card';
 import { ScoreNote } from '../../shared/score-note';
 import { SiteLinks } from '../../shared/site-links';
-import { ForecastChart } from './forecast-chart';
-import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour, shortDate, weekStart, type Moment } from './forecast-model';
+import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour, shortDate, weekStart, type Moment } from '../../shared/forecast-chart/forecast-model';
 
 /** A location's forecast through a week, or through one day with past ratings from similar conditions first (FR6). */
 @Component({

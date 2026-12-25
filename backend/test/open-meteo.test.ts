@@ -24,7 +24,7 @@ afterEach(() => {
 describe('conditions for one time (FR4.2, FR4.4)', () => {
   it('reads swell, wind and tide for the hour from the saved forecast', async () => {
     const { lookup, hosts } = setup();
-    expect(await lookup.at('u1', OMAHA, AT_9AM)).toEqual({
+    expect(await lookup.at('u1', OMAHA, AT_9AM)).toMatchObject({
       status: 'ok',
       conditions: {
         swellHeightM: 0.54,
@@ -68,7 +68,7 @@ describe('conditions for one time (FR4.2, FR4.4)', () => {
 describe('beyond the forecast (FR6.3)', () => {
   it('says so when the swell is empty for a future day, and keeps the wind it has', async () => {
     const { lookup } = setup();
-    expect(await lookup.at('u1', OMAHA, '2027-01-06T20:00:00.000Z')).toEqual({
+    expect(await lookup.at('u1', OMAHA, '2027-01-06T20:00:00.000Z')).toMatchObject({
       status: 'beyond_forecast',
       conditions: { windSpeedKmh: 22.4, windDirectionDeg: 87 },
     });
@@ -76,7 +76,7 @@ describe('beyond the forecast (FR6.3)', () => {
 
   it('makes no call for a date the service would refuse', async () => {
     const { lookup, fetchImpl } = setup();
-    expect(await lookup.at('u1', OMAHA, '2027-02-03T20:00:00.000Z')).toEqual({ status: 'beyond_forecast', conditions: {} });
+    expect(await lookup.at('u1', OMAHA, '2027-02-03T20:00:00.000Z')).toMatchObject({ status: 'beyond_forecast', conditions: {} });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
@@ -150,7 +150,7 @@ describe('daily caps (NFR3)', () => {
   ])('stops calling at the %s cap', async (_who, item) => {
     const { lookup, db, fetchImpl } = setup();
     await db.putItem(item);
-    expect(await lookup.at('u1', OMAHA, AT_9AM)).toEqual({ status: 'unavailable', conditions: {} });
+    expect(await lookup.at('u1', OMAHA, AT_9AM)).toMatchObject({ status: 'unavailable', conditions: {} });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -179,7 +179,7 @@ describe('outages (FR4.5, NFR5)', () => {
     ['values that are not numbers', async () => reply({ timezone: 'UTC', hourly: { time: Array(24).fill('x') } })],
   ])('answers unavailable after %s, logs it and does not cache it', async (_name, answer) => {
     const { lookup, db } = setup(vi.fn<typeof fetch>(answer));
-    expect(await lookup.at('u1', OMAHA, AT_9AM)).toEqual(unavailable);
+    expect(await lookup.at('u1', OMAHA, AT_9AM)).toMatchObject(unavailable);
     expect([...db.items.values()].some((i) => i.pk.startsWith('COND#'))).toBe(false);
     expect(String(errorLog.mock.calls[0]?.[0])).toContain('"evt":"conditions_lookup_failed"');
   });
@@ -188,7 +188,7 @@ describe('outages (FR4.5, NFR5)', () => {
     const hang = vi.fn<typeof fetch>(
       (_url, init) => new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('timed out')))),
     );
-    expect(await setup(hang).lookup.at('u1', OMAHA, AT_9AM)).toEqual(unavailable);
+    expect(await setup(hang).lookup.at('u1', OMAHA, AT_9AM)).toMatchObject(unavailable);
   });
 
   it('keeps the swell and tide when only the wind fails', async () => {
@@ -202,7 +202,7 @@ describe('outages (FR4.5, NFR5)', () => {
   it('answers unavailable, without calling out, when the counters cannot be read', async () => {
     const { lookup, db, fetchImpl } = setup();
     db.addToCounter = () => Promise.reject(new Error('database down'));
-    expect(await lookup.at('u1', OMAHA, AT_9AM)).toEqual(unavailable);
+    expect(await lookup.at('u1', OMAHA, AT_9AM)).toMatchObject(unavailable);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

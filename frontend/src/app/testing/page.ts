@@ -2,7 +2,7 @@ import { ANIMATION_MODULE_TYPE, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding, type Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import type { LocationWithSpots, Rating, Spot } from '@surftracker/surf-core';
+import type { ForecastDay, LocationWithSpots, Rating, Spot } from '@surftracker/surf-core';
 import { ApiClient } from '../core/api/api-client';
 
 @Component({ template: '' })
@@ -76,6 +76,18 @@ export const aLocation = (over: Partial<LocationWithSpots> = {}): LocationWithSp
   lon: 174.8,
   spots: [aSpot()],
   ...CREATED,
+  ...over,
+});
+
+/** A day from midnight at a place 13 hours ahead of UTC, with the swell rising by 0.1 m an hour. */
+export const aDay = (over: Partial<ForecastDay> = {}): ForecastDay => ({
+  date: '2026-12-21',
+  status: 'ok',
+  hours: Array.from({ length: 24 }, (_, localHour) => ({
+    at: new Date(Date.UTC(2026, 11, 20, 11 + localHour)).toISOString(),
+    localHour,
+    conditions: { swellHeightM: localHour / 10, windSpeedKmh: 10, tideHeightM: 1 },
+  })),
   ...over,
 });
 

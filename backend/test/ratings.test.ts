@@ -1,4 +1,4 @@
-import type { Rating } from '@surftracker/surf-core';
+import type { ForecastDay, Rating } from '@surftracker/surf-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupApi } from './support/api';
 
@@ -111,10 +111,87 @@ describe('editing and deleting (FR3.4, FR4.3)', () => {
   });
 });
 
+describe('the whole day kept with a rating', () => {
+  const dayOf = async (api: Awaited<ReturnType<typeof withSpot>>, id: string) => {
+    const reply = await api.call('GET', `/ratings/${id}/day`);
+    expect(reply.status).toBe(200);
+    return reply.body as ForecastDay;
+  };
+  const savedDays = (api: Awaited<ReturnType<typeof withSpot>>) => [...api.db.items.values()].filter((i) => i.sk.startsWith('RATINGDAY#'));
+  const YEARS_LATER = new Date('2031-01-01T00:00:00Z');
+
+  it('still shows every hour years later without looking anything up', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    const calls = api.fetchImpl.mock.calls.length;
+    api.clock.now = YEARS_LATER;
+    const day = await dayOf(api, id);
+    expect(day).toMatchObject({ date: '2025-01-15', status: 'ok' });
+    expect(day.hours.map((h) => h.localHour)).toEqual(Array.from({ length: 24 }, (_, i) => i));
+    expect(day.hours[9]).toMatchObject({ at: '2025-01-14T20:00:00.000Z', conditions: LOOKED_UP });
+    expect(api.fetchImpl).toHaveBeenCalledTimes(calls);
+  });
+
+  it('leaves the day out of the list, so the log stays small', async () => {
+    const api = await withSpot();
+    await api.addRating(api.spot.id);
+    const { body } = await api.call('GET', '/ratings');
+    expect((body as { ratings: object[] }).ratings).toHaveLength(1);
+    expect(JSON.stringify(body)).not.toContain('localHour');
+  });
+
+  it('changes with the time, and is left alone by other edits', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    const [before] = savedDays(api);
+    await api.call('PATCH', `/ratings/${id}`, { body: { breaking: 1 } });
+    expect(savedDays(api)).toEqual([before]);
+    api.fetchImpl.mockImplementation(() => Promise.reject(new Error('down')));
+    await api.call('PATCH', `/ratings/${id}`, { body: { at: '2024-06-01T00:00:00Z' } });
+    expect(savedDays(api)).toEqual([]); // Better none than the wrong day.
+  });
+
+  it('is found and kept on opening when the lookup had failed', async () => {
+    const working = setupApi().fetchImpl;
+    const api = await withSpot(vi.fn<typeof fetch>(() => Promise.reject(new Error('down'))));
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    expect(await dayOf(api, id)).toEqual({ date: '2025-01-15', status: 'unavailable', hours: [] });
+    expect(savedDays(api)).toEqual([]);
+    api.fetchImpl.mockImplementation(working);
+    expect((await dayOf(api, id)).hours).toHaveLength(24);
+    expect(savedDays(api)).toHaveLength(1);
+  });
+
+  it('is not kept without its wind, so a short outage does not leave it half empty for good', async () => {
+    const working = setupApi().fetchImpl;
+    const noWind = vi.fn<typeof fetch>((url, init) => (String(url).includes('marine') ? working(url, init) : Promise.reject(new Error('down'))));
+    const api = await withSpot(noWind);
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    expect(savedDays(api)).toEqual([]);
+    api.fetchImpl.mockImplementation(working);
+    expect((await dayOf(api, id)).hours[9]?.conditions).toMatchObject(LOOKED_UP);
+  });
+
+  it("goes with its rating or location, and is never another person's to read", async () => {
+    const api = await withSpot();
+    const first = await api.addRating(api.spot.id);
+    await api.addRating(api.spot.id);
+    expect((await api.call('GET', `/ratings/${first.id}/day`, { as: 'u2' })).status).toBe(404);
+    await api.call('DELETE', `/ratings/${first.id}`);
+    expect(savedDays(api)).toHaveLength(1);
+    expect((await api.call('GET', `/ratings/${first.id}/day`)).status).toBe(404);
+    expect((await api.call('DELETE', `/locations/${api.location.id}?confirm=true`)).status).toBe(204);
+    expect(savedDays(api)).toEqual([]);
+  });
+});
+
 describe('GET /conditions (FR4.2)', () => {
   it('fills in the conditions for a location and time', async () => {
     const { call, location } = await withSpot();
-    expect(await call('GET', `/conditions?locationId=${location.id}&at=${AT}`)).toEqual({ status: 200, body: { status: 'ok', conditions: LOOKED_UP } });
+    expect(await call('GET', `/conditions?locationId=${location.id}&at=${AT}`)).toMatchObject({
+      status: 200,
+      body: { status: 'ok', conditions: LOOKED_UP, day: { date: '2025-01-15', status: 'ok' } },
+    });
   });
 
   it("refuses a bad time, a missing location and another person's location", async () => {

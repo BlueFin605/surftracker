@@ -10,7 +10,7 @@ Built with: Node.js 24, TypeScript, the AWS SDK for DynamoDB, esbuild, Vitest. E
 - `src/routes/`: `places.ts`, `ratings.ts`, `forecast.ts` (a location's week, and best) and `profile.ts` (the swell a person prefers). The comment at the top of each is its endpoint contract.
 - `src/conditions/`: `open-meteo.ts` is the client; `lookup.ts` groups places into shared requests and adds the cache and the daily limits.
 - `src/db.ts`: data access and the table's key layout. `src/db-memory.ts` is the version tests use.
-- `src/store.ts`: one person's records.
+- `src/store.ts`: one person's records. The day kept with a rating is a record of its own.
 - `src/local.ts`, `src/local-adapter.ts`, `src/fixture-fetch.ts`: the local server, which can answer from saved forecasts. Not part of the Lambda.
 - `scripts/`: the bundler and the local table setup.
 - `test/`: Vitest tests. `test/fixtures/` holds saved Open-Meteo replies.

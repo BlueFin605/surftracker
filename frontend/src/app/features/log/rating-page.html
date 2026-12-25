@@ -47,6 +47,9 @@
         }
       }
     </p>
+    @if (surfDay(); as shown) {
+      <app-logged-day [day]="shown.day" [at]="shown.at" />
+    }
     <app-conditions-form [lookedUp]="lookedUp()" [settled]="lookup() !== 'waiting' && lookup() !== 'running'" [(corrections)]="corrections" />
 
     <h2>What the surf sites said (optional)</h2>

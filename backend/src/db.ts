@@ -6,6 +6,7 @@
  *   location          pk=USER#{sub}         sk=LOC#{locationId}
  *   spot              pk=USER#{sub}         sk=SPOT#{spotId}
  *   rating            pk=USER#{sub}         sk=RATING#{ratingId}
+ *   rating's day      pk=USER#{sub}         sk=RATINGDAY#{ratingId}
  *   profile           pk=USER#{sub}         sk=PROFILE
  *   conditions cache  pk=COND#{lat},{lon}   sk=DAY#{yyyy-mm-dd}    (ttl)
  *   lookup counter    pk=GLOBAL|USER#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl)
@@ -48,6 +49,8 @@ export const userPk = (sub: string): string => `USER#${sub}`;
 export const locationKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${LOCATION_PREFIX}${id}` });
 export const spotKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${SPOT_PREFIX}${id}` });
 export const ratingKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${RATING_PREFIX}${id}` });
+/** Outside RATING_PREFIX, so listing ratings does not read their days. */
+export const ratingDayKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `RATINGDAY#${id}` });
 
 export const profileKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'PROFILE' });
 

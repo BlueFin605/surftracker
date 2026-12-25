@@ -60,7 +60,7 @@
         <line class="grid" x1="0" [attr.x2]="width()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
       }
       @for (moment of moments(); track $index) {
-        <text [attr.x]="moment.x" y="14" text-anchor="middle">{{ moment.hour }}</text>
+        <text [attr.x]="moment.x" [attr.y]="timesTop() + 14" text-anchor="middle">{{ moment.hour }}</text>
       }
 
       @for (cell of cells(); track $index) {
@@ -94,6 +94,11 @@
       @for (turn of turns(); track $index) {
         <circle class="tide dot" [attr.cx]="turn.x" [attr.cy]="turn.y" r="4" />
         <text class="value" [attr.x]="turn.labelX" [attr.y]="turn.labelY" text-anchor="middle" data-testid="tide-turn">{{ turn.label }}</text>
+      }
+      @if (mark(); as surf) {
+        <path class="mark" [attr.d]="surf.line" />
+        <rect class="mark-label" [attr.x]="surf.left" y="0" [attr.width]="surf.width" height="18" rx="9" />
+        <text class="mark-text" [attr.x]="surf.left + surf.width / 2" y="13" text-anchor="middle" data-testid="marked-time">{{ surf.label }}</text>
       }
     </svg>
   </div>
