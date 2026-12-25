@@ -43,6 +43,22 @@ a {
   background: none;
 }
 
+/* Which side of perfect a surf was on. */
+.side-under {
+  --side-color: #f28c28;
+  --side-text: #1b1b1f;
+}
+
+.side-good {
+  --side-color: #2e7d32;
+  --side-text: #fff;
+}
+
+.side-over {
+  --side-color: #c62828;
+  --side-text: #fff;
+}
+
 /* Shared page pieces. Everything is one column, so it fits a 375 px phone. */
 .mat-mdc-form-field {
   width: 100%;

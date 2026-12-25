@@ -1,3 +1,4 @@
+import { MAX_SCALE } from './surf-scales';
 import type { Conditions, LocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
 
 /** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
@@ -7,6 +8,7 @@ export const MAX_NAME = 80;
 export const MAX_NOTE = 1000;
 export const MAX_SITE_RATING = 40;
 export const MAX_URL = 500;
+/** The scores the app gives, from a forecast or from past surfs. */
 export const MIN_SCORE = 1;
 export const MAX_SCORE = 5;
 /** Allowed range of the preferred swell, in metres. */
@@ -16,7 +18,7 @@ export const TIDE_STAGES: readonly TideStage[] = ['low', 'mid', 'high'];
 export const LOCATION_FIELDS = ['name', 'lat', 'lon', 'surflineUrl', 'swellmapUrl'] as const;
 export const SPOT_FIELDS = ['name', 'lat', 'lon', 'facingDeg'] as const;
 export const PROFILE_FIELDS = ['minSwellM', 'maxSwellM'] as const;
-export const RATING_FIELDS = ['spotId', 'at', 'size', 'quality', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
+export const RATING_FIELDS = ['spotId', 'at', 'size', 'breaking', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
 
 /** Allowed range of each number in {@link Conditions}. Generous: these stop nonsense, not unusual surf. */
 export const CONDITION_LIMITS = {
@@ -94,8 +96,8 @@ function numberBetween(v: unknown, field: string, label: string, min: number, ma
 }
 
 function score(v: unknown, field: string, label: string): number {
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < MIN_SCORE || v > MAX_SCORE) {
-    throw new Refused(field, `${label} must be a whole number from ${MIN_SCORE} to ${MAX_SCORE}.`);
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > MAX_SCALE) {
+    throw new Refused(field, `${label} must be a whole number from 1 to ${MAX_SCALE}.`);
   }
   return v;
 }
@@ -200,7 +202,7 @@ export const parseRating = (input: unknown, now: Date): Checked<RatingInput> =>
       spotId,
       at,
       size: score(o.size, 'size', 'Size'),
-      quality: score(o.quality, 'quality', 'Quality'),
+      breaking: score(o.breaking, 'breaking', 'How it was breaking'),
       ...present('note', optionalText(o.note, 'note', 'Note', MAX_NOTE)),
       corrections: corrections(o.corrections),
       ...present('surflineRating', optionalText(o.surflineRating, 'surflineRating', 'The Surfline rating', MAX_SITE_RATING)),

@@ -56,8 +56,10 @@ export interface RatingInput {
   spotId: string;
   /** UTC ISO time. */
   at: string;
+  /** 1 to 9, from far too small to far too big for the person. 4 to 6 is the perfect size. */
   size: number;
-  quality: number;
+  /** 1 to 9, from hardly breaking to dumping in the shallows. 5 is perfect. */
+  breaking: number;
   note?: string;
   corrections: Conditions;
   surflineRating?: string;
@@ -124,8 +126,6 @@ export interface SpotScore {
   ratingCount: number;
   /** 1 to 5. Absent when `source` is `none`. */
   score?: number;
-  /** Average size score, used to order ties. Present only when `source` is `ratings`. */
-  sizeScore?: number;
   best?: HourConditions;
 }
 

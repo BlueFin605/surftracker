@@ -27,8 +27,8 @@
       <input matInput #whenBox type="datetime-local" [value]="when()" [max]="latest" data-testid="rating-when" (change)="when.set(whenBox.value)" />
     </mat-form-field>
 
-    <app-score-picker label="Size of surf" hint="1 small, 5 huge" field="size" [(value)]="size" />
-    <app-score-picker label="Quality of surf" hint="1 poor, 5 perfect" field="quality" [(value)]="quality" />
+    <app-scale-picker label="Was the size right for you?" field="size" [scale]="sizeScale" [(value)]="size" />
+    <app-scale-picker label="How was it breaking?" field="breaking" [scale]="breakingScale" [(value)]="breaking" />
 
     <h2>Conditions</h2>
     <p role="status" class="muted" data-testid="lookup-status">

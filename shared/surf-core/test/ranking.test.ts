@@ -15,7 +15,8 @@ import {
 } from '../src/index';
 
 const base: Conditions = { swellHeightM: 1.5, swellDirectionDeg: 350, swellPeriodS: 9, windDirectionDeg: 200, windSpeedKmh: 8, tideStage: 'mid' };
-const past = (quality: number, size: number, lookedUp: Conditions = base, corrections: Conditions = {}) => ({ quality, size, lookedUp, corrections });
+/** A past surf of the right size that scores this much out of 5, spoiled by being too heavy if it is under 5. */
+const past = (score: number, lookedUp: Conditions = base, corrections: Conditions = {}) => ({ size: 5, breaking: 10 - score, lookedUp, corrections });
 const hour = (localHour: number, conditions: Conditions): HourConditions => ({
   at: `2026-12-27T${String(localHour).padStart(2, '0')}:00:00.000Z`,
   localHour,
@@ -24,19 +25,19 @@ const hour = (localHour: number, conditions: Conditions): HourConditions => ({
 
 describe('scoreHour', () => {
   it('uses similar ratings, then the forecast, then nothing', () => {
-    expect(scoreHour(base, [past(5, 2), past(4, 2)], DEFAULT_PROFILE)).toEqual({ source: 'ratings', score: 4.5 });
-    expect(scoreHour(base, [past(5, 2, { swellHeightM: 9 })], DEFAULT_PROFILE)).toEqual({ source: 'forecast', score: forecastScore(base, DEFAULT_PROFILE) });
-    expect(scoreHour({}, [past(5, 2)], DEFAULT_PROFILE)).toEqual({ source: 'none' });
+    expect(scoreHour(base, [past(5), past(4)], DEFAULT_PROFILE)).toEqual({ source: 'ratings', score: 4.5 });
+    expect(scoreHour(base, [past(5, { swellHeightM: 9 })], DEFAULT_PROFILE)).toEqual({ source: 'forecast', score: forecastScore(base, DEFAULT_PROFILE) });
+    expect(scoreHour({}, [past(5)], DEFAULT_PROFILE)).toEqual({ source: 'none' });
   });
 });
 
 describe('similarFirst (FR6.2)', () => {
   it('puts ratings from similar conditions first, using corrections, and keeps the order otherwise', () => {
-    const ratings = [past(1, 1, { swellHeightM: 9 }), past(2, 1, { swellHeightM: 9 }, { swellHeightM: 1.5 }), past(3, 1)];
-    expect(similarFirst(ratings, base).map((r) => [r.quality, r.similar])).toEqual([
-      [2, true],
-      [3, true],
-      [1, false],
+    const ratings = [past(1, { swellHeightM: 9 }), past(2, { swellHeightM: 9 }, { swellHeightM: 1.5 }), past(3)];
+    expect(similarFirst(ratings, base).map((r) => [r.breaking, r.similar])).toEqual([
+      [8, true],
+      [7, true],
+      [9, false],
     ]);
   });
 });
@@ -67,12 +68,17 @@ describe('isSimilar (FR7.2)', () => {
 
 describe('historyScore (FR7.3)', () => {
   it('averages the similar ratings only, using corrected values', () => {
-    const ratings = [past(5, 3), past(2, 4), past(1, 1, base, { swellHeightM: 4 })];
-    expect(historyScore(base, ratings)).toEqual({ score: 3.5, sizeScore: 3.5, ratingCount: 2 });
+    const ratings = [past(5), past(2), past(1, base, { swellHeightM: 4 })];
+    expect(historyScore(base, ratings)).toEqual({ score: 3.5, ratingCount: 2 });
+  });
+
+  it('scores each surf before averaging, so too weak and too heavy never average out to perfect', () => {
+    const surfs = [1, 9].map((breaking) => ({ size: 5, breaking, lookedUp: base, corrections: {} }));
+    expect(historyScore(base, surfs)).toEqual({ score: 1, ratingCount: 2 });
   });
 
   it('is undefined without a similar rating', () => {
-    expect(historyScore(base, [past(5, 5, {})])).toBeUndefined();
+    expect(historyScore(base, [past(5, {})])).toBeUndefined();
   });
 });
 
@@ -92,18 +98,18 @@ describe('scoreSpot: best hour (FR7.1)', () => {
 
   it('uses the ratings as soon as one hour has a similar one, even when the forecast likes another hour more (FR7.3)', () => {
     const hours = [hour(8, { swellHeightM: 3 }), hour(12, { swellHeightM: 1.4 })];
-    const ratings = [past(2, 3, { swellHeightM: 3.1 }), past(1, 3, { swellHeightM: 3.1 })];
-    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, sizeScore: 3, best: hours[0] });
+    const ratings = [past(2, { swellHeightM: 3.1 }), past(1, { swellHeightM: 3.1 })];
+    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, best: hours[0] });
   });
 
-  it('breaks a tie between rated hours on size', () => {
+  it('takes the earliest of two rated hours that tie', () => {
     const hours = [hour(8, { swellHeightM: 1 }), hour(12, { swellHeightM: 3 })];
-    const ratings = [past(4, 2, { swellHeightM: 1 }), past(4, 5, { swellHeightM: 3 })];
-    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE).best).toBe(hours[1]);
+    const ratings = [past(4, { swellHeightM: 1 }), past(4, { swellHeightM: 3 })];
+    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE).best).toBe(hours[0]);
   });
 
   it('has no score without any swell height', () => {
-    expect(scoreSpot([hour(9, { windSpeedKmh: 5 })], [past(5, 5)], DEFAULT_PROFILE)).toEqual({ source: 'none', ratingCount: 0 });
+    expect(scoreSpot([hour(9, { windSpeedKmh: 5 })], [past(5)], DEFAULT_PROFILE)).toEqual({ source: 'none', ratingCount: 0 });
     expect(scoreSpot([], [], DEFAULT_PROFILE)).toEqual({ source: 'none', ratingCount: 0 });
   });
 });
@@ -120,16 +126,15 @@ describe('ranked list and labels (FR7.1, FR7.5)', () => {
     ...over,
   });
 
-  it('orders by score, then size, then name, with unscored spots last', () => {
+  it('orders by score, then name, with unscored spots last', () => {
     const list = [
       entry('nothing', { source: 'none', status: 'beyond_forecast' }),
       entry('b-forecast', { score: 4 }),
       entry('a-forecast', { score: 4 }),
-      entry('small', { source: 'ratings', score: 4, sizeScore: 2, ratingCount: 1 }),
-      entry('big', { source: 'ratings', score: 4, sizeScore: 3, ratingCount: 1 }),
+      entry('c-rated', { source: 'ratings', score: 4, ratingCount: 1 }),
       entry('best', { score: 4.5 }),
     ];
-    expect(rankEntries(list).map((e) => e.spotName)).toEqual(['best', 'big', 'small', 'a-forecast', 'b-forecast', 'nothing']);
+    expect(rankEntries(list).map((e) => e.spotName)).toEqual(['best', 'a-forecast', 'b-forecast', 'c-rated', 'nothing']);
     expect(list[0]!.spotName).toBe('nothing');
   });
 

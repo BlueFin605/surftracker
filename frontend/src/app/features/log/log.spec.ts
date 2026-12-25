@@ -43,7 +43,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     await page.fill('tideRising', 'falling');
     expect(page.get('swellHeightM-state').textContent).toBe('Corrected (looked up: 0.5)');
     await page.click('size-2');
-    await page.click('quality-4');
+    await page.click('breaking-4');
     await page.fill('rating-note', 'Glassy');
     await page.fill('surfline-rating', 'Fair');
     await page.click('save-rating');
@@ -51,7 +51,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
       spotId: 's1',
       at,
       size: 2,
-      quality: 4,
+      breaking: 4,
       note: 'Glassy',
       surflineRating: 'Fair',
       corrections: { swellHeightM: 0.8, swellPeriodS: 9, tideStage: 'high', tideRising: false },
@@ -69,10 +69,12 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
 
   it('asks for both scores, and refuses a future time', async () => {
     const page = await open('/log/new');
-    await page.click('size-2');
     await page.click('save-rating');
-    expect(page.alert()).toBe('Choose a quality score from 1 to 5.');
-    await page.click('quality-4');
+    expect(page.alert()).toBe('Choose a size score from 1 to 9.');
+    await page.click('size-9');
+    await page.click('save-rating');
+    expect(page.alert()).toBe('Choose how it was breaking, from 1 to 9.');
+    await page.click('breaking-4');
     await page.fill('rating-when', toLocalInput(new Date(Date.now() + 3_600_000).toISOString()));
     await page.click('save-rating');
     expect(page.alert()).toBe('The time cannot be in the future.');
@@ -84,17 +86,17 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     await page.fill('rating-when', WHEN);
     await page.fill('swellHeightM', '0.8');
     await page.click('size-2');
-    await page.click('quality-4');
+    await page.click('breaking-4');
     await page.click('save-and-add');
     expect(page.get('saved').textContent).toContain('Saved.');
     expect(page.get<HTMLInputElement>('rating-when').value).toBe(WHEN);
-    expect(page.get<HTMLInputElement>('quality-4').checked).toBe(false);
+    expect(page.get<HTMLInputElement>('breaking-4').checked).toBe(false);
 
     await page.fill('rating-spot', 's2');
     await page.click('size-1');
-    await page.click('quality-1');
+    await page.click('breaking-1');
     await page.click('save-rating');
-    expect(page.api.addRating).toHaveBeenLastCalledWith({ spotId: 's2', at, size: 1, quality: 1, corrections: {} });
+    expect(page.api.addRating).toHaveBeenLastCalledWith({ spotId: 's2', at, size: 1, breaking: 1, corrections: {} });
   });
 
   it('still saves when the conditions cannot be looked up (FR4.5, NFR5)', async () => {
@@ -103,7 +105,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     expect(page.get('lookup-status').textContent).toContain('could not be looked up');
     expect(page.get('swellHeightM-state').textContent).toContain('Not available');
     await page.click('size-2');
-    await page.click('quality-4');
+    await page.click('breaking-4');
     await page.click('save-rating');
     expect(page.api.addRating).toHaveBeenCalled();
     warn.mockRestore();
@@ -121,9 +123,9 @@ describe('changing a rating (FR3.4, FR4.3)', () => {
     expect(page.api.conditions).not.toHaveBeenCalled();
     expect(page.get('swellHeightM-state').textContent).toBe('Corrected (looked up: 0.5)');
     await page.fill('rating-note', '');
-    await page.click('quality-5');
+    await page.click('breaking-5');
     await page.click('save-rating');
-    expect(page.api.changeRating).toHaveBeenCalledWith('r1', expect.objectContaining({ quality: 5, note: null, corrections: { swellHeightM: 1 } }));
+    expect(page.api.changeRating).toHaveBeenCalledWith('r1', expect.objectContaining({ breaking: 5, note: null, corrections: { swellHeightM: 1 } }));
   });
 
   it('deletes only after a yes', async () => {
@@ -142,6 +144,19 @@ describe('the log', () => {
   it('shows each rating with its place, scores and corrected conditions', async () => {
     const page = await open('/log', { ratings: jest.fn().mockResolvedValue([aRating({ corrections: { swellHeightM: 1.2 }, note: 'Glassy' })]) });
     const card = page.get('rating').textContent;
-    for (const text of ['North end, Omaha', 'Size 2, quality 4', '1.2 m from NE (45°)', 'Glassy', 'not available']) expect(card).toContain(text);
+    for (const text of ['North end, Omaha', 'Size 5: perfect size', 'Breaking 4: good, a little soft', '1.2 m from NE (45°)', 'Glassy', 'not available']) expect(card).toContain(text);
+  });
+
+  it('colours each score by its side of perfect', async () => {
+    const page = await open('/log', { ratings: jest.fn().mockResolvedValue([aRating({ size: 3, breaking: 9 }), aRating({ id: 'r2', size: 7, breaking: 6 })]) });
+    const shown = (id: string) => page.all(id).map((el) => [el.textContent, /side-\w+/.exec(el.className)?.[0]]);
+    expect(shown('size')).toEqual([
+      ['Size 3: too small', 'side-under'],
+      ['Size 7: too big', 'side-over'],
+    ]);
+    expect(shown('breaking')).toEqual([
+      ['Breaking 9: dumping in the shallows', 'side-over'],
+      ['Breaking 6: good, a little steep', 'side-good'],
+    ]);
   });
 });

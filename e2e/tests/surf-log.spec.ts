@@ -40,8 +40,8 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await page.getByTestId('rating-when').blur();
   await expect(page.getByTestId('lookup-status')).toContainText('Filled in for you');
   await expect(page.getByTestId('swellHeightM')).not.toHaveValue('');
-  await page.getByTestId('size-3').check();
-  await page.getByTestId('quality-5').check();
+  await page.getByTestId('size-5').check();
+  await page.getByTestId('breaking-5').check();
   await page.getByTestId('rating-note').fill('Glassy');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-and-add').click();
@@ -53,13 +53,13 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await page.getByTestId('swellHeightM').fill('3.5');
   await page.getByTestId('swellHeightM').blur();
   await expect(page.getByTestId('swellHeightM-state')).toContainText('Corrected (looked up:');
-  await page.getByTestId('size-5').check();
-  await page.getByTestId('quality-2').check();
+  await page.getByTestId('size-8').check();
+  await page.getByTestId('breaking-2').check();
   await page.getByTestId('save-rating').click();
 
   const ratings = page.getByTestId('rating');
   await expect(ratings).toHaveCount(2);
-  await expect(ratings.first()).toContainText('Size 5, quality 2');
+  await expect(ratings.first()).toContainText('Size 8: too big');
   await expect(ratings.first()).toContainText('3.5 m');
   await expect(ratings.last()).toContainText('Glassy');
   await expectNoSidewaysScroll(page);
@@ -124,15 +124,15 @@ test('changes a rating, then deletes its location after a warning', async ({ pag
   await page.goto('/log/new');
   await page.getByTestId('save-rating').click();
   await expect(page.getByRole('alert')).toContainText('score');
-  await page.getByTestId('size-2').check();
-  await page.getByTestId('quality-2').check();
+  await page.getByTestId('size-5').check();
+  await page.getByTestId('breaking-2').check();
   await page.getByTestId('save-rating').click();
 
   await page.getByTestId('rating-link').click();
-  await expect(page.getByTestId('quality-2')).toBeChecked();
-  await page.getByTestId('quality-4').check();
+  await expect(page.getByTestId('breaking-2')).toBeChecked();
+  await page.getByTestId('breaking-4').check();
   await page.getByTestId('save-rating').click();
-  await expect(page.getByTestId('rating')).toContainText('Size 2, quality 4');
+  await expect(page.getByTestId('rating')).toContainText('Breaking 4: good, a little soft');
 
   await page.getByTestId('nav-places').click();
   await page.getByTestId('location-link').click();

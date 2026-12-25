@@ -3,19 +3,19 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { parseRating, type Conditions, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
+import { BREAKING_SCALE, SIZE_SCALE, parseRating, type Conditions, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
 import { ApiClient, errorText, type Patch } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DataCredit } from '../../shared/data-credit';
 import { fromLocalInput, toLocalInput } from '../../shared/local-time';
 import { SiteLinks } from '../../shared/site-links';
 import { ConditionsForm } from './conditions-form';
-import { ScorePicker } from './score-picker';
+import { ScalePicker } from './scale-picker';
 
 /** Logs a rating (`ratingId` is `new`) or changes one. */
 @Component({
   selector: 'app-rating-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, ScorePicker, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, ScalePicker, SiteLinks],
   templateUrl: './rating-page.html',
 })
 export class RatingPage {
@@ -37,8 +37,10 @@ export class RatingPage {
   protected readonly spotId = signal('');
   /** Value of the date-time box, in the device's time zone. */
   protected readonly when = signal(toLocalInput(new Date().toISOString()));
+  protected readonly sizeScale = SIZE_SCALE;
+  protected readonly breakingScale = BREAKING_SCALE;
   protected readonly size = signal<number | undefined>(undefined);
-  protected readonly quality = signal<number | undefined>(undefined);
+  protected readonly breaking = signal<number | undefined>(undefined);
   protected readonly note = signal('');
   protected readonly surflineRating = signal('');
   protected readonly swellmapRating = signal('');
@@ -100,7 +102,7 @@ export class RatingPage {
     this.chosenLocation.set(rating.locationId);
     this.spotId.set(rating.spotId);
     this.size.set(rating.size);
-    this.quality.set(rating.quality);
+    this.breaking.set(rating.breaking);
     this.note.set(rating.note ?? '');
     this.surflineRating.set(rating.surflineRating ?? '');
     this.swellmapRating.set(rating.swellmapRating ?? '');
@@ -148,7 +150,7 @@ export class RatingPage {
         spotId: this.spotId(),
         at: fromLocalInput(this.when()),
         size: this.size(),
-        quality: this.quality(),
+        breaking: this.breaking(),
         note: this.note(),
         corrections: this.corrections(),
         surflineRating: this.surflineRating(),
@@ -163,7 +165,8 @@ export class RatingPage {
 
   private messageFor(field: string, message: string): string {
     if (field === 'spotId') return 'Choose a location and a spot.';
-    if (field === 'size' || field === 'quality') return `Choose a ${field} score from 1 to 5.`;
+    if (field === 'size') return 'Choose a size score from 1 to 9.';
+    if (field === 'breaking') return 'Choose how it was breaking, from 1 to 9.';
     return message;
   }
 
@@ -190,7 +193,7 @@ export class RatingPage {
   /** FR3.3: the location, spot and time stay, ready to be changed; what was said about the last surf does not. */
   private startAnother(): void {
     this.size.set(undefined);
-    this.quality.set(undefined);
+    this.breaking.set(undefined);
     this.note.set('');
     this.surflineRating.set('');
     this.swellmapRating.set('');
