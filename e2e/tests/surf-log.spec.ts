@@ -3,20 +3,25 @@ import { addPlace, dateIn, expectNoSidewaysScroll, startClean } from './support'
 
 test.beforeEach(({ page, request }) => startClean(page, request));
 
-test('adds a location with a spot placed on the map', async ({ page }) => {
+test('adds a location and a spot, each placed on the map', async ({ page }) => {
   await page.goto('/places');
-  await page.getByTestId('new-location-name').fill('Omaha');
-  await expectNoSidewaysScroll(page);
   await page.getByTestId('add-location').click();
+  await page.getByTestId('location-name').fill('Omaha');
+  await page.getByTestId('map').click({ position: { x: 150, y: 120 } });
+  await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
+  await page.getByTestId('pin-lat').fill('-36.34');
+  await page.getByTestId('pin-lon').fill('174.8');
+  await expectNoSidewaysScroll(page);
+  await page.getByTestId('save-location').click();
   await expect(page.getByRole('heading', { name: 'Omaha' })).toBeVisible();
   await expectNoSidewaysScroll(page);
 
   await page.getByTestId('add-spot').click();
   await page.getByTestId('spot-name').fill('North end');
   await page.getByTestId('map').click({ position: { x: 150, y: 120 } });
-  await expect(page.getByTestId('spot-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
-  await page.getByTestId('spot-lat').fill('-36.35');
-  await page.getByTestId('spot-lon').fill('174.78');
+  await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
+  await page.getByTestId('pin-lat').fill('-36.35');
+  await page.getByTestId('pin-lon').fill('174.78');
   await page.getByTestId('spot-facing').fill('60');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-spot').click();
@@ -60,13 +65,25 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await expectNoSidewaysScroll(page);
 
   await page.getByTestId('nav-check').click();
-  await page.getByTestId('check-when').fill(`${dateIn(1)}T07:00`);
-  await page.getByTestId('check-when').blur();
-  await expect(page.getByTestId('spot-check')).toContainText('North end');
+  await expect(page.getByTestId('open-day')).toHaveCount(7);
+  await expect(page.getByTestId('open-day').nth(1)).toContainText('North end');
+  await expectNoSidewaysScroll(page);
+  await page.getByTestId('open-day').nth(1).click();
+  await expect(page.getByTestId('score')).toHaveCount(15);
+  await expect(page.getByTestId('best-hour')).toHaveCount(1);
+  await expectNoSidewaysScroll(page);
+
+  // Move to 07:00, the time of the first surf.
+  const chart = page.getByTestId('forecast-chart');
+  await chart.press('Home');
+  await chart.press('ArrowRight');
+  await expect(page.getByTestId('selected-time')).toContainText('07:00');
   await expect(page.getByTestId('past-rating').first()).toContainText('Similar conditions');
   await expect(page.getByTestId('past-rating').first()).toContainText('Glassy');
   await expect(page.getByTestId('past-rating').last()).not.toContainText('Similar conditions');
-  await expectNoSidewaysScroll(page);
+
+  await page.goBack();
+  await expect(page.getByTestId('open-day')).toHaveCount(7);
 
   await page.getByTestId('nav-best').click();
   await page.getByTestId('best-tomorrow').click();
@@ -75,9 +92,31 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await expect(page.getByTestId('best-entry')).toContainText('5.0 / 5');
   await expectNoSidewaysScroll(page);
 
+  await page.getByTestId('best-check').click();
+  await expect(page.getByTestId('back-to-week')).toBeVisible();
+  await page.getByTestId('nav-best').click();
   await page.getByTestId('best-date').fill(dateIn(20));
   await page.getByTestId('best-date').blur();
   await expect(page.getByTestId('lookup-message')).toContainText('further ahead');
+});
+
+test('reads the forecast by tapping and sliding', async ({ page, request }) => {
+  await addPlace(request, 'Omaha', 'North end');
+  await page.goto(`/check?date=${dateIn(0)}&hour=6`);
+  const chart = page.getByTestId('forecast-chart');
+  await chart.click({ position: { x: 26 * 2 + 13, y: 200 } });
+  await expect(page.getByTestId('selected-time')).not.toContainText('06:00');
+
+  await page.getByTestId('open-day').first().click();
+  await expect(page.getByTestId('score')).toHaveCount(15);
+  const box = (await chart.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 5, box.y + 200, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByTestId('selected-time')).toContainText('20:00');
+  // Every hour is on the screen, with nothing to scroll sideways.
+  expect(await page.getByTestId('chart-scroller').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('changes a rating, then deletes its location after a warning', async ({ page, request }) => {

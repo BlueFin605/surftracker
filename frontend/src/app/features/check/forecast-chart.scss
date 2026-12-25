@@ -1,0 +1,172 @@
+:host {
+  --wind: #f47230;
+  --swell: #257de0;
+  --tide: #00a888;
+  display: block;
+}
+
+.chart {
+  position: relative;
+  display: flex;
+  font-size: 11px;
+}
+
+.gutter {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+}
+
+.spot-name {
+  position: absolute;
+  left: 0;
+  right: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scroller {
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+}
+
+.headings {
+  position: relative;
+}
+
+.heading {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 58px;
+  padding: 4px 6px;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.heading-date {
+  color: var(--mat-sys-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.heading-spot {
+  flex: none;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+svg {
+  display: block;
+}
+
+.plots {
+  cursor: pointer;
+}
+
+/* Up and down still scrolls the page; across reads the hours. */
+.slides {
+  touch-action: pan-y;
+}
+
+text {
+  fill: var(--mat-sys-on-surface-variant);
+  font-size: 11px;
+  user-select: none;
+}
+
+.value {
+  fill: var(--mat-sys-on-surface);
+}
+
+.day-band {
+  fill: var(--mat-sys-surface-container-low);
+}
+
+.selected {
+  fill: var(--mat-sys-on-surface);
+  fill-opacity: 0.12;
+}
+
+.grid {
+  stroke: var(--mat-sys-outline-variant);
+  stroke-opacity: 0.6;
+}
+
+.cell {
+  fill: var(--swell);
+}
+
+.best {
+  stroke: var(--mat-sys-on-surface);
+  stroke-width: 1.5;
+}
+
+.own {
+  fill: var(--mat-sys-on-surface);
+}
+
+.wind {
+  --series: var(--wind);
+}
+
+.swell {
+  --series: var(--swell);
+}
+
+.tide {
+  --series: var(--tide);
+}
+
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.area {
+  fill: var(--series);
+  fill-opacity: 0.15;
+}
+
+.arrow,
+.dot {
+  fill: var(--series);
+  stroke: var(--mat-sys-surface);
+  stroke-width: 1.5;
+}
+
+.caption {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  pointer-events: none;
+}
+
+.key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--series);
+}
