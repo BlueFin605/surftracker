@@ -41,6 +41,8 @@ describe('Profile', () => {
     await page.fill('min-swell', '2');
     await page.click('save-profile');
     expect(page.alert()).toBe('The biggest swell cannot be less than the smallest.');
+    await page.fill('level', 'Learner');
+    expect(page.alert()).toBeUndefined(); // It no longer applies.
     await page.fill('min-swell', 'small');
     await page.click('save-profile');
     expect(page.alert()).toContain('The smallest swell must be a number');

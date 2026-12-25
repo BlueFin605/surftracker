@@ -87,12 +87,17 @@ export class ProfilePage {
   protected choose(name: string): void {
     const level = LEVELS.find((l) => l.name === name);
     if (level) this.show(level.range);
-    this.saved.set(false);
+    this.clearMessages();
   }
 
   protected change(end: typeof this.min, text: string): void {
     end.set(text);
+    this.clearMessages();
+  }
+
+  private clearMessages(): void {
     this.saved.set(false);
+    this.error.set(null);
   }
 
   protected async save(event: Event): Promise<void> {

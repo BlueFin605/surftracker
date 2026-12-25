@@ -15,7 +15,7 @@ Everything is private to the person who logged it.
 A score from 1 to 5 multiplies three things, so one bad part spoils the rest:
 
 - **Size:** best inside the range in your profile, falling away on either side. A long-period swell counts as bigger, and a swell that has to wrap around to reach the beach counts as smaller.
-- **Period:** longer is better.
+- **Period:** longer is better, up to about 12 seconds.
 - **Wind:** light or off the land is best. Strong wind off the sea is worst.
 
 Set which way a spot faces, or the wind is treated as blowing across it and the swell as arriving in full. The weights are our own judgement, not Surfline's or SwellMap's. A score is about how good the surf is, not whether it is safe.

@@ -97,6 +97,14 @@ describe('forecastScore (FR7.4)', () => {
   });
 });
 
+describe('directions either side of north', () => {
+  it('are close together, not a full circle apart', () => {
+    const across = score({ swellDirectionDeg: 350, windDirectionDeg: 355, windSpeedKmh: 25 }, advanced, 5);
+    expect(across).toBeCloseTo(score({ swellDirectionDeg: 60, windDirectionDeg: 55, windSpeedKmh: 25 }, advanced, 45), 10);
+    expect(across).toBeLessThan(score({ swellDirectionDeg: 350, windDirectionDeg: 185, windSpeedKmh: 25 }, advanced, 5));
+  });
+});
+
 describe('levels', () => {
   it('names the level a range belongs to, and nothing for any other range', () => {
     for (const level of LEVELS) expect(levelOf({ ...level.range })).toBe(level);
