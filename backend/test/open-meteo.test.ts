@@ -142,6 +142,13 @@ describe('daily caps (NFR3)', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("does not pass one person's cap to someone asking for the same place at the same moment", async () => {
+    const { lookup, db } = setup();
+    await db.putItem(usage('USER#u1', PERSON_DAILY_CALLS));
+    const [capped, other] = await Promise.all([lookup.at('u1', OMAHA, AT_9AM), lookup.at('u2', OMAHA, AT_9AM)]);
+    expect([capped.status, other.status]).toEqual(['unavailable', 'ok']);
+  });
+
   it('still allows the last calls under the cap', async () => {
     const { lookup, db } = setup();
     await db.putItem(usage('USER#u1', PERSON_DAILY_CALLS - 2));

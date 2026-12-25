@@ -78,7 +78,7 @@ describe('asking for places together (NFR4)', () => {
 
   it('shares a lookup that is already running', async () => {
     const { lookup, requests } = setup();
-    await Promise.all([lookup.day('u1', OMAHA, DATE), lookup.dayEach('u2', places(2), DATE)]);
+    await Promise.all([lookup.day('u1', OMAHA, DATE), lookup.dayEach('u1', places(2), DATE)]);
     expect(requests().map((r) => r.lats).sort()).toEqual([['-36.34'], ['-36.34'], ['-36.35'], ['-36.35']]);
   });
 

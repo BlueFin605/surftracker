@@ -261,17 +261,21 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
     return found;
   }
 
-  /** Loads the days in the order given. Each place and day is asked for once, also when a lookup for it is already running. */
+  /**
+   * Loads the days in the order given. Each place and day is asked for once, also when a lookup for it is already
+   * running for the same person. Lookups are not shared between people, because one may be over their daily cap.
+   */
   function loadDays<P extends Place>(sub: string, wanted: readonly PlaceDay<P>[]): Promise<(PlaceDay<P> & LoadedDay)[]> {
-    const fresh = new Map(wanted.filter((w) => !inFlight.has(w.id)).map((w) => [w.id, w]));
+    const keyOf = (id: string): string => `${sub} ${id}`;
+    const fresh = new Map(wanted.filter((w) => !inFlight.has(keyOf(w.id))).map((w) => [w.id, w]));
     const finding = findDays(sub, [...fresh.values()]);
     for (const id of fresh.keys()) {
       inFlight.set(
-        id,
-        finding.then((found) => found.get(id) ?? UNAVAILABLE).finally(() => inFlight.delete(id)),
+        keyOf(id),
+        finding.then((found) => found.get(id) ?? UNAVAILABLE).finally(() => inFlight.delete(keyOf(id))),
       );
     }
-    return Promise.all(wanted.map(async (w) => ({ ...w, ...(await (inFlight.get(w.id) ?? UNAVAILABLE)) })));
+    return Promise.all(wanted.map(async (w) => ({ ...w, ...(await (inFlight.get(keyOf(w.id)) ?? UNAVAILABLE)) })));
   }
 
   /** The day at each place that holds this moment. Longitude gives a first guess at the date; the reply settles it. */
