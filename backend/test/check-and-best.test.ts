@@ -1,4 +1,4 @@
-import type { BestPlaces, LocationForecast } from '@surftracker/surf-core';
+import { DEFAULT_PROFILE, type BestPlaces, type LocationForecast } from '@surftracker/surf-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupApi } from './support/api';
 
@@ -73,10 +73,10 @@ describe('GET /best (FR7)', () => {
     expect(best.date).toBe('2026-12-27');
     expect(best.entries).toMatchObject([
       { spotId: south.id, spotName: 'South end', locationName: 'Omaha', source: 'ratings', ratingCount: 2, score: 4.5 },
-      { spotId: north.id, source: 'forecast', ratingCount: 0, score: 1.5 },
+      { spotId: north.id, source: 'forecast', ratingCount: 0, score: expect.closeTo(1.55, 2) as number },
     ]);
-    // The swell only reaches 0.3 m at 05:00; at 06:00 it is 0.4 m with a period under 6 s, and nothing later is better.
-    expect(best.entries[1]!.best).toMatchObject({ localHour: 6, conditions: { swellHeightM: 0.4 } });
+    // The swell peaks at 0.58 m from 12:00 to 14:00, and the wind off the sea is lightest at 14:00.
+    expect(best.entries[1]!.best).toMatchObject({ localHour: 14, conditions: { swellHeightM: 0.58 } });
   });
 
   it('lists spots without a forecast last, still in the list', async () => {
@@ -102,6 +102,6 @@ describe('GET /best (FR7)', () => {
   it('refuses a bad date, and is empty for a person with no spots', async () => {
     const { call } = await withTwoSpots();
     expect(await call('GET', '/best?date=27-12-2026')).toMatchObject({ status: 400, body: { field: 'date' } });
-    expect(await call('GET', '/best?date=2026-12-27', { as: 'u2' })).toEqual({ status: 200, body: { date: '2026-12-27', entries: [] } });
+    expect(await call('GET', '/best?date=2026-12-27', { as: 'u2' })).toEqual({ status: 200, body: { date: '2026-12-27', entries: [], profile: DEFAULT_PROFILE } });
   });
 });

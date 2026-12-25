@@ -6,6 +6,7 @@
  *   location          pk=USER#{sub}         sk=LOC#{locationId}
  *   spot              pk=USER#{sub}         sk=SPOT#{spotId}
  *   rating            pk=USER#{sub}         sk=RATING#{ratingId}
+ *   profile           pk=USER#{sub}         sk=PROFILE
  *   conditions cache  pk=COND#{lat},{lon}   sk=DAY#{yyyy-mm-dd}    (ttl)
  *   lookup counter    pk=GLOBAL|USER#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl)
  * The key builders put every personal record in its owner's partition, so another person's id is simply not found.
@@ -47,6 +48,8 @@ export const userPk = (sub: string): string => `USER#${sub}`;
 export const locationKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${LOCATION_PREFIX}${id}` });
 export const spotKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${SPOT_PREFIX}${id}` });
 export const ratingKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${RATING_PREFIX}${id}` });
+
+export const profileKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'PROFILE' });
 
 /** Coordinates to 0.01 degrees (about 1 km), well inside the source's own grid of several kilometres. */
 const round = (degrees: number): string => {

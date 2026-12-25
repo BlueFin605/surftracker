@@ -1,0 +1,117 @@
+{
+    "id": "60e24c4e-7e0e-4fb1-8d36-6ac9483af75d",
+    "name": "21 change profile guards",
+    "verb": "patch",
+    "protocol": "http",
+    "url": "{{baseUrl}}/profile",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "0ce36b9a-469b-4169-97e1-df615e6aeb56",
+            "name": "smallest above biggest",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\",\"message\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"maxSwellM\"}}}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"minSwellM\":2,\"maxSwellM\":1}"
+            }
+        },
+        {
+            "id": "b4a957d1-6b52-4564-a47d-ca24efb11775",
+            "name": "swell out of bounds",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\",\"message\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"minSwellM\"}}}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"minSwellM\":0,\"maxSwellM\":1}"
+            }
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    },
+    "runsOnly": true
+}

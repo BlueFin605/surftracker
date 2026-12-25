@@ -59,7 +59,7 @@
                 "body": "JsonSchema",
                 "httpCode": 200,
                 "jsonSchema": {
-                    "schema": "{\"type\":\"object\",\"required\":[\"date\",\"entries\"],\"properties\":{\"date\":{\"const\":\"2025-01-15\"},\"entries\":{\"type\":\"array\",\"contains\":{\"type\":\"object\",\"required\":[\"spotId\",\"spotName\",\"locationName\",\"source\",\"ratingCount\",\"score\",\"best\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"source\":{\"enum\":[\"ratings\",\"forecast\"]},\"score\":{\"type\":\"number\",\"minimum\":1,\"maximum\":5}}}}}}"
+                    "schema": "{\"type\":\"object\",\"required\":[\"date\",\"entries\",\"profile\"],\"properties\":{\"profile\":{\"type\":\"object\",\"required\":[\"minSwellM\",\"maxSwellM\"],\"properties\":{\"minSwellM\":{\"type\":\"number\"},\"maxSwellM\":{\"type\":\"number\"}}},\"date\":{\"const\":\"2025-01-15\"},\"entries\":{\"type\":\"array\",\"contains\":{\"type\":\"object\",\"required\":[\"spotId\",\"spotName\",\"locationName\",\"source\",\"ratingCount\",\"score\",\"best\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"source\":{\"enum\":[\"ratings\",\"forecast\"]},\"score\":{\"type\":\"number\",\"minimum\":1,\"maximum\":5}}}}}}"
                 }
             }
         },

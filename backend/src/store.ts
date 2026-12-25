@@ -1,11 +1,12 @@
-/** One person's locations, spots and ratings. Every read and write is inside their own partition. */
-import type { Location, Rating, Spot } from '@surftracker/surf-core';
+/** One person's locations, spots, ratings and profile. Every read and write is inside their own partition. */
+import { DEFAULT_PROFILE, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
 import {
   ConditionFailedError,
   LOCATION_PREFIX,
   RATING_PREFIX,
   SPOT_PREFIX,
   locationKey,
+  profileKey,
   ratingKey,
   spotKey,
   userPk,
@@ -75,6 +76,13 @@ export function createStore(db: Db, sub: string) {
     addRating: (record: Rating) => add(ratingKey, record),
     replaceRating: (record: Rating) => replace(ratingKey, record),
     removeRatings: (records: readonly Rating[]) => removeAll(ratingKey, records),
+
+    async profile(): Promise<Profile> {
+      const { pk, sk } = profileKey(sub);
+      const item = await db.getItem(pk, sk);
+      return item ? toRecord<Profile>(item) : DEFAULT_PROFILE;
+    },
+    saveProfile: (profile: Profile) => db.putItem({ ...profileKey(sub), ...profile }),
   };
 }
 

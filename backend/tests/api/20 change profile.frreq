@@ -1,0 +1,41 @@
+{
+    "id": "06f560fd-78ff-4b6f-a528-76716da4820a",
+    "name": "20 change profile",
+    "verb": "patch",
+    "protocol": "http",
+    "url": "{{baseUrl}}/profile",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"minSwellM\":0.5,\"maxSwellM\":1}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"minSwellM\",\"maxSwellM\"],\"properties\":{\"minSwellM\":{\"const\":0.5},\"maxSwellM\":{\"const\":1}},\"additionalProperties\":false}"
+        }
+    }
+}
