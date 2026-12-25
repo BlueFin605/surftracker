@@ -10,7 +10,7 @@ export interface AuthUser {
 }
 
 /** Where a person lands after signing in, when they were not heading anywhere else. */
-export const HOME_URL = '/places';
+export const HOME_URL = '/best';
 
 const ID_TOKEN_KEY = 'idToken';
 const RETURN_URL_KEY = 'auth_return_url';

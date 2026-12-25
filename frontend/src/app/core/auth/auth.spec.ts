@@ -71,7 +71,7 @@ describe('sign-in (FR1.1)', () => {
   it.each(['//evil.example', '/\\evil.example', 'https://evil.example', '/callback?code=x'])('never returns to %s', (url) => {
     const { auth } = signedOutAuth();
     auth.rememberReturnUrl(url);
-    expect(auth.takeReturnUrl()).toBe('/places');
+    expect(auth.takeReturnUrl()).toBe('/best');
   });
 });
 

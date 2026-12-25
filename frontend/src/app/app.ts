@@ -14,6 +14,8 @@ export class App {
   private readonly router = inject(Router);
 
   protected readonly tabs = [
+    { link: '/best', label: 'Best' },
+    { link: '/check', label: 'Check' },
     { link: '/log', label: 'Log' },
     { link: '/places', label: 'Places' },
   ];

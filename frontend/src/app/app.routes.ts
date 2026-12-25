@@ -14,6 +14,8 @@ export const routes: Routes = [
     path: '',
     canActivateChild: [authGuard],
     children: [
+      { path: 'best', loadComponent: () => import('./features/best/best').then((m) => m.Best) },
+      { path: 'check', loadComponent: () => import('./features/check/check').then((m) => m.Check) },
       { path: 'log', loadComponent: () => import('./features/log/log').then((m) => m.Log) },
       { path: 'log/:ratingId', loadComponent: () => import('./features/log/rating-page').then((m) => m.RatingPage) },
       { path: 'places', loadComponent: () => import('./features/places/places').then((m) => m.Places) },
