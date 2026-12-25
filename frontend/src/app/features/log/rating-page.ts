@@ -11,11 +11,12 @@ import { fromLocalInput, toLocalInput } from '../../shared/local-time';
 import { SiteLinks } from '../../shared/site-links';
 import { ConditionsForm } from './conditions-form';
 import { ScorePicker } from './score-picker';
+import { SizePicker } from './size-picker';
 
 /** Logs a rating (`ratingId` is `new`) or changes one. */
 @Component({
   selector: 'app-rating-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, ScorePicker, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, ScorePicker, SiteLinks, SizePicker],
   templateUrl: './rating-page.html',
 })
 export class RatingPage {
@@ -37,7 +38,7 @@ export class RatingPage {
   protected readonly spotId = signal('');
   /** Value of the date-time box, in the device's time zone. */
   protected readonly when = signal(toLocalInput(new Date().toISOString()));
-  protected readonly size = signal<number | undefined>(undefined);
+  protected readonly sizeFit = signal<number | undefined>(undefined);
   protected readonly quality = signal<number | undefined>(undefined);
   protected readonly note = signal('');
   protected readonly surflineRating = signal('');
@@ -99,7 +100,7 @@ export class RatingPage {
     this.when.set(toLocalInput(rating.at));
     this.chosenLocation.set(rating.locationId);
     this.spotId.set(rating.spotId);
-    this.size.set(rating.size);
+    this.sizeFit.set(rating.sizeFit);
     this.quality.set(rating.quality);
     this.note.set(rating.note ?? '');
     this.surflineRating.set(rating.surflineRating ?? '');
@@ -147,7 +148,7 @@ export class RatingPage {
       {
         spotId: this.spotId(),
         at: fromLocalInput(this.when()),
-        size: this.size(),
+        sizeFit: this.sizeFit(),
         quality: this.quality(),
         note: this.note(),
         corrections: this.corrections(),
@@ -163,7 +164,8 @@ export class RatingPage {
 
   private messageFor(field: string, message: string): string {
     if (field === 'spotId') return 'Choose a location and a spot.';
-    if (field === 'size' || field === 'quality') return `Choose a ${field} score from 1 to 5.`;
+    if (field === 'sizeFit') return 'Choose a size score from 1 to 9.';
+    if (field === 'quality') return 'Choose a quality score from 1 to 5.';
     return message;
   }
 
@@ -189,7 +191,7 @@ export class RatingPage {
 
   /** FR3.3: the location, spot and time stay, ready to be changed; what was said about the last surf does not. */
   private startAnother(): void {
-    this.size.set(undefined);
+    this.sizeFit.set(undefined);
     this.quality.set(undefined);
     this.note.set('');
     this.surflineRating.set('');

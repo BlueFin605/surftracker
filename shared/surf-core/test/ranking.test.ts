@@ -15,7 +15,7 @@ import {
 } from '../src/index';
 
 const base: Conditions = { swellHeightM: 1.5, swellDirectionDeg: 350, swellPeriodS: 9, windDirectionDeg: 200, windSpeedKmh: 8, tideStage: 'mid' };
-const past = (quality: number, size: number, lookedUp: Conditions = base, corrections: Conditions = {}) => ({ quality, size, lookedUp, corrections });
+const past = (quality: number, sizeFit: number | undefined, lookedUp: Conditions = base, corrections: Conditions = {}) => ({ quality, sizeFit, lookedUp, corrections });
 const hour = (localHour: number, conditions: Conditions): HourConditions => ({
   at: `2026-12-27T${String(localHour).padStart(2, '0')}:00:00.000Z`,
   localHour,
@@ -67,8 +67,13 @@ describe('isSimilar (FR7.2)', () => {
 
 describe('historyScore (FR7.3)', () => {
   it('averages the similar ratings only, using corrected values', () => {
-    const ratings = [past(5, 3), past(2, 4), past(1, 1, base, { swellHeightM: 4 })];
-    expect(historyScore(base, ratings)).toEqual({ score: 3.5, sizeScore: 3.5, ratingCount: 2 });
+    const ratings = [past(5, 3), past(2, 8), past(1, 1, base, { swellHeightM: 4 })];
+    expect(historyScore(base, ratings)).toEqual({ score: 3.5, sizeMiss: 2.5, ratingCount: 2 });
+  });
+
+  it('leaves ratings with no size score out of the size average', () => {
+    expect(historyScore(base, [past(5, undefined), past(3, 7)])).toEqual({ score: 4, sizeMiss: 2, ratingCount: 2 });
+    expect(historyScore(base, [past(5, undefined)])).toEqual({ score: 5, ratingCount: 1 });
   });
 
   it('is undefined without a similar rating', () => {
@@ -93,12 +98,12 @@ describe('scoreSpot: best hour (FR7.1)', () => {
   it('uses the ratings as soon as one hour has a similar one, even when the forecast likes another hour more (FR7.3)', () => {
     const hours = [hour(8, { swellHeightM: 3 }), hour(12, { swellHeightM: 1.4 })];
     const ratings = [past(2, 3, { swellHeightM: 3.1 }), past(1, 3, { swellHeightM: 3.1 })];
-    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, sizeScore: 3, best: hours[0] });
+    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, sizeMiss: 2, best: hours[0] });
   });
 
-  it('breaks a tie between rated hours on size', () => {
+  it('breaks a tie between rated hours on the size closest to perfect', () => {
     const hours = [hour(8, { swellHeightM: 1 }), hour(12, { swellHeightM: 3 })];
-    const ratings = [past(4, 2, { swellHeightM: 1 }), past(4, 5, { swellHeightM: 3 })];
+    const ratings = [past(4, 9, { swellHeightM: 1 }), past(4, 4, { swellHeightM: 3 })];
     expect(scoreSpot(hours, ratings, DEFAULT_PROFILE).best).toBe(hours[1]);
   });
 
@@ -120,16 +125,17 @@ describe('ranked list and labels (FR7.1, FR7.5)', () => {
     ...over,
   });
 
-  it('orders by score, then size, then name, with unscored spots last', () => {
+  it('orders by score, then the size closest to perfect, then name, with unscored spots last', () => {
     const list = [
       entry('nothing', { source: 'none', status: 'beyond_forecast' }),
       entry('b-forecast', { score: 4 }),
       entry('a-forecast', { score: 4 }),
-      entry('small', { source: 'ratings', score: 4, sizeScore: 2, ratingCount: 1 }),
-      entry('big', { source: 'ratings', score: 4, sizeScore: 3, ratingCount: 1 }),
+      entry('unscored', { source: 'ratings', score: 4, ratingCount: 1 }),
+      entry('too-big', { source: 'ratings', score: 4, sizeMiss: 3, ratingCount: 1 }),
+      entry('suited', { source: 'ratings', score: 4, sizeMiss: 1, ratingCount: 1 }),
       entry('best', { score: 4.5 }),
     ];
-    expect(rankEntries(list).map((e) => e.spotName)).toEqual(['best', 'big', 'small', 'a-forecast', 'b-forecast', 'nothing']);
+    expect(rankEntries(list).map((e) => e.spotName)).toEqual(['best', 'suited', 'too-big', 'a-forecast', 'b-forecast', 'unscored', 'nothing']);
     expect(list[0]!.spotName).toBe('nothing');
   });
 

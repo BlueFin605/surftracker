@@ -50,7 +50,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     expect(page.api.addRating).toHaveBeenCalledWith({
       spotId: 's1',
       at,
-      size: 2,
+      sizeFit: 2,
       quality: 4,
       note: 'Glassy',
       surflineRating: 'Fair',
@@ -69,7 +69,9 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
 
   it('asks for both scores, and refuses a future time', async () => {
     const page = await open('/log/new');
-    await page.click('size-2');
+    await page.click('save-rating');
+    expect(page.alert()).toBe('Choose a size score from 1 to 9.');
+    await page.click('size-9');
     await page.click('save-rating');
     expect(page.alert()).toBe('Choose a quality score from 1 to 5.');
     await page.click('quality-4');
@@ -94,7 +96,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     await page.click('size-1');
     await page.click('quality-1');
     await page.click('save-rating');
-    expect(page.api.addRating).toHaveBeenLastCalledWith({ spotId: 's2', at, size: 1, quality: 1, corrections: {} });
+    expect(page.api.addRating).toHaveBeenLastCalledWith({ spotId: 's2', at, sizeFit: 1, quality: 1, corrections: {} });
   });
 
   it('still saves when the conditions cannot be looked up (FR4.5, NFR5)', async () => {
@@ -126,6 +128,16 @@ describe('changing a rating (FR3.4, FR4.3)', () => {
     expect(page.api.changeRating).toHaveBeenCalledWith('r1', expect.objectContaining({ quality: 5, note: null, corrections: { swellHeightM: 1 } }));
   });
 
+  it('asks for the size of a rating made before sizes were scored for fit', async () => {
+    const old = aRating({ at, sizeFit: undefined });
+    const page = await open('/log/r1', { ratings: jest.fn().mockResolvedValue([old]) });
+    await page.click('save-rating');
+    expect(page.alert()).toBe('Choose a size score from 1 to 9.');
+    await page.click('size-5');
+    await page.click('save-rating');
+    expect(page.api.changeRating).toHaveBeenCalledWith('r1', expect.objectContaining({ sizeFit: 5, quality: 4 }));
+  });
+
   it('deletes only after a yes', async () => {
     const page = await open('/log/r1');
     await page.click('delete-rating');
@@ -142,6 +154,18 @@ describe('the log', () => {
   it('shows each rating with its place, scores and corrected conditions', async () => {
     const page = await open('/log', { ratings: jest.fn().mockResolvedValue([aRating({ corrections: { swellHeightM: 1.2 }, note: 'Glassy' })]) });
     const card = page.get('rating').textContent;
-    for (const text of ['North end, Omaha', 'Size 2, quality 4', '1.2 m from NE (45°)', 'Glassy', 'not available']) expect(card).toContain(text);
+    for (const text of ['North end, Omaha', 'Size 2: too small', 'Quality 4 out of 5', '1.2 m from NE (45°)', 'Glassy', 'not available']) expect(card).toContain(text);
+  });
+
+  it('names and colours the size, and says when an old rating has none', async () => {
+    const sizes = [3, 4, 6, 7, undefined].map((sizeFit, i) => aRating({ id: `r${i}`, sizeFit }));
+    const page = await open('/log', { ratings: jest.fn().mockResolvedValue(sizes) });
+    expect(page.all('size').map((el) => [el.textContent.trim(), el.className.replace('size ', '')])).toEqual([
+      ['Size 3: too small', 'size-small'],
+      ['Size 4: perfect size', 'size-perfect'],
+      ['Size 6: perfect size', 'size-perfect'],
+      ['Size 7: too big', 'size-big'],
+      ['Size not scored', 'muted'],
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { MAX_SIZE_FIT } from './size';
 import type { Conditions, LocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
 
 /** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
@@ -16,7 +17,7 @@ export const TIDE_STAGES: readonly TideStage[] = ['low', 'mid', 'high'];
 export const LOCATION_FIELDS = ['name', 'lat', 'lon', 'surflineUrl', 'swellmapUrl'] as const;
 export const SPOT_FIELDS = ['name', 'lat', 'lon', 'facingDeg'] as const;
 export const PROFILE_FIELDS = ['minSwellM', 'maxSwellM'] as const;
-export const RATING_FIELDS = ['spotId', 'at', 'size', 'quality', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
+export const RATING_FIELDS = ['spotId', 'at', 'sizeFit', 'quality', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
 
 /** Allowed range of each number in {@link Conditions}. Generous: these stop nonsense, not unusual surf. */
 export const CONDITION_LIMITS = {
@@ -93,9 +94,9 @@ function numberBetween(v: unknown, field: string, label: string, min: number, ma
   return v;
 }
 
-function score(v: unknown, field: string, label: string): number {
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < MIN_SCORE || v > MAX_SCORE) {
-    throw new Refused(field, `${label} must be a whole number from ${MIN_SCORE} to ${MAX_SCORE}.`);
+function score(v: unknown, field: string, label: string, max: number = MAX_SCORE): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < MIN_SCORE || v > max) {
+    throw new Refused(field, `${label} must be a whole number from ${MIN_SCORE} to ${max}.`);
   }
   return v;
 }
@@ -199,7 +200,7 @@ export const parseRating = (input: unknown, now: Date): Checked<RatingInput> =>
     return {
       spotId,
       at,
-      size: score(o.size, 'size', 'Size'),
+      sizeFit: score(o.sizeFit, 'sizeFit', 'Size', MAX_SIZE_FIT),
       quality: score(o.quality, 'quality', 'Quality'),
       ...present('note', optionalText(o.note, 'note', 'Note', MAX_NOTE)),
       corrections: corrections(o.corrections),

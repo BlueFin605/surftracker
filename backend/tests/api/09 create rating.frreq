@@ -8,7 +8,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"quality\":4,\"note\":\"Glassy\",\"surflineRating\":\"Fair\",\"lookedUp\":{\"swellHeightM\":9}}"
+        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"sizeFit\":2,\"quality\":4,\"note\":\"Glassy\",\"surflineRating\":\"Fair\",\"lookedUp\":{\"swellHeightM\":9}}"
     },
     "authentication": {
         "authentication": "inherit",
@@ -35,7 +35,7 @@
         "body": "JsonSchema",
         "httpCode": 201,
         "jsonSchema": {
-            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"spotId\",\"locationId\",\"at\",\"size\",\"quality\",\"note\",\"surflineRating\",\"lookedUp\",\"corrections\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"locationId\":{\"const\":\"{{locationId}}\"},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}}}}"
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"spotId\",\"locationId\",\"at\",\"sizeFit\",\"quality\",\"note\",\"surflineRating\",\"lookedUp\",\"corrections\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"locationId\":{\"const\":\"{{locationId}}\"},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}}}}"
         }
     },
     "capture": [

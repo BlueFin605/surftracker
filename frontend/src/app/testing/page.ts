@@ -84,7 +84,7 @@ export const aRating = (over: Partial<Rating> = {}): Rating => ({
   spotId: 's1',
   locationId: 'l1',
   at: '2026-12-20T20:00:00.000Z',
-  size: 2,
+  sizeFit: 2,
   quality: 4,
   lookedUp: { swellHeightM: 0.5, swellDirectionDeg: 45 },
   corrections: {},

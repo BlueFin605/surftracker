@@ -43,6 +43,22 @@ a {
   background: none;
 }
 
+/* The bands of the size score. */
+.size-small {
+  --size-color: #f28c28;
+  --size-text: #1b1b1f;
+}
+
+.size-perfect {
+  --size-color: #2e7d32;
+  --size-text: #fff;
+}
+
+.size-big {
+  --size-color: #c62828;
+  --size-text: #fff;
+}
+
 /* Shared page pieces. Everything is one column, so it fits a 375 px phone. */
 .mat-mdc-form-field {
   width: 100%;

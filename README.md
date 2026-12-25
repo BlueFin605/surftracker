@@ -1,9 +1,9 @@
 # surftracker
 
-A private surf log for your phone. Pin the beaches and spots you surf, rate the size and quality out of 5, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
+A private surf log for your phone. Pin the beaches and spots you surf, rate the size and quality of each surf, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
 
 - **Places:** a location (a beach) holds one or more spots, each pinned on a map. Conditions are looked up at the location's pin and shared by its spots.
-- **Log:** two scores per surf, with the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it.
+- **Log:** two scores per surf: how the size suited you, from 1 (far too small) through 5 (perfect) to 9 (far too big), and the quality out of 5, with the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your spots ranked for a date, scored from your own ratings where the conditions are similar, otherwise from the forecast.
 - **Profile:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.

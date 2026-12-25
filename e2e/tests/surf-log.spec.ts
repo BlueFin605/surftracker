@@ -53,13 +53,13 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await page.getByTestId('swellHeightM').fill('3.5');
   await page.getByTestId('swellHeightM').blur();
   await expect(page.getByTestId('swellHeightM-state')).toContainText('Corrected (looked up:');
-  await page.getByTestId('size-5').check();
+  await page.getByTestId('size-8').check();
   await page.getByTestId('quality-2').check();
   await page.getByTestId('save-rating').click();
 
   const ratings = page.getByTestId('rating');
   await expect(ratings).toHaveCount(2);
-  await expect(ratings.first()).toContainText('Size 5, quality 2');
+  await expect(ratings.first()).toContainText('Size 8: too big');
   await expect(ratings.first()).toContainText('3.5 m');
   await expect(ratings.last()).toContainText('Glassy');
   await expectNoSidewaysScroll(page);
@@ -132,7 +132,7 @@ test('changes a rating, then deletes its location after a warning', async ({ pag
   await expect(page.getByTestId('quality-2')).toBeChecked();
   await page.getByTestId('quality-4').check();
   await page.getByTestId('save-rating').click();
-  await expect(page.getByTestId('rating')).toContainText('Size 2, quality 4');
+  await expect(page.getByTestId('rating')).toContainText('Quality 4 out of 5');
 
   await page.getByTestId('nav-places').click();
   await page.getByTestId('location-link').click();

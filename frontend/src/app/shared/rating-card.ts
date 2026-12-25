@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { effectiveConditions, type Rating } from '@surftracker/surf-core';
+import { effectiveConditions, sizeBand, type Rating } from '@surftracker/surf-core';
 import { ConditionsView } from './conditions-view';
 
 /** One past rating: when, the scores, the conditions with any corrections applied, and the note. */
@@ -13,7 +13,14 @@ import { ConditionsView } from './conditions-view';
     @if (place()) {
       <div>{{ place() }}</div>
     }
-    <div><strong>Size {{ rating().size }}, quality {{ rating().quality }}</strong> <span class="muted">out of 5</span></div>
+    <div class="scores">
+      @if (size(); as size) {
+        <span class="size size-{{ size.band.name }}" data-testid="size">Size {{ size.score }}: {{ size.band.label.toLowerCase() }}</span>
+      } @else {
+        <span class="muted" data-testid="size">Size not scored</span>
+      }
+      <span><strong>Quality {{ rating().quality }}</strong>&ngsp;<span class="muted">out of 5</span></span>
+    </div>
     <app-conditions [conditions]="conditions()" />
     @if (siteRatings(); as text) {
       <div class="muted">{{ text }}</div>
@@ -23,6 +30,20 @@ import { ConditionsView } from './conditions-view';
     }
   `,
   styles: `
+    .scores {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      margin: 4px 0;
+    }
+    span.size {
+      padding: 2px 10px;
+      border-radius: 12px;
+      background: var(--size-color);
+      color: var(--size-text);
+      font-weight: 600;
+    }
     .note {
       white-space: pre-line;
     }
@@ -33,6 +54,10 @@ export class RatingCard {
   /** Where it was, for lists that cover more than one spot. */
   readonly place = input('');
 
+  protected readonly size = computed(() => {
+    const score = this.rating().sizeFit;
+    return score === undefined ? undefined : { score, band: sizeBand(score) };
+  });
   protected readonly conditions = computed(() => effectiveConditions(this.rating().lookedUp, this.rating().corrections));
   protected readonly siteRatings = computed(() => {
     const { surflineRating, swellmapRating } = this.rating();
