@@ -1,6 +1,7 @@
 import type { ConditionsLookup } from './conditions/lookup';
 import type { Db } from './db';
 import { createHandler, type ApiHandler } from './router';
+import { forecastRoutes } from './routes/forecast';
 import { placeRoutes } from './routes/places';
 import { ratingRoutes } from './routes/ratings';
 
@@ -11,4 +12,5 @@ export interface ApiDeps {
   now: () => Date;
 }
 
-export const createApi = (deps: ApiDeps): ApiHandler => createHandler([...placeRoutes(deps), ...ratingRoutes(deps)]);
+export const createApi = (deps: ApiDeps): ApiHandler =>
+  createHandler([...placeRoutes(deps), ...ratingRoutes(deps), ...forecastRoutes(deps)]);

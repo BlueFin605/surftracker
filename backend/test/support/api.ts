@@ -34,6 +34,7 @@ export function setupApi(fetchImpl = savedResponses(), now = NOW) {
 
   /** Creates through the API and fails loudly, so a test never carries on from a broken start. */
   async function create<T>(path: string, body: unknown, as = 'u1'): Promise<T> {
+    clock.now = new Date(clock.now.getTime() + 1); // Real records are never created at the same instant.
     const response = await call('POST', path, { body, as });
     if (response.status !== 201) throw new Error(`POST ${path}: ${response.status} ${JSON.stringify(response.body)}`);
     return response.body as T;
