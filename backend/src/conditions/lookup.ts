@@ -255,6 +255,8 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
           const day = combine(marine, wind);
           if (!day) return;
           const wanted = placeDay(place, addDays(from, n));
+          // A stretch can cover a day that was already saved in full. Half a day must not replace it.
+          if (found.has(wanted.id) && !(marine && wind)) return;
           found.set(wanted.id, { status: marine ? statusOf(day, wanted.date > today()) : 'unavailable', day });
           // Half a day is worth showing but not worth keeping: the next request tries again.
           if (marine && wind) await writeCache(wanted, day);

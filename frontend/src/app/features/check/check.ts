@@ -27,7 +27,7 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
         <div class="choices">
           <mat-form-field floatLabel="always" subscriptSizing="dynamic">
             <mat-label>Location</mat-label>
-            <select matNativeControl #locationBox data-testid="check-location" (change)="chosen.set(locationBox.value)">
+            <select matNativeControl #locationBox data-testid="check-location" (change)="choose(locationBox.value)">
               <option value="" [selected]="chosen() === ''"></option>
               @for (option of list; track option.id) {
                 <option [value]="option.id" [selected]="option.id === chosen()">{{ option.name }}</option>
@@ -221,6 +221,12 @@ export class Check {
       this.retries();
       untracked(() => void this.load(id, from));
     });
+  }
+
+  /** Kept in the address too, so going back from a day stays at this location. */
+  protected choose(locationId: string): void {
+    this.chosen.set(locationId);
+    this.open(this.selected().date, this.isDay());
   }
 
   protected dayFrom(days: number): string {

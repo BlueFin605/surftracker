@@ -93,15 +93,15 @@ export function clock(hour: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-const from = (deg: number | undefined): string => (deg === undefined ? '' : ` from ${compassPoint(deg)}`);
+const directionText = (deg: number | undefined): string => (deg === undefined ? '' : ` from ${compassPoint(deg)}`);
 
 export function windText({ windSpeedKmh, windDirectionDeg }: Conditions): string {
-  return windSpeedKmh === undefined ? `Wind ${NOT_AVAILABLE}` : `Wind ${Math.round(windSpeedKmh)} km/h${from(windDirectionDeg)}`;
+  return windSpeedKmh === undefined ? `Wind ${NOT_AVAILABLE}` : `Wind ${Math.round(windSpeedKmh)} km/h${directionText(windDirectionDeg)}`;
 }
 export function swellText({ swellHeightM, swellDirectionDeg, swellPeriodS }: Conditions): string {
   if (swellHeightM === undefined) return `Swell ${NOT_AVAILABLE}`;
   const period = swellPeriodS === undefined ? '' : `, ${Math.round(swellPeriodS)} s`;
-  return `Swell ${swellHeightM.toFixed(1)} m${from(swellDirectionDeg)}${period}`;
+  return `Swell ${swellHeightM.toFixed(1)} m${directionText(swellDirectionDeg)}${period}`;
 }
 export function tideText({ tideHeightM, tideStage, tideRising }: Conditions): string {
   if (tideHeightM === undefined) return `Tide ${NOT_AVAILABLE}`;

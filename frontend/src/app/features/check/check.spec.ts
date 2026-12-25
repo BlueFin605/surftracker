@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import type { Conditions, ForecastDay, LocationForecast } from '@surftracker/surf-core';
@@ -136,6 +137,23 @@ describe('Check (FR6)', () => {
     await page.settle();
     expect(page.get<HTMLInputElement>('check-date').value).toBe(addDays(today, 1));
     expect(page.get('selected-time').textContent).toContain('09:00');
+  });
+
+  it('keeps a newly chosen location when going back from a day', async () => {
+    const forecast = forecastOf();
+    const locations = jest.fn().mockResolvedValue([aLocation(), aLocation({ id: 'l2', name: 'Piha' })]);
+    const page = await open('/check?locationId=l1', forecast, { locations });
+    await page.fill('check-location', 'l2');
+    expect(address()).toBe(`/check?locationId=l2&date=${today}`);
+    page.all('open-day')[1].click();
+    await page.settle();
+    TestBed.inject(Location).back();
+    await page.settle();
+    expect(page.get<HTMLSelectElement>('check-location').value).toBe('l2');
+    expect(forecast.mock.calls).toEqual([
+      ['l1', today],
+      ['l2', today],
+    ]);
   });
 
   it('loads more only when a day is outside the week', async () => {

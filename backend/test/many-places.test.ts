@@ -115,6 +115,20 @@ describe('asking for places together (NFR4)', () => {
     expect(await count('USER#u1')).toBe(4);
   });
 
+  it.each(['marine', 'wind'] as const)('keeps a saved day in full when the %s request for the days around it fails', async (failing) => {
+    const saved = savedResponses();
+    let isDown = false;
+    const { lookup, requests } = setup(
+      vi.fn<typeof fetch>((url, init) => (isDown && asked(url).source === failing ? Promise.reject(new Error('down')) : saved(url, init))),
+    );
+    const [before] = await lookup.days('u1', OMAHA, '2026-12-29', 1);
+    isDown = true;
+    const days = await lookup.days('u1', OMAHA, '2026-12-28', 3);
+    expect(requests()[2]).toMatchObject({ date: '2026-12-28', to: '2026-12-30' });
+    expect(before!.hours[9]!.conditions).toMatchObject({ swellHeightM: 0.54, windSpeedKmh: 16.8 });
+    expect(days[1]).toEqual(before);
+  });
+
   it('never asks past the end of the forecast', async () => {
     const { lookup, requests } = setup();
     const days = await lookup.days('u1', OMAHA, '2027-01-07', 7); // The clock is on 25 December, and 15 days ahead is 9 January.
