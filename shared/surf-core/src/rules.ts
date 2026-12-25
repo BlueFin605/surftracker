@@ -1,0 +1,203 @@
+import type { Conditions, LocationInput, RatingInput, SpotInput, TideStage } from './types';
+
+/** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
+export type Checked<T> = { ok: true; value: T } | { ok: false; field: string; message: string };
+
+export const MAX_NAME = 80;
+export const MAX_NOTE = 1000;
+export const MAX_SITE_RATING = 40;
+export const MAX_URL = 500;
+export const MIN_SCORE = 1;
+export const MAX_SCORE = 5;
+export const TIDE_STAGES: readonly TideStage[] = ['low', 'mid', 'high'];
+
+export const LOCATION_FIELDS = ['name', 'surflineUrl', 'swellmapUrl'] as const;
+export const SPOT_FIELDS = ['name', 'lat', 'lon', 'facingDeg'] as const;
+export const RATING_FIELDS = ['spotId', 'at', 'size', 'quality', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
+
+/** Allowed range of each number in {@link Conditions}. Generous: these stop nonsense, not unusual surf. */
+export const CONDITION_LIMITS = {
+  swellHeightM: { min: 0, max: 30, label: 'Swell height' },
+  swellDirectionDeg: { min: 0, max: 360, label: 'Swell direction' },
+  swellPeriodS: { min: 0, max: 40, label: 'Swell period' },
+  windDirectionDeg: { min: 0, max: 360, label: 'Wind direction' },
+  windSpeedKmh: { min: 0, max: 400, label: 'Wind speed' },
+  tideHeightM: { min: -20, max: 20, label: 'Tide height' },
+} as const;
+export type NumericCondition = keyof typeof CONDITION_LIMITS;
+export const NUMERIC_CONDITIONS = Object.keys(CONDITION_LIMITS) as NumericCondition[];
+
+type Obj = Record<string, unknown>;
+
+/** Thrown and caught inside this file only, so the parsers read top to bottom. */
+class Refused extends Error {
+  constructor(
+    readonly field: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function check<T>(parse: () => T): Checked<T> {
+  try {
+    return { ok: true, value: parse() };
+  } catch (err) {
+    if (err instanceof Refused) return { ok: false, field: err.field, message: err.message };
+    throw err;
+  }
+}
+
+const isBlank = (v: unknown): boolean => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+
+function object(input: unknown, field: string, message: string): Obj {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Refused(field, message);
+  return input as Obj;
+}
+
+const body = (input: unknown): Obj => object(input, 'body', 'Send the details as an object.');
+
+function text(v: unknown, field: string, label: string, max: number): string {
+  const trimmed = typeof v === 'string' ? v.trim() : '';
+  if (trimmed === '' || trimmed.length > max) throw new Refused(field, `${label} must be 1 to ${max} characters.`);
+  return trimmed;
+}
+
+function optionalText(v: unknown, field: string, label: string, max: number): string | undefined {
+  return isBlank(v) ? undefined : text(v, field, label, max);
+}
+
+function optionalLink(v: unknown, field: string, label: string): string | undefined {
+  if (isBlank(v)) return undefined;
+  const link = text(v, field, label, MAX_URL);
+  let secure = false;
+  try {
+    secure = new URL(link).protocol === 'https:';
+  } catch {
+    // Not a URL at all: refused below with the same message.
+  }
+  if (!secure) throw new Refused(field, `${label} must start with https://`);
+  return link;
+}
+
+function numberBetween(v: unknown, field: string, label: string, min: number, max: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
+    throw new Refused(field, `${label} must be a number between ${min} and ${max}.`);
+  }
+  return v;
+}
+
+function score(v: unknown, field: string, label: string): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < MIN_SCORE || v > MAX_SCORE) {
+    throw new Refused(field, `${label} must be a whole number from ${MIN_SCORE} to ${MAX_SCORE}.`);
+  }
+  return v;
+}
+
+const ISO_TIME = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** False for dates such as 30 February, which `Date` would silently roll into March. */
+function isRealDay(match: RegExpExecArray): boolean {
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function isoTime(v: unknown): string {
+  const match = typeof v === 'string' ? ISO_TIME.exec(v) : null;
+  const ms = match && isRealDay(match) ? Date.parse(match[0]) : Number.NaN;
+  if (Number.isNaN(ms)) throw new Refused('at', 'Choose a valid date and time.');
+  return new Date(ms).toISOString();
+}
+
+function corrections(input: unknown): Conditions {
+  if (input === undefined || input === null) return {};
+  const given = object(input, 'corrections', 'Corrections must be an object.');
+  const result: Conditions = {};
+  for (const key of NUMERIC_CONDITIONS) {
+    const { min, max, label } = CONDITION_LIMITS[key];
+    if (!isBlank(given[key])) result[key] = numberBetween(given[key], `corrections.${key}`, label, min, max);
+  }
+  if (!isBlank(given.tideStage)) {
+    const stage = TIDE_STAGES.find((s) => s === given.tideStage);
+    if (!stage) throw new Refused('corrections.tideStage', 'Tide must be low, mid or high.');
+    result.tideStage = stage;
+  }
+  if (!isBlank(given.tideRising)) {
+    if (typeof given.tideRising !== 'boolean') throw new Refused('corrections.tideRising', 'Say whether the tide is rising or falling.');
+    result.tideRising = given.tideRising;
+  }
+  return result;
+}
+
+const present = <T>(key: string, value: T | undefined): Record<string, T> => (value === undefined ? {} : { [key]: value });
+
+function coordinates(input: Obj): { lat: number; lon: number } {
+  return {
+    lat: numberBetween(input.lat, 'lat', 'Latitude', -90, 90),
+    lon: numberBetween(input.lon, 'lon', 'Longitude', -180, 180),
+  };
+}
+
+export const parseCoordinates = (input: unknown): Checked<{ lat: number; lon: number }> => check(() => coordinates(body(input)));
+
+export const parseIsoTime = (at: unknown): Checked<string> => check(() => isoTime(at));
+
+/** A calendar date such as 2026-12-27, with no time zone. */
+export const parseDate = (date: unknown): Checked<string> =>
+  check(() => {
+    const match = typeof date === 'string' ? ISO_DATE.exec(date) : null;
+    if (!match || !isRealDay(match)) throw new Refused('date', 'Choose a valid date.');
+    return match[0];
+  });
+
+export const parseLocation = (input: unknown): Checked<LocationInput> =>
+  check(() => {
+    const o = body(input);
+    return {
+      name: text(o.name, 'name', 'Name', MAX_NAME),
+      ...present('surflineUrl', optionalLink(o.surflineUrl, 'surflineUrl', 'The Surfline link')),
+      ...present('swellmapUrl', optionalLink(o.swellmapUrl, 'swellmapUrl', 'The SwellMap link')),
+    };
+  });
+
+export const parseSpot = (input: unknown): Checked<SpotInput> =>
+  check(() => {
+    const o = body(input);
+    return {
+      name: text(o.name, 'name', 'Name', MAX_NAME),
+      ...coordinates(o),
+      ...present('facingDeg', isBlank(o.facingDeg) ? undefined : numberBetween(o.facingDeg, 'facingDeg', 'The facing direction', 0, 359)),
+    };
+  });
+
+/** Checks a rating against the given clock. Looked-up conditions or an owner in the input are ignored. */
+export const parseRating = (input: unknown, now: Date): Checked<RatingInput> =>
+  check(() => {
+    const o = body(input);
+    const spotId = text(o.spotId, 'spotId', 'Spot', 100);
+    const at = isoTime(o.at);
+    if (Date.parse(at) > now.getTime()) throw new Refused('at', 'The time cannot be in the future.');
+    return {
+      spotId,
+      at,
+      size: score(o.size, 'size', 'Size'),
+      quality: score(o.quality, 'quality', 'Quality'),
+      ...present('note', optionalText(o.note, 'note', 'Note', MAX_NOTE)),
+      corrections: corrections(o.corrections),
+      ...present('surflineRating', optionalText(o.surflineRating, 'surflineRating', 'The Surfline rating', MAX_SITE_RATING)),
+      ...present('swellmapRating', optionalText(o.swellmapRating, 'swellmapRating', 'The SwellMap rating', MAX_SITE_RATING)),
+    };
+  });
+
+/** The editable fields of `current` with `patch` laid over them. `null` clears a field; anything not in `fields` is dropped. */
+export function mergePatch(current: object, patch: object, fields: readonly string[]): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const field of fields) {
+    const source = Object.hasOwn(patch, field) ? patch : current;
+    const value = (source as Record<string, unknown>)[field];
+    if (value !== undefined && value !== null) merged[field] = value;
+  }
+  return merged;
+}
