@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import type { Conditions, ForecastDay, LocationForecast } from '@surftracker/surf-core';
+import { DEFAULT_PROFILE, type Conditions, type ForecastDay, type LocationForecast } from '@surftracker/surf-core';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { aLocation, aRating, aSpot, openPage } from '../../testing/page';
 import { Check } from './check';
@@ -39,7 +39,7 @@ describe('forecast model', () => {
   });
 
   it('scores each hour shown for each spot, from ratings where there are similar ones', () => {
-    const [north, south] = spotRows([{ ...aSpot(), ratings: [rated] }, { ...aSpot({ id: 's2', name: 'South end' }), ratings: [] }], [aDay(today)], DAY_HOURS);
+    const [north, south] = spotRows([{ ...aSpot(), ratings: [rated] }, { ...aSpot({ id: 's2', name: 'South end' }), ratings: [] }], [aDay(today)], DAY_HOURS, DEFAULT_PROFILE);
     expect(north.days[0][0]).toEqual({ source: 'ratings', score: 5, best: true });
     expect(north.days[0][7]).toMatchObject({ source: 'forecast', best: false });
     expect(south.days[0].findIndex((c) => c.best)).toBe(7); // 13:00, when the swell is up.
@@ -47,9 +47,13 @@ describe('forecast model', () => {
 
   it("finds the day's best in any daylight hour, not only those in the week view", () => {
     expect(WEEK_HOURS).not.toContain(13);
-    expect(bestOfDay(aDay(today), [{ ...aSpot(), ratings: [] }])).toEqual({ spotName: 'North end', hour: 13, score: 4.5 });
-    expect(bestOfDay(aDay(today, { hours: [] }), [{ ...aSpot(), ratings: [] }])).toBeUndefined();
-    expect(bestOfDay(aDay(today), [])).toBeUndefined();
+    const found = bestOfDay(aDay(today), [{ ...aSpot(), ratings: [] }], DEFAULT_PROFILE);
+    expect(found).toMatchObject({ spotName: 'North end', hour: 13 });
+    expect(found?.score).toBeGreaterThan(4);
+    // Half a metre suits a learner better than the bigger swell at 13:00.
+    expect(bestOfDay(aDay(today), [{ ...aSpot(), ratings: [] }], { minSwellM: 0.5, maxSwellM: 1 })?.hour).toBe(6);
+    expect(bestOfDay(aDay(today, { hours: [] }), [{ ...aSpot(), ratings: [] }], DEFAULT_PROFILE)).toBeUndefined();
+    expect(bestOfDay(aDay(today), [], DEFAULT_PROFILE)).toBeUndefined();
   });
 
   it('gives daylight tides as times of day', () => {
@@ -76,6 +80,7 @@ describe('Check (FR6)', () => {
         location: aLocation(),
         days: Array.from({ length: 7 }, (_, i) => day(addDays(from, i))),
         spots: [{ ...aSpot(), ratings: [bigDay, rated] }],
+        profile: DEFAULT_PROFILE,
         ...over,
       }),
     );
@@ -95,6 +100,15 @@ describe('Check (FR6)', () => {
     expect(page.get('data-credit').textContent).toContain('Open-Meteo.com');
     // One line for each day, so nothing is drawn across the night.
     expect(page.get('swell-line').getAttribute('d')?.match(/M/g)).toHaveLength(7);
+  });
+
+  it('scores for the swell the person prefers, and says so', async () => {
+    const spots = [{ ...aSpot(), ratings: [] }];
+    const page = await open(`/check?locationId=l1&date=${today}&view=day`, forecastOf({ spots, profile: { minSwellM: 0.5, maxSwellM: 0.9 } }));
+    expect(page.all('score')[0].textContent).toBe('5');
+    expect(page.all('score')[7].textContent).not.toBe('5'); // 13:00, when the swell is up.
+    expect(page.get('score-note').textContent).toContain('for 0.5 to 0.9 m of swell.');
+    expect(page.get('score-note').querySelector('a')?.getAttribute('href')).toBe('/profile');
   });
 
   it('opens a day with every daylight hour, tide times and past ratings, and goes back', async () => {

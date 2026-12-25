@@ -1,7 +1,10 @@
 @if (auth.isAuthenticated()) {
   <header class="top-bar">
     <span class="app-name">surftracker</span>
-    <button mat-button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+    <div>
+      <a mat-button routerLink="/profile" data-testid="nav-profile">Profile</a>
+      <button mat-button type="button" data-testid="sign-out" (click)="signOut()">Sign out</button>
+    </div>
   </header>
   <nav class="tabs" aria-label="Main">
     @for (tab of tabs; track tab.link) {

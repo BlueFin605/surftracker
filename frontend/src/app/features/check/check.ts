@@ -10,6 +10,7 @@ import { DataCredit } from '../../shared/data-credit';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
 import { RatingCard } from '../../shared/rating-card';
+import { ScoreNote } from '../../shared/score-note';
 import { SiteLinks } from '../../shared/site-links';
 import { ForecastChart } from './forecast-chart';
 import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour, shortDate, weekStart, type Moment } from './forecast-model';
@@ -17,7 +18,7 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
 /** A location's forecast through a week, or through one day with past ratings from similar conditions first (FR6). */
 @Component({
   selector: 'app-check',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ForecastChart, RatingCard, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ForecastChart, RatingCard, ScoreNote, SiteLinks],
   template: `
     <h1>Check a location</h1>
     @if (locations(); as list) {
@@ -64,6 +65,7 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
       <app-forecast-chart
         [days]="shownDays()"
         [spots]="found.spots"
+        [profile]="found.profile"
         [hours]="hours()"
         [selected]="shown()"
         (selectedChange)="selected.set($event)"
@@ -71,6 +73,7 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
       />
       @if (found.spots.length > 0) {
         <p class="muted">Scores are out of 5. A dot marks a score from your own ratings; the rest come from the forecast.</p>
+        <app-score-note [profile]="found.profile" />
       } @else {
         <p class="notice">Add a spot to see scores here. <a [routerLink]="['/places', found.location.id]">Go to {{ found.location.name }}</a></p>
       }

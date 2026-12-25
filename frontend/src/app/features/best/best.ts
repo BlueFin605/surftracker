@@ -9,11 +9,12 @@ import { ConditionsView } from '../../shared/conditions-view';
 import { DataCredit } from '../../shared/data-credit';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
+import { ScoreNote } from '../../shared/score-note';
 
 /** The person's spots for one date, best first, each with its best hour and where the score came from (FR7). */
 @Component({
   selector: 'app-best',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ScoreNote],
   template: `
     <h1>Best places</h1>
     <mat-form-field subscriptSizing="dynamic">
@@ -31,6 +32,9 @@ import { lookupText } from '../../shared/lookup-text';
     @if (result(); as best) {
       @if (beyondForecast()) {
         <p class="notice" data-testid="lookup-message">{{ textFor('beyond_forecast') }}</p>
+      }
+      @if (best.entries.length > 0) {
+        <app-score-note [profile]="best.profile" />
       }
       <ol class="plain-list">
         @for (entry of best.entries; track entry.spotId) {

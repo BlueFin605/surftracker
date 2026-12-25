@@ -16,6 +16,7 @@ describe('App shell', () => {
   it('shows the tabs and sign-out to a signed-in person', () => {
     const { auth, el } = render(true);
     expect(el.querySelector('[data-testid="nav-places"]')?.getAttribute('href')).toBe('/places');
+    expect(el.querySelector('[data-testid="nav-profile"]')?.getAttribute('href')).toBe('/profile');
     el.querySelector<HTMLButtonElement>('[data-testid="sign-out"]')!.click();
     expect(auth.logout).toHaveBeenCalled();
   });

@@ -7,6 +7,7 @@ import type {
   LocationForecast,
   LocationInput,
   LocationWithSpots,
+  Profile,
   Rating,
   RatingInput,
   Spot,
@@ -26,6 +27,13 @@ export class ApiClient {
   private readonly http = inject(HttpClient);
 
   private readonly once = <T>(reply: Observable<T>): Promise<T> => firstValueFrom(reply);
+
+  profile(): Promise<Profile> {
+    return this.once(this.http.get<Profile>(url('profile')));
+  }
+  saveProfile(profile: Profile): Promise<Profile> {
+    return this.once(this.http.patch<Profile>(url('profile'), profile));
+  }
 
   async locations(): Promise<LocationWithSpots[]> {
     return (await this.once(this.http.get<{ locations: LocationWithSpots[] }>(url('locations')))).locations;

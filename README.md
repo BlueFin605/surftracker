@@ -6,8 +6,19 @@ A private surf log for your phone. Pin the beaches and spots you surf, rate the 
 - **Log:** two scores per surf, with the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your spots ranked for a date, scored from your own ratings where the conditions are similar, otherwise from the forecast.
+- **Profile:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.
 
 Everything is private to the person who logged it.
+
+## How the forecast scores work
+
+A score from 1 to 5 multiplies three things, so one bad part spoils the rest:
+
+- **Size:** best inside the range in your profile, falling away on either side. A long-period swell counts as bigger, and a swell that has to wrap around to reach the beach counts as smaller.
+- **Period:** longer is better.
+- **Wind:** light or off the land is best. Strong wind off the sea is worst.
+
+Set which way a spot faces, or the wind is treated as blowing across it and the swell as arriving in full. The weights are our own judgement, not Surfline's or SwellMap's. A score is about how good the surf is, not whether it is safe.
 
 ## Where the conditions come from
 

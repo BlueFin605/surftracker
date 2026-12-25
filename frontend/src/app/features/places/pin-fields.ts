@@ -3,10 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { parseCoordinates } from '@surftracker/surf-core';
+import { typedNumber } from '../../shared/typed-number';
 import { MapPicker, type Point } from './map-picker';
-
-/** A typed number. Blank stays undefined, never zero; anything else unreadable becomes NaN, which the rules refuse. */
-export const typedNumber = (text: string): number | undefined => (text.trim() === '' ? undefined : Number(text));
 
 /** Sets one pair of coordinates from a pin on the map, the device's position, or typing. */
 @Component({

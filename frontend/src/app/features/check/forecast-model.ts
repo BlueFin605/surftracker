@@ -11,6 +11,7 @@ import {
   type Conditions,
   type ForecastDay,
   type HourScore,
+  type Profile,
   type SpotWithRatings,
 } from '@surftracker/surf-core';
 import { NOT_AVAILABLE } from '../../shared/conditions-text';
@@ -55,20 +56,20 @@ export function weekStart(date: string, today: string): string {
   return date >= today && date < addDays(today, FORECAST_DAYS) ? today : addDays(date, -3);
 }
 
-export function spotRows(spots: readonly SpotWithRatings[], days: readonly ForecastDay[], hours: readonly number[]): SpotRow[] {
+export function spotRows(spots: readonly SpotWithRatings[], days: readonly ForecastDay[], hours: readonly number[], profile: Profile): SpotRow[] {
   return spots.map(({ id, name, ratings, facingDeg }) => ({
     id,
     name,
     days: days.map((day) => {
-      const bestHour = scoreSpot(day.hours, ratings, facingDeg).best?.localHour;
-      return hours.map((hour) => ({ ...scoreHour(conditionsAt(day, hour), ratings, facingDeg), best: hour === bestHour }));
+      const bestHour = scoreSpot(day.hours, ratings, profile, facingDeg).best?.localHour;
+      return hours.map((hour) => ({ ...scoreHour(conditionsAt(day, hour), ratings, profile, facingDeg), best: hour === bestHour }));
     }),
   }));
 }
 
 /** The best spot and hour of a day, ranked as on the Best page. */
-export function bestOfDay(day: ForecastDay, spots: readonly SpotWithRatings[]): DayBest | undefined {
-  const ranked = rankEntries(spots.map((s) => ({ spotName: s.name, ...scoreSpot(day.hours, s.ratings, s.facingDeg) })));
+export function bestOfDay(day: ForecastDay, spots: readonly SpotWithRatings[], profile: Profile): DayBest | undefined {
+  const ranked = rankEntries(spots.map((s) => ({ spotName: s.name, ...scoreSpot(day.hours, s.ratings, profile, s.facingDeg) })));
   const top = ranked.at(0);
   if (top?.score === undefined || !top.best) return undefined;
   return { spotName: top.spotName, hour: top.best.localHour, score: top.score };

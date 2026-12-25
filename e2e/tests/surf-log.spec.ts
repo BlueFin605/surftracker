@@ -143,3 +143,36 @@ test('changes a rating, then deletes its location after a warning', async ({ pag
   await expect(page.getByTestId('location')).toHaveCount(0);
   await expect(page).toHaveURL(/\/places$/);
 });
+
+test('scores for the swell the person prefers, chosen by level or by number', async ({ page, request }) => {
+  await addPlace(request, 'Omaha', 'North end');
+  const entry = page.getByTestId('best-entry');
+  const bestScore = async (): Promise<number> => {
+    await page.getByTestId('nav-best').click();
+    await expect(entry).toContainText('/ 5');
+    return Number(/(\d\.\d) \/ 5/.exec((await entry.textContent()) ?? '')?.[1]);
+  };
+  await page.goto('/best');
+  await expect(page.getByTestId('score-note')).toContainText('0.7 to 1.5 m of swell (intermediate)');
+  const intermediate = await bestScore();
+
+  await page.getByTestId('nav-profile').click();
+  await page.getByTestId('level').selectOption('Learner');
+  await expect(page.getByTestId('min-swell')).toHaveValue('0.5');
+  await expectNoSidewaysScroll(page);
+  await page.getByTestId('save-profile').click();
+  await expect(page.getByTestId('saved')).toBeVisible();
+  expect(await bestScore()).toBeGreaterThan(intermediate); // The saved forecast is for about half a metre.
+  await expect(page.getByTestId('score-note')).toContainText('(learner)');
+
+  await page.getByTestId('score-note').getByRole('link').click();
+  await page.getByTestId('max-swell').fill('0.8');
+  await expect(page.getByTestId('level')).toHaveValue('');
+  await page.getByTestId('save-profile').click();
+  await expect(page.getByTestId('saved')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('max-swell')).toHaveValue('0.8');
+  await page.getByTestId('nav-check').click();
+  await expect(page.getByTestId('score-note')).toContainText('0.5 to 0.8 m of swell.');
+  await expectNoSidewaysScroll(page);
+});
