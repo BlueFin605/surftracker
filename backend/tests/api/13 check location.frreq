@@ -1,0 +1,40 @@
+{
+    "id": "eb6cb463-5f76-48fe-9964-71536c3b815b",
+    "name": "13 check location",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{locationId}}/check?at=2025-01-14T20:00:00Z",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"location\",\"at\",\"spots\"],\"properties\":{\"spots\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"spot\",\"status\",\"conditions\",\"ratings\"],\"properties\":{\"status\":{\"const\":\"ok\"},\"ratings\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"id\",\"similar\"],\"properties\":{\"similar\":{\"type\":\"boolean\"}}}}}}}}}"
+        }
+    }
+}

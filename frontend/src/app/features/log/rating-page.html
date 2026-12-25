@@ -1,0 +1,85 @@
+<p><a routerLink="/log">Back to the log</a></p>
+<h1>{{ isNew() ? 'Log a surf' : 'Change rating' }}</h1>
+
+@if (locations() && withSpots().length === 0) {
+  <p class="notice">Add a location and a spot first. <a routerLink="/places">Go to Places</a></p>
+} @else if (locations()) {
+  <form novalidate (submit)="save($event, false)">
+    <mat-form-field floatLabel="always">
+      <mat-label>Location</mat-label>
+      <select matNativeControl #locationBox data-testid="rating-location" (change)="pickLocation(locationBox.value)">
+        <option value="" [selected]="chosenLocation() === ''"></option>
+        @for (option of withSpots(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === chosenLocation()">{{ option.name }}</option>
+        }
+      </select>
+    </mat-form-field>
+    <mat-form-field floatLabel="always">
+      <mat-label>Spot</mat-label>
+      <select matNativeControl #spotBox data-testid="rating-spot" (change)="spotId.set(spotBox.value)">
+        @for (option of spots(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === spotId()">{{ option.name }}</option>
+        }
+      </select>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Date and time (your device's time)</mat-label>
+      <input matInput #whenBox type="datetime-local" [value]="when()" [max]="latest" data-testid="rating-when" (change)="when.set(whenBox.value)" />
+    </mat-form-field>
+
+    <app-score-picker label="Size of surf" hint="1 small, 5 huge" field="size" [(value)]="size" />
+    <app-score-picker label="Quality of surf" hint="1 poor, 5 perfect" field="quality" [(value)]="quality" />
+
+    <h2>Conditions</h2>
+    <p role="status" class="muted" data-testid="lookup-status">
+      @switch (lookup()) {
+        @case ('waiting') {
+          Choose a spot and time to fill these in.
+        }
+        @case ('running') {
+          Looking up the conditions...
+        }
+        @case ('ok') {
+          Filled in for you. Correct anything that looks wrong.
+        }
+        @default {
+          The conditions could not be looked up. You can enter them yourself, or save without them.
+        }
+      }
+    </p>
+    <app-conditions-form [lookedUp]="lookedUp()" [settled]="lookup() !== 'waiting' && lookup() !== 'running'" [(corrections)]="corrections" />
+
+    <h2>What the surf sites said (optional)</h2>
+    <app-site-links [location]="location()" />
+    <mat-form-field>
+      <mat-label>Surfline rating</mat-label>
+      <input matInput #surflineBox [value]="surflineRating()" maxlength="40" autocomplete="off" data-testid="surfline-rating" (input)="surflineRating.set(surflineBox.value)" />
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>SwellMap rating</mat-label>
+      <input matInput #swellmapBox [value]="swellmapRating()" maxlength="40" autocomplete="off" data-testid="swellmap-rating" (input)="swellmapRating.set(swellmapBox.value)" />
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Note (optional)</mat-label>
+      <textarea matInput #noteBox [value]="note()" rows="3" maxlength="1000" data-testid="rating-note" (input)="note.set(noteBox.value)"></textarea>
+    </mat-form-field>
+
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="busy()" data-testid="save-rating">Save</button>
+      @if (isNew()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" data-testid="save-and-add" (click)="save($event, true)">Save and add another</button>
+      } @else {
+        <button mat-button type="button" [disabled]="busy()" data-testid="delete-rating" (click)="remove()">Delete rating</button>
+      }
+    </div>
+  </form>
+  <app-data-credit />
+} @else if (!error()) {
+  <p role="status">Loading...</p>
+}
+@if (saved(); as message) {
+  <p role="status" data-testid="saved">{{ message }}</p>
+}
+@if (error(); as message) {
+  <p role="alert" class="error">{{ message }}</p>
+}

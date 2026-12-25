@@ -1,0 +1,256 @@
+using System.Collections.Generic;
+using Amazon.CDK;
+using Amazon.CDK.AWS.CertificateManager;
+using Amazon.CDK.AWS.CloudFront;
+using Amazon.CDK.AWS.CloudFront.Origins;
+using Amazon.CDK.AWS.CloudWatch;
+using Amazon.CDK.AWS.Cognito;
+using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.Lambda;
+using Amazon.CDK.AWS.Logs;
+using Amazon.CDK.AWS.Route53;
+using Amazon.CDK.AWS.Route53.Targets;
+using Amazon.CDK.AWS.S3;
+using Amazon.CDK.AwsApigatewayv2Authorizers;
+using Amazon.CDK.AwsApigatewayv2Integrations;
+using Constructs;
+using Apigw = Amazon.CDK.AWS.Apigatewayv2;
+using Distribution = Amazon.CDK.AWS.CloudFront.Distribution;
+using LambdaFunction = Amazon.CDK.AWS.Lambda.Function;
+using LambdaFunctionProps = Amazon.CDK.AWS.Lambda.FunctionProps;
+
+namespace Infrastructure.Stacks;
+
+/// <summary>The whole of surftracker: data, login client, API, website and DNS. See infrastructure/SYSDOC.md.</summary>
+public class SurftrackerStack : Stack
+{
+    private readonly SurftrackerConfig _config;
+    private readonly string _origin;
+    private readonly IHostedZone _zone;
+
+    public SurftrackerStack(Construct scope, string id, IStackProps props, SurftrackerConfig config, ICertificate globalCertificate)
+        : base(scope, id, props)
+    {
+        _config = config;
+        _origin = $"https://{config.Domain}";
+        _zone = string.IsNullOrWhiteSpace(config.HostedZoneId)
+            ? HostedZone.FromLookup(this, "Zone", new HostedZoneProviderProps { DomainName = config.ZoneName })
+            : HostedZone.FromHostedZoneAttributes(this, "Zone", new HostedZoneAttributes { HostedZoneId = config.HostedZoneId, ZoneName = config.ZoneName });
+
+        var table = CreateTable();
+        var (pool, client, authDomain) = CreateLogin();
+        var function = CreateFunction(table);
+        CreateApi(function, pool, client);
+        var (bucket, distribution) = CreateWebsite(globalCertificate);
+
+        // Read by the deploy script and workflow in the Home repo.
+        Output("TableName", table.TableName);
+        Output("UserPoolId", pool.UserPoolId);
+        Output("UserPoolClientId", client.UserPoolClientId);
+        Output("AuthDomain", authDomain);
+        Output("ApiUrl", $"https://{config.ApiDomain}");
+        Output("SpaBucketName", bucket.BucketName);
+        Output("DistributionId", distribution.DistributionId);
+    }
+
+    private Table CreateTable() => new(this, "DataTable", new TableProps
+    {
+        TableName = _config.Name("data"),
+        PartitionKey = new Attribute { Name = "pk", Type = AttributeType.STRING },
+        SortKey = new Attribute { Name = "sk", Type = AttributeType.STRING },
+        BillingMode = BillingMode.PAY_PER_REQUEST,
+        TimeToLiveAttribute = "ttl",
+        PointInTimeRecoverySpecification = new PointInTimeRecoverySpecification { PointInTimeRecoveryEnabled = true },
+        RemovalPolicy = RemovalPolicy.RETAIN,
+    });
+
+    private (IUserPool Pool, UserPoolClient Client, string AuthDomain) CreateLogin()
+    {
+        IUserPool pool;
+        string authDomain;
+        var providers = new List<UserPoolClientIdentityProvider> { UserPoolClientIdentityProvider.COGNITO };
+
+        if (_config.Identity is { } shared)
+        {
+            // The shared pool, its login page and its Google sign-in all belong to another stack.
+            pool = UserPool.FromUserPoolId(this, "UserPool", shared.PoolId);
+            authDomain = shared.Domain;
+            providers.Add(UserPoolClientIdentityProvider.GOOGLE);
+        }
+        else
+        {
+            var own = new UserPool(this, "UserPool", new UserPoolProps
+            {
+                UserPoolName = _config.Name("users"),
+                SelfSignUpEnabled = true,
+                SignInAliases = new SignInAliases { Email = true },
+                AutoVerify = new AutoVerifiedAttrs { Email = true },
+                AccountRecovery = AccountRecovery.EMAIL_ONLY,
+                PasswordPolicy = new PasswordPolicy { MinLength = 12, RequireLowercase = true, RequireUppercase = true, RequireDigits = true, RequireSymbols = false },
+                RemovalPolicy = RemovalPolicy.RETAIN,
+            });
+            var prefix = _config.Name("auth");
+            own.AddDomain("AuthDomain", new UserPoolDomainOptions { CognitoDomain = new CognitoDomainOptions { DomainPrefix = prefix } });
+            pool = own;
+            authDomain = $"{prefix}.auth.{_config.Region}.amazoncognito.com";
+        }
+
+        var client = pool.AddClient("WebClient", new UserPoolClientOptions
+        {
+            UserPoolClientName = _config.Name("web"),
+            GenerateSecret = false, // A browser cannot keep one: sign-in uses PKCE instead.
+            PreventUserExistenceErrors = true,
+            OAuth = new OAuthSettings
+            {
+                Flows = new OAuthFlows { AuthorizationCodeGrant = true },
+                Scopes = [OAuthScope.OPENID, OAuthScope.EMAIL, OAuthScope.PROFILE],
+                CallbackUrls = [$"{_origin}/callback"],
+                LogoutUrls = [$"{_origin}/"],
+            },
+            SupportedIdentityProviders = [.. providers],
+        });
+        return (pool, client, authDomain);
+    }
+
+    private LambdaFunction CreateFunction(Table table)
+    {
+        var logs = new LogGroup(this, "ApiLogs", new LogGroupProps
+        {
+            LogGroupName = $"/aws/lambda/{_config.Name("api")}",
+            Retention = RetentionDays.ONE_MONTH,
+            RemovalPolicy = RemovalPolicy.DESTROY,
+        });
+        var function = new LambdaFunction(this, "ApiFunction", new LambdaFunctionProps
+        {
+            FunctionName = _config.Name("api"),
+            Runtime = Runtime.NODEJS_24_X,
+            Architecture = Architecture.ARM_64,
+            Handler = "index.handler",
+            Code = Code.FromAsset(_config.ApiCodePath),
+            MemorySize = 512,
+            Timeout = Duration.Seconds(29),
+            LogGroup = logs,
+            Environment = new Dictionary<string, string> { ["TABLE_NAME"] = table.TableName },
+        });
+        // Only what backend/src/db.ts uses. No Scan: one person's request never needs to read across everyone's data.
+        table.Grant(function, "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:UpdateItem");
+
+        // Written by backend/src/conditions/lookup.ts for every failed request to Open-Meteo.
+        logs.AddMetricFilter("ConditionsLookupFailed", new MetricFilterOptions
+        {
+            FilterPattern = FilterPattern.StringValue("$.evt", "=", "conditions_lookup_failed"),
+            MetricNamespace = _config.Name("app"),
+            MetricName = "ConditionsLookupFailed",
+            MetricValue = "1",
+            DefaultValue = 0,
+        });
+        Alarm("ApiErrorsAlarm", "api-errors", "The API function crashed or timed out.", function.MetricErrors(FiveMinuteSum()));
+        return function;
+    }
+
+    private void CreateApi(LambdaFunction function, IUserPool pool, UserPoolClient client)
+    {
+        var domain = new Apigw.DomainName(this, "ApiDomain", new Apigw.DomainNameProps
+        {
+            DomainName = _config.ApiDomain,
+            Certificate = new Certificate(this, "ApiCert", new CertificateProps
+            {
+                DomainName = _config.ApiDomain,
+                Validation = CertificateValidation.FromDns(_zone),
+            }),
+        });
+        var api = new Apigw.HttpApi(this, "HttpApi", new Apigw.HttpApiProps
+        {
+            ApiName = _config.Name("api"),
+            DefaultDomainMapping = new Apigw.DomainMappingOptions { DomainName = domain },
+            // The custom domain is the only way in, so the address the browser is told about is the one that works.
+            DisableExecuteApiEndpoint = true,
+            CorsPreflight = new Apigw.CorsPreflightOptions
+            {
+                AllowOrigins = [_origin],
+                AllowHeaders = ["Authorization", "Content-Type"],
+                AllowMethods = [Apigw.CorsHttpMethod.GET, Apigw.CorsHttpMethod.POST, Apigw.CorsHttpMethod.PATCH, Apigw.CorsHttpMethod.DELETE],
+                MaxAge = Duration.Hours(1),
+            },
+        });
+        // The HttpApi construct has no throttle option, so set it on the stage beneath.
+        ((Apigw.CfnStage)api.DefaultStage!.Node.DefaultChild!).DefaultRouteSettings = new Apigw.CfnStage.RouteSettingsProperty
+        {
+            ThrottlingRateLimit = 20,
+            ThrottlingBurstLimit = 40,
+        };
+        // No $default, ANY or OPTIONS route: with the authorizer it would refuse the browser's unsigned preflight request,
+        // which API Gateway otherwise answers itself from the settings above.
+        api.AddRoutes(new Apigw.AddRoutesOptions
+        {
+            Path = "/{proxy+}",
+            Methods = [Apigw.HttpMethod.GET, Apigw.HttpMethod.POST, Apigw.HttpMethod.PATCH, Apigw.HttpMethod.DELETE],
+            Integration = new HttpLambdaIntegration("ProxyIntegration", function),
+            Authorizer = new HttpUserPoolAuthorizer("JwtAuthorizer", pool, new HttpUserPoolAuthorizerProps { UserPoolClients = [client] }),
+        });
+
+        // The function answers its own failures with a 500, which its error count does not include.
+        Alarm("ApiServerErrorsAlarm", "api-5xx", "The API answered with a server error.", api.MetricServerError(FiveMinuteSum()));
+
+        _ = new ARecord(this, "ApiAlias", new ARecordProps
+        {
+            Zone = _zone,
+            RecordName = _config.ApiDomain + ".",
+            Target = RecordTarget.FromAlias(new ApiGatewayv2DomainProperties(domain.RegionalDomainName, domain.RegionalHostedZoneId)),
+        });
+    }
+
+    private (Bucket Bucket, Distribution Distribution) CreateWebsite(ICertificate certificate)
+    {
+        var bucket = new Bucket(this, "SpaBucket", new BucketProps
+        {
+            BucketName = _config.Name("spa"),
+            BlockPublicAccess = BlockPublicAccess.BLOCK_ALL,
+            Encryption = BucketEncryption.S3_MANAGED,
+            EnforceSSL = true,
+            RemovalPolicy = RemovalPolicy.RETAIN,
+        });
+        // Any path the bucket does not hold is a page of the app, so it gets index.html.
+        static ErrorResponse IndexInsteadOf(int status) =>
+            new() { HttpStatus = status, ResponseHttpStatus = 200, ResponsePagePath = "/index.html", Ttl = Duration.Seconds(0) };
+        var distribution = new Distribution(this, "Distribution", new DistributionProps
+        {
+            Comment = _config.Name("web"),
+            DomainNames = [_config.Domain],
+            Certificate = certificate,
+            DefaultRootObject = "index.html",
+            MinimumProtocolVersion = SecurityPolicyProtocol.TLS_V1_2_2021,
+            DefaultBehavior = new BehaviorOptions
+            {
+                Origin = S3BucketOrigin.WithOriginAccessControl(bucket),
+                ViewerProtocolPolicy = ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                CachePolicy = CachePolicy.CACHING_OPTIMIZED,
+                ResponseHeadersPolicy = ResponseHeadersPolicy.SECURITY_HEADERS,
+            },
+            ErrorResponses = [IndexInsteadOf(403), IndexInsteadOf(404)],
+        });
+        _ = new ARecord(this, "SpaAlias", new ARecordProps
+        {
+            Zone = _zone,
+            RecordName = _config.Domain + ".",
+            Target = RecordTarget.FromAlias(new CloudFrontTarget(distribution)),
+        });
+        return (bucket, distribution);
+    }
+
+    private static MetricOptions FiveMinuteSum() => new() { Period = Duration.Minutes(5), Statistic = "Sum" };
+
+    /// <summary>Goes off when something happens once or more in five minutes. Shown in CloudWatch; it notifies nobody.</summary>
+    private void Alarm(string id, string name, string description, Metric metric) => _ = new Alarm(this, id, new AlarmProps
+    {
+        AlarmName = _config.Name(name),
+        AlarmDescription = description,
+        Metric = metric,
+        Threshold = 1,
+        EvaluationPeriods = 1,
+        ComparisonOperator = ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        TreatMissingData = TreatMissingData.NOT_BREACHING,
+    });
+
+    private void Output(string id, string value) => _ = new CfnOutput(this, id, new CfnOutputProps { Value = value });
+}

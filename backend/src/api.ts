@@ -1,0 +1,16 @@
+import type { ConditionsLookup } from './conditions/lookup';
+import type { Db } from './db';
+import { createHandler, type ApiHandler } from './router';
+import { forecastRoutes } from './routes/forecast';
+import { placeRoutes } from './routes/places';
+import { ratingRoutes } from './routes/ratings';
+
+/** Everything the routes need from outside. Tests pass doubles; `handlers/api.ts` passes the real ones. */
+export interface ApiDeps {
+  db: () => Db;
+  conditions: ConditionsLookup;
+  now: () => Date;
+}
+
+export const createApi = (deps: ApiDeps): ApiHandler =>
+  createHandler([...placeRoutes(deps), ...ratingRoutes(deps), ...forecastRoutes(deps)]);

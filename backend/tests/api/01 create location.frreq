@@ -1,0 +1,49 @@
+{
+    "id": "45675838-a7d7-48a5-a538-0a4e42130e30",
+    "name": "01 create location",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"Omaha\",\"surflineUrl\":\"https://example.com/surf/omaha\"}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"surflineUrl\",\"createdAt\",\"updatedAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"const\":\"Omaha\"}},\"not\":{\"required\":[\"pk\"]}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "locationId",
+            "from": "body",
+            "path": "$.id",
+            "id": "0e18e38c-5208-45da-b87c-740c21fc141e"
+        }
+    ]
+}

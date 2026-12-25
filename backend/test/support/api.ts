@@ -1,0 +1,50 @@
+import type { APIGatewayProxyEventV2 } from 'aws-lambda';
+import type { Location, Rating, Spot } from '@surftracker/surf-core';
+import { createApi } from '../../src/api';
+import { createConditionsLookup } from '../../src/conditions/lookup';
+import { createMemoryDb } from '../../src/db-memory';
+import { NOW, OMAHA, savedResponses } from './open-meteo-fake';
+
+interface CallOptions {
+  /** Signed-in user; null sends no token. */
+  as?: string | null;
+  body?: unknown;
+  rawBody?: string;
+}
+
+/** The real handler over an in-memory table, saved Open-Meteo replies and a fixed clock. */
+export function setupApi(fetchImpl = savedResponses(), now = NOW) {
+  const db = createMemoryDb();
+  const clock = { now };
+  const conditions = createConditionsLookup({ db: () => db, fetch: fetchImpl, now: () => clock.now, timeoutMs: 30 });
+  const handler = createApi({ db: () => db, conditions, now: () => clock.now });
+
+  async function call(method: string, pathAndQuery: string, { as = 'u1', body, rawBody }: CallOptions = {}) {
+    const [rawPath = '/', rawQueryString = ''] = pathAndQuery.split('?');
+    const event = {
+      rawPath,
+      rawQueryString,
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
+      isBase64Encoded: false,
+      requestContext: { http: { method, path: rawPath }, ...(as === null ? {} : { authorizer: { jwt: { claims: { sub: as }, scopes: [] } } }) },
+    } as unknown as APIGatewayProxyEventV2;
+    const response = await handler(event);
+    return { status: response.statusCode, body: (response.body ? JSON.parse(response.body) : undefined) as never };
+  }
+
+  /** Creates through the API and fails loudly, so a test never carries on from a broken start. */
+  async function create<T>(path: string, body: unknown, as = 'u1'): Promise<T> {
+    clock.now = new Date(clock.now.getTime() + 1); // Real records are never created at the same instant.
+    const response = await call('POST', path, { body, as });
+    if (response.status !== 201) throw new Error(`POST ${path}: ${response.status} ${JSON.stringify(response.body)}`);
+    return response.body as T;
+  }
+
+  const addLocation = (name = 'Omaha', as = 'u1') => create<Location>('/locations', { name }, as);
+  const addSpot = (locationId: string, over: object = {}, as = 'u1') =>
+    create<Spot>(`/locations/${locationId}/spots`, { name: 'North end', ...OMAHA, ...over }, as);
+  const addRating = (spotId: string, over: object = {}, as = 'u1') =>
+    create<Rating>('/ratings', { spotId, at: '2025-01-14T20:00:00Z', size: 3, quality: 4, ...over }, as);
+
+  return { db, clock, call, addLocation, addSpot, addRating, fetchImpl };
+}

@@ -1,0 +1,40 @@
+{
+    "id": "7eaac448-e8cc-4d2e-bc1d-e25e71760587",
+    "name": "08 conditions",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/conditions?spotId={{spotId}}&at=2025-01-14T20:00:00Z",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"status\",\"conditions\"],\"properties\":{\"status\":{\"const\":\"ok\"},\"conditions\":{\"type\":\"object\",\"required\":[\"swellHeightM\",\"swellDirectionDeg\",\"swellPeriodS\",\"windSpeedKmh\",\"windDirectionDeg\"],\"additionalProperties\":{\"type\":\"number\"}}}}"
+        }
+    }
+}

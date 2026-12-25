@@ -1,0 +1,27 @@
+import type { Routes } from '@angular/router';
+import { authGuard, landingGuard } from './core/auth/auth-guards';
+
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [landingGuard],
+    loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
+  },
+  { path: 'signin', loadComponent: () => import('./features/signin/signin').then((m) => m.Signin) },
+  { path: 'callback', loadComponent: () => import('./features/signin/callback').then((m) => m.Callback) },
+  {
+    path: '',
+    canActivateChild: [authGuard],
+    children: [
+      { path: 'best', loadComponent: () => import('./features/best/best').then((m) => m.Best) },
+      { path: 'check', loadComponent: () => import('./features/check/check').then((m) => m.Check) },
+      { path: 'log', loadComponent: () => import('./features/log/log').then((m) => m.Log) },
+      { path: 'log/:ratingId', loadComponent: () => import('./features/log/rating-page').then((m) => m.RatingPage) },
+      { path: 'places', loadComponent: () => import('./features/places/places').then((m) => m.Places) },
+      { path: 'places/:locationId', loadComponent: () => import('./features/places/location-page').then((m) => m.LocationPage) },
+      { path: 'places/:locationId/spots/:spotId', loadComponent: () => import('./features/places/spot-page').then((m) => m.SpotPage) },
+    ],
+  },
+  { path: '**', redirectTo: '' },
+];

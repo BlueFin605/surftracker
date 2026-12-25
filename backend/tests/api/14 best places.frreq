@@ -1,0 +1,109 @@
+{
+    "id": "78fd2145-3125-4b6e-8896-4db2201d0f42",
+    "name": "14 best places",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/best?date=2025-01-15",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "e8201a15-1610-44ea-8282-301428d9d44d",
+            "name": "a day with conditions",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 200,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"date\",\"entries\"],\"properties\":{\"date\":{\"const\":\"2025-01-15\"},\"entries\":{\"type\":\"array\",\"contains\":{\"type\":\"object\",\"required\":[\"spotId\",\"spotName\",\"locationName\",\"source\",\"ratingCount\",\"score\",\"best\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"source\":{\"enum\":[\"ratings\",\"forecast\"]},\"score\":{\"type\":\"number\",\"minimum\":1,\"maximum\":5}}}}}}"
+                }
+            }
+        },
+        {
+            "id": "c00a897d-5ea2-4110-8351-92e607cbdd31",
+            "name": "not a date",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"date\"}}}"
+                }
+            },
+            "url": "{{baseUrl}}/best?date=tomorrow"
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    }
+}

@@ -1,0 +1,92 @@
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$cyan-palette,
+      ),
+      typography: system-ui,
+      density: 0,
+    )
+  );
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  color-scheme: light;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large, 16px system-ui);
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: 1.5rem;
+}
+
+h2 {
+  margin: 24px 0 8px;
+  font-size: 1.15rem;
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+/* Leaflet gives this kind of marker a white box; the pin is drawn by map-picker.ts. */
+.map-pin {
+  border: 0;
+  background: none;
+}
+
+/* Shared page pieces. Everything is one column, so it fits a 375 px phone. */
+.mat-mdc-form-field {
+  width: 100%;
+}
+
+.mat-mdc-button-base {
+  min-height: 44px;
+}
+
+.card {
+  box-sizing: border-box;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.notice {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}

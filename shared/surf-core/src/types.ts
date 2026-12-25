@@ -1,0 +1,129 @@
+/** Where the tide sits between the neighbouring low and high. */
+export type TideStage = 'low' | 'mid' | 'high';
+
+/** Surf conditions at one place and time. A missing field is "not available"; it is never a zero. */
+export interface Conditions {
+  swellHeightM?: number;
+  swellDirectionDeg?: number;
+  swellPeriodS?: number;
+  windDirectionDeg?: number;
+  windSpeedKmh?: number;
+  tideHeightM?: number;
+  tideStage?: TideStage;
+  tideRising?: boolean;
+}
+
+/** The fields a person can write on a location. */
+export interface LocationInput {
+  name: string;
+  surflineUrl?: string;
+  swellmapUrl?: string;
+}
+
+export interface Location extends LocationInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The fields a person can write on a spot. */
+export interface SpotInput {
+  name: string;
+  lat: number;
+  lon: number;
+  /** Compass direction the beach faces (towards the sea), 0 to 359. Used only by the forecast score. */
+  facingDeg?: number;
+}
+
+export interface Spot extends SpotInput {
+  id: string;
+  locationId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The fields a person can write on a rating. Looked-up conditions are not among them. */
+export interface RatingInput {
+  spotId: string;
+  /** UTC ISO time. */
+  at: string;
+  size: number;
+  quality: number;
+  note?: string;
+  corrections: Conditions;
+  surflineRating?: string;
+  swellmapRating?: string;
+}
+
+export interface Rating extends RatingInput {
+  id: string;
+  locationId: string;
+  /** What the server looked up. Kept beside `corrections`; use `effectiveConditions` to read both. */
+  lookedUp: Conditions;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocationWithSpots extends Location {
+  spots: Spot[];
+}
+
+/** `ok`: looked up. `beyond_forecast`: the date is further ahead than the swell forecast. `unavailable`: the lookup failed or is capped. */
+export type LookupStatus = 'ok' | 'beyond_forecast' | 'unavailable';
+
+/** Reply of GET /conditions. */
+export interface ConditionsResult {
+  status: LookupStatus;
+  conditions: Conditions;
+}
+
+/** One spot in the reply of GET /locations/{id}/check. */
+export interface SpotCheck extends ConditionsResult {
+  spot: Spot;
+  /** The person's ratings for the spot: similar conditions first, then newest first. */
+  ratings: (Rating & { similar: boolean })[];
+}
+
+/** Reply of GET /locations/{id}/check. */
+export interface LocationCheck {
+  location: Location;
+  at: string;
+  spots: SpotCheck[];
+}
+
+/** One hour of a day at a spot. `localHour` is the hour of the day (0 to 23) in the spot's own time zone. */
+export interface HourConditions {
+  at: string;
+  localHour: number;
+  conditions: Conditions;
+}
+
+/** `ratings`: scored from the person's own similar ratings. `forecast`: from the general score. `none`: no score possible. */
+export type ScoreSource = 'ratings' | 'forecast' | 'none';
+
+/** The best hour found for a spot and why. */
+export interface SpotScore {
+  source: ScoreSource;
+  /** How many past ratings the score uses; 0 unless `source` is `ratings`. */
+  ratingCount: number;
+  /** 1 to 5. Absent when `source` is `none`. */
+  score?: number;
+  /** Average size score, used to order ties. Present only when `source` is `ratings`. */
+  sizeScore?: number;
+  best?: HourConditions;
+}
+
+/** One entry in the reply of GET /best. */
+export interface BestEntry extends SpotScore {
+  spotId: string;
+  spotName: string;
+  locationId: string;
+  locationName: string;
+  status: LookupStatus;
+}
+
+/** Reply of GET /best. */
+export interface BestPlaces {
+  date: string;
+  entries: BestEntry[];
+}
