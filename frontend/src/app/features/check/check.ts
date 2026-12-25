@@ -21,7 +21,7 @@ import { SiteLinks } from '../../shared/site-links';
       @if (list.length === 0) {
         <p class="notice">Add a location first. <a routerLink="/places">Go to Places</a></p>
       } @else {
-        <mat-form-field>
+        <mat-form-field floatLabel="always">
           <mat-label>Location</mat-label>
           <select matNativeControl #locationBox data-testid="check-location" (change)="chosen.set(locationBox.value)">
             <option value="" [selected]="chosen() === ''"></option>

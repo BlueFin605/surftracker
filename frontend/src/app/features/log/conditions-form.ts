@@ -46,7 +46,8 @@ const wordsFor = (key: Field, value: Value): string => {
           <mat-hint [attr.data-testid]="field.key + '-state'">{{ stateOf(field.key) }}</mat-hint>
         </mat-form-field>
       }
-      <mat-form-field subscriptSizing="dynamic">
+      <!-- A list filled in after it appears does not lift its label, which would cover the value. -->
+      <mat-form-field subscriptSizing="dynamic" floatLabel="always">
         <mat-label>Tide</mat-label>
         <select matNativeControl #stage data-testid="tideStage" (change)="correct('tideStage', stageFrom(stage.value))">
           <option value="" [selected]="valueOf('tideStage') === undefined"></option>
@@ -56,7 +57,7 @@ const wordsFor = (key: Field, value: Value): string => {
         </select>
         <mat-hint data-testid="tideStage-state">{{ stateOf('tideStage') }}</mat-hint>
       </mat-form-field>
-      <mat-form-field subscriptSizing="dynamic">
+      <mat-form-field subscriptSizing="dynamic" floatLabel="always">
         <mat-label>Tide direction</mat-label>
         <select matNativeControl #rising data-testid="tideRising" (change)="correct('tideRising', rising.value === '' ? undefined : rising.value === 'rising')">
           <option value="" [selected]="valueOf('tideRising') === undefined"></option>

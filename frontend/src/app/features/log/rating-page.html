@@ -5,7 +5,7 @@
   <p class="notice">Add a location and a spot first. <a routerLink="/places">Go to Places</a></p>
 } @else if (locations()) {
   <form novalidate (submit)="save($event, false)">
-    <mat-form-field>
+    <mat-form-field floatLabel="always">
       <mat-label>Location</mat-label>
       <select matNativeControl #locationBox data-testid="rating-location" (change)="pickLocation(locationBox.value)">
         <option value="" [selected]="chosenLocation() === ''"></option>
@@ -14,7 +14,7 @@
         }
       </select>
     </mat-form-field>
-    <mat-form-field>
+    <mat-form-field floatLabel="always">
       <mat-label>Spot</mat-label>
       <select matNativeControl #spotBox data-testid="rating-spot" (change)="spotId.set(spotBox.value)">
         @for (option of spots(); track option.id) {

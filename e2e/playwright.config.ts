@@ -1,0 +1,19 @@
+import { defineConfig, devices } from '@playwright/test';
+import { ports } from './scripts/ports.mjs';
+
+// Needs the stack up first: npm run stack:up -w @surftracker/e2e
+export default defineConfig({
+  testDir: './tests',
+  forbidOnly: true,
+  // Every test signs in as the one local user and clears that user's data first, so they run one at a time.
+  workers: 1,
+  reporter: [['list']],
+  use: {
+    ...devices['Pixel 7'],
+    viewport: { width: 375, height: 812 },
+    timezoneId: 'Pacific/Auckland',
+    // Not "localhost": the local API answers this origin only.
+    baseURL: `http://127.0.0.1:${ports.frontend}`,
+    trace: 'retain-on-failure',
+  },
+});
