@@ -87,12 +87,14 @@ export function createStore(db: Db, sub: string) {
       const item = await db.getItem(pk, sk);
       return item && toRecord<ForecastDay>(item);
     },
-    /** Keeps a day with a rating for good. One missing its swell or wind is not kept, and removes any before it. */
+    /** Keeps a day with a rating for good. One missing its swell or wind is not kept. */
     async saveRatingDay(ratingId: string, day: ForecastDay): Promise<void> {
-      const key = ratingDayKey(sub, ratingId);
       const isWhole = (['swellHeightM', 'windSpeedKmh'] as const).every((field) => day.hours.some((h) => h.conditions[field] !== undefined));
-      if (isWhole) await db.putItem({ ...key, ...day });
-      else await db.deleteItem(key.pk, key.sk);
+      if (isWhole) await db.putItem({ ...ratingDayKey(sub, ratingId), ...day });
+    },
+    async removeRatingDay(ratingId: string): Promise<void> {
+      const { pk, sk } = ratingDayKey(sub, ratingId);
+      await db.deleteItem(pk, sk);
     },
 
     async profile(): Promise<Profile> {

@@ -56,21 +56,22 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       const isSameMoment = spot.locationId === current.locationId && input.at === current.at;
       // A rating saved during an outage has nothing looked up yet, so an edit also gives it another chance.
       const hasLookedUp = Object.keys(current.lookedUp).length > 0;
-      let { lookedUp } = current;
-      if (!isSameMoment || !hasLookedUp) {
-        const lookup = await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
-        lookedUp = lookup.conditions;
-        await store.saveRatingDay(current.id, lookup.day);
-      }
+      const lookup =
+        isSameMoment && hasLookedUp
+          ? undefined
+          : await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
       const rating: Rating = {
         id: current.id,
         locationId: spot.locationId,
         ...input,
-        lookedUp,
+        lookedUp: lookup?.conditions ?? current.lookedUp,
         createdAt: current.createdAt,
         updatedAt: now().toISOString(),
       };
+      // In this order, a failure part way leaves no day rather than the wrong one, and GET finds it again.
+      if (!isSameMoment) await store.removeRatingDay(current.id);
       await store.replaceRating(rating);
+      if (lookup) await store.saveRatingDay(current.id, lookup.day);
       return { status: 200, body: rating };
     }),
 
@@ -87,7 +88,11 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       if (kept) return { status: 200, body: kept };
       // Saved during an outage, or before days were kept.
       const { day } = await conditions.at(ctx.sub, await store.location(rating.locationId), rating.at);
-      await store.saveRatingDay(rating.id, day);
+      try {
+        await store.saveRatingDay(rating.id, day);
+      } catch (err: unknown) {
+        console.error("A rating's day could not be kept", err); // It can still be shown, and is tried again next time.
+      }
       return { status: 200, body: day };
     }),
 

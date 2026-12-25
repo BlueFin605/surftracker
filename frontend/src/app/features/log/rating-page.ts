@@ -116,7 +116,11 @@ export class RatingPage {
 
   /** Uses the conditions stored with a rating, so opening it does not look them up again. */
   private showStored({ id, at: savedAt, locationId, lookedUp }: Rating): void {
-    if (Object.keys(lookedUp).length === 0) return; // Saved during an outage: worth another try.
+    if (Object.keys(lookedUp).length === 0) {
+      // Saved during an outage: worth another try. The lookup shows the day, and asking for the rating's own has it kept.
+      this.api.ratingDay(id).catch((err: unknown) => console.warn("The surf's day could not be kept", err));
+      return;
+    }
     this.lookedUp.set(lookedUp);
     this.lookup.set('ok');
     const at = fromLocalInput(this.when());

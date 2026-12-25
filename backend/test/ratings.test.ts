@@ -162,6 +162,47 @@ describe('the whole day kept with a rating', () => {
     expect(savedDays(api)).toHaveLength(1);
   });
 
+  it('survives an edit during an outage, even when the surf itself was saved during one', async () => {
+    const working = setupApi().fetchImpl;
+    const down = () => Promise.reject(new Error('down'));
+    const api = await withSpot(vi.fn<typeof fetch>(down));
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    api.fetchImpl.mockImplementation(working);
+    await dayOf(api, id);
+    const [kept] = savedDays(api);
+    expect(kept).toBeDefined();
+    api.fetchImpl.mockImplementation(down);
+    api.clock.now = YEARS_LATER; // Nothing is left in the cache to look it up from.
+    expect((await api.call('PATCH', `/ratings/${id}`, { body: { breaking: 1 } })).status).toBe(200);
+    expect(savedDays(api)).toEqual([kept]);
+  });
+
+  it('is never the wrong day when changing the time fails half way', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    const putItem = api.db.putItem.bind(api.db);
+    api.clock.now = new Date('2026-12-27T08:00:00Z');
+    const put = vi
+      .spyOn(api.db, 'putItem')
+      .mockImplementation((item, ...rest) => (item.sk.startsWith('RATING#') ? Promise.reject(new Error('db')) : putItem(item, ...rest)));
+    await api.call('PATCH', `/ratings/${id}`, { body: { at: '2026-12-25T20:00:00Z' } }).catch(() => undefined);
+    put.mockRestore();
+    expect((await dayOf(api, id)).date).toBe('2025-01-15');
+  });
+
+  it('is still shown when it cannot be kept', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    const [day] = savedDays(api);
+    await api.db.deleteItem(day!.pk, day!.sk);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const put = vi.spyOn(api.db, 'putItem').mockRejectedValue(new Error('db'));
+    expect((await dayOf(api, id)).hours).toHaveLength(24);
+    expect(error).toHaveBeenCalled();
+    put.mockRestore();
+    error.mockRestore();
+  });
+
   it('is not kept without its wind, so a short outage does not leave it half empty for good', async () => {
     const working = setupApi().fetchImpl;
     const noWind = vi.fn<typeof fetch>((url, init) => (String(url).includes('marine') ? working(url, init) : Promise.reject(new Error('down'))));

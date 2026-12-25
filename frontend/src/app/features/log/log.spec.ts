@@ -164,6 +164,13 @@ describe("the surf's day", () => {
     expect(page.get('forecast-chart').getAttribute('aria-valuemax')).toBe('16');
   });
 
+  it('has the day kept when opening a surf saved during an outage', async () => {
+    const page = await open('/log/r1', stored({ ratings: jest.fn().mockResolvedValue([aRating({ at: SURF, lookedUp: {} })]) }));
+    expect(page.api.conditions).toHaveBeenCalledTimes(1);
+    expect(page.api.ratingDay).toHaveBeenCalledWith('r1');
+    expect(page.get('marked-time').textContent).toBe('Your surf 09:30');
+  });
+
   it('moves the line when the time is changed', async () => {
     const page = await open('/log/r1', stored());
     await page.fill('rating-when', toLocalInput('2026-12-21T01:00:00.000Z'));
