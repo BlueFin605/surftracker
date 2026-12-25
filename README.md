@@ -1,10 +1,10 @@
 # surftracker
 
-A private surf log for your phone. Pin the spots you surf, rate the size and quality out of 5, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
+A private surf log for your phone. Pin the beaches and spots you surf, rate the size and quality out of 5, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
 
-- **Places:** a location (a beach) holds one or more spots, each pinned on a map.
-- **Log:** two scores per surf, with the conditions looked up for that spot and time. Correct any value; the looked-up one is kept beside it.
-- **Check:** conditions at a location for any time, with your past ratings from similar conditions first.
+- **Places:** a location (a beach) holds one or more spots, each pinned on a map. Conditions are looked up at the location's pin and shared by its spots.
+- **Log:** two scores per surf, with the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it.
+- **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your spots ranked for a date, scored from your own ratings where the conditions are similar, otherwise from the forecast.
 
 Everything is private to the person who logged it.
@@ -13,10 +13,10 @@ Everything is private to the person who logged it.
 
 [Open-Meteo](https://open-meteo.com) provides the swell, wind and sea level, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It needs no key. Things to know:
 
-- **The free service is for non-commercial use**, up to 10,000 requests a day. surftracker stops at 8,000 a day for the whole app and 500 a day for each person, then shows conditions as not available until the next day (UTC). A new place and day costs two requests; repeats are served from a cache.
+- **The free service is for non-commercial use**, up to 10,000 requests a day. surftracker stops at 8,000 a day for the whole app and 500 a day for each person, then shows conditions as not available until the next day (UTC). A new location costs two requests, for one day or a whole week; repeats are served from a cache.
 - Swell is forecast about 8 to 11 days ahead. Further out, there is no ranking.
 - The tide comes from modelled sea level on a coarse grid, and may be missing for older dates. **Do not use it for navigation.**
-- Spot coordinates are sent rounded to two decimals (about 1 km), with nothing about who is asking.
+- Location coordinates are sent rounded to two decimals (about 1 km), with nothing about who is asking.
 
 Map tiles come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Surfline and SwellMap are links only: the app never reads their pages.
 

@@ -84,10 +84,22 @@ describe('beyond the forecast (FR6.3)', () => {
 describe('a whole day (FR7.1)', () => {
   it('gives 24 hours labelled in the time zone of the spot', async () => {
     const { lookup } = setup();
-    const { status, hours } = await lookup.day('u1', OMAHA, '2026-12-27');
+    const [{ status, hours }] = await lookup.days('u1', OMAHA, '2026-12-27', 1);
     expect(status).toBe('ok');
     expect(hours.map((h) => h.localHour)).toEqual(Array.from({ length: 24 }, (_, i) => i));
     expect(hours[9]).toMatchObject({ at: AT_9AM, conditions: { swellHeightM: 0.54, tideStage: 'high' } });
+  });
+});
+
+describe('a week that passes the age where wind moves to the archive', () => {
+  it('asks the archive for all of it, once the newest day is long settled there', async () => {
+    // The first day is 63 days old and the last is 57.
+    const { lookup, fetchImpl } = setup(savedResponses(), new Date('2025-03-18T00:00:00.000Z'));
+    await lookup.days('u1', OMAHA, '2025-01-14', 7);
+    const wind = fetchImpl.mock.calls.map(([url]) => new URL(String(url))).filter((url) => !url.hostname.startsWith('marine'));
+    expect(wind.map((url) => [url.hostname, url.searchParams.get('start_date'), url.searchParams.get('end_date')])).toEqual([
+      ['archive-api.open-meteo.com', '2025-01-14', '2025-01-20'],
+    ]);
   });
 });
 
@@ -96,7 +108,7 @@ describe('cache (NFR3)', () => {
     const { lookup, fetchImpl } = setup();
     await lookup.at('u1', OMAHA, AT_9AM);
     await lookup.at('u2', { lat: -36.3412, lon: 174.7899 }, '2026-12-27T01:00:00.000Z');
-    await lookup.day('u1', OMAHA, '2026-12-27');
+    await lookup.days('u1', OMAHA, '2026-12-27', 1);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
@@ -108,15 +120,15 @@ describe('cache (NFR3)', () => {
 
   it('keeps a coming day for 3 hours and a past day for 30 days', async () => {
     const { lookup, db, clock, fetchImpl } = setup();
-    await lookup.day('u1', OMAHA, '2026-12-27');
-    await lookup.day('u1', OMAHA, '2025-01-15');
+    await lookup.days('u1', OMAHA, '2026-12-27', 1);
+    await lookup.days('u1', OMAHA, '2025-01-15', 1);
     const seconds = NOW.getTime() / 1000;
     expect(db.items.get('COND#-36.34,174.79\u0000DAY#2026-12-27')).toMatchObject({ ttl: seconds + 3 * 3600, fetchedAt: NOW.toISOString() });
     expect(db.items.get('COND#-36.34,174.79\u0000DAY#2025-01-15')).toMatchObject({ ttl: seconds + 30 * 86_400 });
 
     clock.now = new Date(NOW.getTime() + 3 * 3_600_000 + 1000);
-    await lookup.day('u1', OMAHA, '2026-12-27');
-    await lookup.day('u1', OMAHA, '2025-01-15');
+    await lookup.days('u1', OMAHA, '2026-12-27', 1);
+    await lookup.days('u1', OMAHA, '2025-01-15', 1);
     expect(fetchImpl).toHaveBeenCalledTimes(6);
   });
 });
@@ -126,7 +138,7 @@ describe('daily caps (NFR3)', () => {
 
   it('counts every outside call against the person and the app', async () => {
     const { lookup, db } = setup();
-    await lookup.day('u1', OMAHA, '2026-12-27');
+    await lookup.days('u1', OMAHA, '2026-12-27', 1);
     expect(await db.getItem('USER#u1', 'USAGE#2026-12-25')).toMatchObject({ count: 2, ttl: expect.any(Number) as number });
     expect(await db.getItem('GLOBAL', 'USAGE#2026-12-25')).toMatchObject({ count: 2 });
     expect(GLOBAL_DAILY_CALLS).toBeLessThan(10_000);

@@ -16,7 +16,7 @@ describe('saved-forecast mode', () => {
 
   it('answers any date with the recorded day, moved to that date', async () => {
     const answer = async (host: string, date: string) => {
-      const response = await fixtureFetch(ON, now)!(`https://${host}/v1/x?start_date=${date}`);
+      const response = await fixtureFetch(ON, now)!(`https://${host}/v1/x?start_date=${date}&end_date=${date}`);
       return ((await response.json()) as { hourly: Record<string, (number | null)[]> }).hourly;
     };
     const coming = await answer('marine-api.open-meteo.com', '2026-12-30');
@@ -26,9 +26,17 @@ describe('saved-forecast mode', () => {
     expect((await answer('api.open-meteo.com', '2024-03-01')).wind_speed_10m![9]).toBe(13.2);
   });
 
+  it('joins days in a row into one reply', async () => {
+    const response = await fixtureFetch(ON, now)!('https://marine-api.open-meteo.com/v1/x?start_date=2026-12-30&end_date=2027-01-05');
+    const { hourly } = (await response.json()) as { hourly: Record<string, (number | null)[]> };
+    expect(hourly.time).toHaveLength(7 * 24);
+    expect(hourly.time![24]! - hourly.time![0]!).toBe(86_400);
+    expect([hourly.swell_wave_height![9], hourly.swell_wave_height![6 * 24 + 9]]).toEqual([0.54, null]);
+  });
+
   it('gives a list for several places and a single object for one, like the service', async () => {
     const answer = async (latitude: string) => {
-      const query = new URLSearchParams({ start_date: '2026-12-30', latitude });
+      const query = new URLSearchParams({ start_date: '2026-12-30', end_date: '2026-12-30', latitude });
       return (await fixtureFetch(ON, now)!(`https://marine-api.open-meteo.com/v1/marine?${query}`)).json();
     };
     const one = await answer('-36.34');

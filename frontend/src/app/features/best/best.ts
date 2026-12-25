@@ -45,7 +45,7 @@ import { lookupText } from '../../shared/lookup-text';
             @if (entry.best; as hour) {
               <div>Best at {{ clock(hour.localHour) }}, local time</div>
               <app-conditions [conditions]="hour.conditions" />
-              <a routerLink="/check" [queryParams]="{ locationId: entry.locationId, at: hour.at }" data-testid="best-check">See this location at that time</a>
+              <a routerLink="/check" [queryParams]="{ locationId: entry.locationId, date: date(), hour: hour.localHour, view: 'day' }" data-testid="best-check">See the whole day</a>
             } @else if (entry.status === 'unavailable') {
               <div>{{ textFor(entry.status) }}</div>
             }

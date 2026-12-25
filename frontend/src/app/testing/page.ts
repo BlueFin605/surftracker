@@ -72,6 +72,8 @@ export const aSpot = (over: Partial<Spot> = {}): Spot => ({
 export const aLocation = (over: Partial<LocationWithSpots> = {}): LocationWithSpots => ({
   id: 'l1',
   name: 'Omaha',
+  lat: -36.34,
+  lon: 174.8,
   spots: [aSpot()],
   ...CREATED,
   ...over,

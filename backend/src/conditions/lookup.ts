@@ -3,14 +3,15 @@
  * logged and answered as `unavailable`, so an outage cannot stop a person saving or reading ratings (NFR5).
  *
  * Places wanted together are asked for together, because a request for each place is too slow for a page of them
- * (NFR4). One place is a list of one.
+ * (NFR4), and so are days in a row at one place.
  */
-import { tideAt, type Conditions, type ConditionsResult, type HourConditions, type LookupStatus } from '@surftracker/surf-core';
+import { tideAt, type Conditions, type ConditionsResult, type ForecastDay, type LookupStatus } from '@surftracker/surf-core';
 import { conditionsKey, usageKey, type Db, type Key } from '../db';
 import {
   HOURS,
   fetchMarine,
   fetchWind,
+  type DateRange,
   type FetchOptions,
   type HourlyReply,
   type HourlyValues,
@@ -21,8 +22,8 @@ import {
 } from './open-meteo';
 
 /**
- * Outside calls allowed each UTC day. The free limit is 10,000. One new place and day costs two calls (swell and
- * wind), however many places share a request.
+ * Outside calls allowed each UTC day. The free limit is 10,000. One new place costs two calls (swell and wind),
+ * for one day or several in a row, however many places share a request.
  */
 export const GLOBAL_DAILY_CALLS = 8000;
 export const PERSON_DAILY_CALLS = 500;
@@ -61,17 +62,18 @@ interface PlaceDay<P extends Place = Place> {
   date: string;
 }
 
-interface DayResult {
-  status: LookupStatus;
-  hours: HourConditions[];
+/** Days in a row to look up at one place. */
+interface Stretch extends DateRange {
+  place: Place;
 }
+
+type DayResult = Omit<ForecastDay, 'date'>;
 
 export interface ConditionsLookup {
   at(sub: string, place: Place, at: string): Promise<ConditionsResult>;
-  day(sub: string, place: Place, date: string): Promise<DayResult>;
-  /** `at` for several places in one lookup, in the order given. */
-  atEach<P extends Place>(sub: string, places: readonly P[], at: string): Promise<(ConditionsResult & { place: P })[]>;
-  /** `day` for several places in one lookup, in the order given. */
+  /** `count` days in a row at one place, in one lookup. */
+  days(sub: string, place: Place, from: string, count: number): Promise<ForecastDay[]>;
+  /** One day at several places in one lookup, in the order given. */
   dayEach<P extends Place>(sub: string, places: readonly P[], date: string): Promise<(DayResult & { place: P })[]>;
 }
 
@@ -97,18 +99,30 @@ function placeDay<P extends Place>(place: P, date: string): PlaceDay<P> {
   return { id: `${pk} ${sk}`, place, date };
 }
 
-/** Split for the service: a request holds places for one date, and at most PLACES_PER_REQUEST of them. */
-function groupsOf(wanted: readonly PlaceDay[]): PlaceDay[][] {
-  const groups: PlaceDay[][] = [];
-  for (const date of new Set(wanted.map((w) => w.date))) {
-    const sameDate = wanted.filter((w) => w.date === date);
-    for (let i = 0; i < sameDate.length; i += PLACES_PER_REQUEST) groups.push(sameDate.slice(i, i + PLACES_PER_REQUEST));
+/** One stretch for each place, from its first wanted date to its last. */
+function stretchesOf(wanted: readonly PlaceDay[]): Stretch[] {
+  const stretches = new Map<string, Stretch>();
+  for (const { place, date } of wanted) {
+    const { pk } = conditionsKey(place.lat, place.lon, date);
+    const { from, to } = stretches.get(pk) ?? { from: date, to: date };
+    stretches.set(pk, { place, from: date < from ? date : from, to: date > to ? date : to });
+  }
+  return [...stretches.values()];
+}
+
+/** Split for the service: a request holds places for the same dates, and at most PLACES_PER_REQUEST of them. */
+function groupsOf(stretches: readonly Stretch[]): Stretch[][] {
+  const groups: Stretch[][] = [];
+  const datesOf = ({ from, to }: DateRange): string => `${from} ${to}`;
+  for (const dates of new Set(stretches.map(datesOf))) {
+    const same = stretches.filter((s) => datesOf(s) === dates);
+    for (let i = 0; i < same.length; i += PLACES_PER_REQUEST) groups.push(same.slice(i, i + PLACES_PER_REQUEST));
   }
   return groups;
 }
 
 /** Waits for a request and gives each place's reply by position. A failed request, or a bad answer, is logged and left out. */
-async function goodReplies<Field extends string>(source: string, request: Promise<PlaceReply<Field>[]>): Promise<(HourlyReply<Field> | undefined)[]> {
+async function goodReplies<Field extends string>(source: string, request: Promise<PlaceReply<Field>[]>): Promise<(HourlyReply<Field>[] | undefined)[]> {
   try {
     return (await request).map((reply) => {
       if (!(reply instanceof Error)) return reply;
@@ -226,23 +240,28 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
     }
   }
 
-  /** Looks up one group, for one date, and adds the days it finds. */
-  async function fetchGroup(group: readonly PlaceDay[], found: Map<string, LoadedDay>): Promise<void> {
-    const { date } = group[0];
-    const daysAhead = daysBetween(today(), date);
-    const places = group.map((w) => w.place);
+  /** Looks up one group, for the same dates, and adds the days it finds. */
+  async function fetchGroup(group: readonly Stretch[], found: Map<string, LoadedDay>): Promise<void> {
+    const { from, to } = group[0];
+    const places = group.map((s) => s.place);
     const [marines, winds] = await Promise.all([
-      goodReplies('marine', fetchMarine(places, date, options)),
-      goodReplies('wind', fetchWind(places, date, -daysAhead, options)),
+      goodReplies('marine', fetchMarine(places, { from, to }, options)),
+      goodReplies('wind', fetchWind(places, { from, to }, daysBetween(from, today()), options)),
     ]);
     await Promise.all(
-      group.map(async (wanted, i) => {
-        const day = combine(marines[i], winds[i]);
-        if (!day) return;
-        found.set(wanted.id, { status: marines[i] ? statusOf(day, daysAhead > 0) : 'unavailable', day });
-        // Half a day is worth showing but not worth keeping: the next request tries again.
-        if (marines[i] && winds[i]) await writeCache(wanted, day);
-      }),
+      places.flatMap((place, i) =>
+        Array.from({ length: daysBetween(from, to) + 1 }, async (_, n) => {
+          const [marine, wind] = [marines[i]?.[n], winds[i]?.[n]];
+          const day = combine(marine, wind);
+          if (!day) return;
+          const wanted = placeDay(place, addDays(from, n));
+          // A stretch can cover a day that was already saved in full. Half a day must not replace it.
+          if (found.has(wanted.id) && !(marine && wind)) return;
+          found.set(wanted.id, { status: marine ? statusOf(day, wanted.date > today()) : 'unavailable', day });
+          // Half a day is worth showing but not worth keeping: the next request tries again.
+          if (marine && wind) await writeCache(wanted, day);
+        }),
+      ),
     );
   }
 
@@ -255,7 +274,7 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
         if (answer) found.set(w.id, answer);
       }),
     );
-    const unsaved = wanted.filter((w) => !found.has(w.id));
+    const unsaved = stretchesOf(wanted.filter((w) => !found.has(w.id)));
     const allowed = await claimPlaces(sub, unsaved.length);
     await Promise.all(groupsOf(unsaved.slice(0, allowed)).map((group) => fetchGroup(group, found)));
     return found;
@@ -278,32 +297,24 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
     return Promise.all(wanted.map(async (w) => ({ ...w, ...(await (inFlight.get(keyOf(w.id)) ?? UNAVAILABLE)) })));
   }
 
-  /** The day at each place that holds this moment. Longitude gives a first guess at the date; the reply settles it. */
-  async function loadDaysHolding<P extends Place>(sub: string, places: readonly P[], atSeconds: number): Promise<(PlaceDay<P> & LoadedDay)[]> {
-    const guess = ({ lon }: Place): string => isoDate(atSeconds + Math.round(lon / 15) * HOUR_S);
-    const first = await loadDays(sub, places.map((place) => placeDay(place, guess(place))));
-    const wrong = first.flatMap(({ place, date, day }) => {
-      const offset = day ? Math.floor((atSeconds - day.startsAt) / DAY_S) : 0;
-      return offset === 0 ? [] : [placeDay(place, addDays(date, Math.sign(offset)))];
-    });
-    const second = await loadDays(sub, wrong);
-    return first.map((loaded) => second.find((s) => s.place === loaded.place) ?? loaded);
+  /** The day at a place that holds this moment. Longitude gives a first guess at the date; the reply settles it. */
+  async function loadDayHolding(sub: string, place: Place, atSeconds: number): Promise<LoadedDay> {
+    const guess = placeDay(place, isoDate(atSeconds + Math.round(place.lon / 15) * HOUR_S));
+    const [first] = await loadDays(sub, [guess]);
+    const offset = first.day ? Math.floor((atSeconds - first.day.startsAt) / DAY_S) : 0;
+    if (offset === 0) return first;
+    const [second] = await loadDays(sub, [placeDay(place, addDays(guess.date, Math.sign(offset)))]);
+    return second;
   }
 
   return {
     async at(sub, place, at) {
       const atSeconds = Date.parse(at) / 1000;
-      const [loaded] = await loadDaysHolding(sub, [place], atSeconds);
-      return resultAt(loaded, atSeconds);
+      return resultAt(await loadDayHolding(sub, place, atSeconds), atSeconds);
     },
-    async day(sub, place, date) {
-      const [loaded] = await loadDays(sub, [placeDay(place, date)]);
-      return resultForDay(loaded);
-    },
-    async atEach(sub, places, at) {
-      const atSeconds = Date.parse(at) / 1000;
-      const loaded = await loadDaysHolding(sub, places, atSeconds);
-      return loaded.map((l) => ({ place: l.place, ...resultAt(l, atSeconds) }));
+    async days(sub, place, from, count) {
+      const wanted = Array.from({ length: count }, (_, i) => placeDay(place, addDays(from, i)));
+      return (await loadDays(sub, wanted)).map((l) => ({ date: l.date, ...resultForDay(l) }));
     },
     async dayEach(sub, places, date) {
       const loaded = await loadDays(sub, places.map((place) => placeDay(place, date)));

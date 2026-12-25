@@ -1,0 +1,106 @@
+<div class="chart" #frame>
+  <div class="gutter" [style.width.px]="gutter" [style.padding-top.px]="headingHeight()" aria-hidden="true">
+    @for (row of rows(); track row.id; let i = $index) {
+      <div class="spot-name" [style.top.px]="headingHeight() + rowTop(i)" [title]="row.name">{{ row.name }}</div>
+    }
+    <svg [attr.width]="gutter" [attr.height]="height()">
+      @for (tick of ticks(); track $index) {
+        <text [attr.x]="gutter - 6" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+      }
+      <text [attr.x]="gutter - 6" [attr.y]="periodY()" text-anchor="end">Period s</text>
+    </svg>
+  </div>
+
+  <div class="scroller" #scroller data-testid="chart-scroller">
+    @if (isWeek()) {
+      <div class="headings" [style.width.px]="width()" [style.height.px]="headingHeight()">
+        @for (heading of headings(); track heading.date; let d = $index) {
+          <button
+            type="button"
+            class="heading"
+            [style.width.px]="dayWidth() - gap"
+            [style.left.px]="d * dayWidth()"
+            data-testid="open-day"
+            (click)="dayOpened.emit(heading.date)"
+          >
+            <span class="heading-date">{{ heading.label }}</span>
+            @if (heading.best; as best) {
+              <span>Best {{ best.score.toFixed(1) }} at {{ time(best.hour) }}</span>
+              <span class="heading-spot">{{ best.spotName }}</span>
+            } @else {
+              <span>See the day</span>
+            }
+          </button>
+        }
+      </div>
+    }
+    <svg
+      class="plots"
+      [class.slides]="!isWeek()"
+      [attr.width]="width()"
+      [attr.height]="height()"
+      tabindex="0"
+      role="slider"
+      aria-label="Time"
+      aria-valuemin="0"
+      [attr.aria-valuemax]="moments().length - 1"
+      [attr.aria-valuenow]="selectedIndex()"
+      [attr.aria-valuetext]="spoken()"
+      data-testid="forecast-chart"
+      (click)="pickAt($event)"
+      (pointermove)="slide($event)"
+      (keydown)="step($event)"
+    >
+      @for (left of dayBands(); track $index) {
+        <rect class="day-band" [attr.x]="left" y="0" [attr.width]="dayWidth() - (isWeek() ? gap : 0)" [attr.height]="height()" />
+      }
+      <rect class="selected" [attr.x]="selectedX() - column() / 2" y="0" [attr.width]="column()" [attr.height]="height()" />
+
+      @for (tick of ticks(); track $index) {
+        <line class="grid" x1="0" [attr.x2]="width()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+      }
+      @for (moment of moments(); track $index) {
+        <text [attr.x]="moment.x" y="14" text-anchor="middle">{{ moment.hour }}</text>
+      }
+
+      @for (cell of cells(); track $index) {
+        <rect
+          class="cell"
+          [class.best]="cell.best"
+          [attr.x]="cell.x - column() / 2 + 1"
+          [attr.y]="cell.y + 1"
+          [attr.width]="column() - 2"
+          [attr.height]="cellHeight"
+          rx="3"
+          [style.fill-opacity]="cell.strength"
+          [attr.data-testid]="cell.best ? 'best-hour' : null"
+        />
+        <text class="value" [attr.x]="cell.x" [attr.y]="cell.y + 16" text-anchor="middle" data-testid="score">{{ cell.text }}</text>
+        @if (cell.own) {
+          <circle class="own" [attr.cx]="cell.x + column() / 2 - 5" [attr.cy]="cell.y + 5" r="2" data-testid="own-score" />
+        }
+      }
+
+      <path class="wind line" [attr.d]="windLine()" />
+      <path class="swell area" [attr.d]="swellArea()" />
+      <path class="swell line" [attr.d]="swellLine()" data-testid="swell-line" />
+      <path class="tide line" [attr.d]="tideLine()" />
+      @for (arrow of arrows(); track $index) {
+        <path [class]="arrow.kind + ' arrow'" d="M0-8L5 0H2V7H-2V0H-5Z" [attr.transform]="arrow.transform" />
+      }
+      @for (period of periods(); track $index) {
+        <text class="value" [attr.x]="period.x" [attr.y]="periodY()" text-anchor="middle">{{ period.text }}</text>
+      }
+      @for (turn of turns(); track $index) {
+        <circle class="tide dot" [attr.cx]="turn.x" [attr.cy]="turn.y" r="4" />
+        <text class="value" [attr.x]="turn.labelX" [attr.y]="turn.labelY" text-anchor="middle" data-testid="tide-turn">{{ turn.label }}</text>
+      }
+    </svg>
+  </div>
+
+  @for (caption of captions(); track caption.kind) {
+    <div class="caption" [style.top.px]="headingHeight() + caption.top" [attr.data-testid]="caption.kind + '-caption'">
+      <span [class]="'key ' + caption.kind"></span>{{ caption.text }}
+    </div>
+  }
+</div>

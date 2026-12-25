@@ -55,12 +55,12 @@ export class RatingPage {
   private readonly moment = computed(
     () => {
       const at = fromLocalInput(this.when());
-      return this.spotId() && at ? { spotId: this.spotId(), at } : null;
+      return this.spotId() && at ? { locationId: this.chosenLocation(), at } : null;
     },
-    { equal: (a, b) => a?.spotId === b?.spotId && a?.at === b?.at },
+    { equal: (a, b) => a?.locationId === b?.locationId && a?.at === b?.at },
   );
-  /** The spot and time whose conditions are already on the page. */
-  private shownMoment: { spotId: string; at: string } | null = null;
+  /** The location and time whose conditions are already on the page. Its spots share them. */
+  private shownMoment: { locationId: string; at: string } | null = null;
   private lookups = 0;
 
   constructor() {
@@ -70,7 +70,7 @@ export class RatingPage {
     });
     effect(() => {
       const moment = this.moment();
-      if (moment) untracked(() => void this.lookUp(moment.spotId, moment.at));
+      if (moment) untracked(() => void this.lookUp(moment.locationId, moment.at));
     });
   }
 
@@ -109,12 +109,12 @@ export class RatingPage {
   }
 
   /** Uses the conditions stored with a rating, so opening it does not look them up again. */
-  private showStored({ spotId, lookedUp }: Rating): void {
+  private showStored({ locationId, lookedUp }: Rating): void {
     if (Object.keys(lookedUp).length === 0) return; // Saved during an outage: worth another try.
     this.lookedUp.set(lookedUp);
     this.lookup.set('ok');
     const at = fromLocalInput(this.when());
-    if (at) this.shownMoment = { spotId, at };
+    if (at) this.shownMoment = { locationId, at };
   }
 
   protected pickLocation(id: string): void {
@@ -126,18 +126,18 @@ export class RatingPage {
     this.spotId.set(location?.spots[0]?.id ?? '');
   }
 
-  private async lookUp(spotId: string, at: string): Promise<void> {
-    if (this.shownMoment?.spotId === spotId && this.shownMoment.at === at) return;
+  private async lookUp(locationId: string, at: string): Promise<void> {
+    if (this.shownMoment?.locationId === locationId && this.shownMoment.at === at) return;
     const turn = ++this.lookups;
-    this.shownMoment = { spotId, at };
+    this.shownMoment = { locationId, at };
     this.lookup.set('running');
     let found: { status: LookupStatus; conditions: Conditions } = { status: 'unavailable', conditions: {} };
     try {
-      found = await this.api.conditions(spotId, at);
+      found = await this.api.conditions(locationId, at);
     } catch (err: unknown) {
       console.warn('The conditions lookup failed', err); // The rating can still be saved without them.
     }
-    if (turn !== this.lookups) return; // The person has chosen another spot or time since.
+    if (turn !== this.lookups) return; // The person has chosen another location or time since.
     this.lookedUp.set(found.conditions);
     this.lookup.set(found.status);
   }

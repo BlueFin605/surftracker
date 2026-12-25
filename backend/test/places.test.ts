@@ -50,6 +50,7 @@ describe('locations (FR2.1, FR5.2)', () => {
   it('refuses bad input with the field and a message', async () => {
     const { call, addLocation } = setupApi();
     expect(await call('POST', '/locations', { body: { name: '' } })).toMatchObject({ status: 400, body: { error: 'validation', field: 'name' } });
+    expect(await call('POST', '/locations', { body: { name: 'Omaha' } })).toMatchObject({ status: 400, body: { error: 'validation', field: 'lat' } });
     const { id } = await addLocation();
     expect(await call('PATCH', `/locations/${id}`, { body: { swellmapUrl: 'http://example.com' } })).toMatchObject({
       status: 400,

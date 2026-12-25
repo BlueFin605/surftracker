@@ -6,9 +6,9 @@ const rating = { spotId: 'spot-1', at: '2026-12-25T09:00:00Z', size: 3, quality:
 
 describe('location rules (FR2.1, FR5.2)', () => {
   it('accepts a trimmed name with https site links', () => {
-    expect(parseLocation({ name: '  Omaha ', surflineUrl: 'https://example.com/surf', swellmapUrl: '' })).toEqual({
+    expect(parseLocation({ name: '  Omaha ', lat: -36.34, lon: 174.79, surflineUrl: 'https://example.com/surf', swellmapUrl: '' })).toEqual({
       ok: true,
-      value: { name: 'Omaha', surflineUrl: 'https://example.com/surf' },
+      value: { name: 'Omaha', lat: -36.34, lon: 174.79, surflineUrl: 'https://example.com/surf' },
     });
   });
 
@@ -16,9 +16,11 @@ describe('location rules (FR2.1, FR5.2)', () => {
     [{ name: '   ' }, 'name'],
     [{ name: 'x'.repeat(81) }, 'name'],
     [{ name: 5 }, 'name'],
-    [{ name: 'Omaha', surflineUrl: 'http://example.com' }, 'surflineUrl'],
-    [{ name: 'Omaha', swellmapUrl: 'javascript:alert(1)' }, 'swellmapUrl'],
-    [{ name: 'Omaha', swellmapUrl: 'not a link' }, 'swellmapUrl'],
+    [{ name: 'Omaha' }, 'lat'],
+    [{ name: 'Omaha', lat: 0, lon: 181 }, 'lon'],
+    [{ name: 'Omaha', lat: 0, lon: 0, surflineUrl: 'http://example.com' }, 'surflineUrl'],
+    [{ name: 'Omaha', lat: 0, lon: 0, swellmapUrl: 'javascript:alert(1)' }, 'swellmapUrl'],
+    [{ name: 'Omaha', lat: 0, lon: 0, swellmapUrl: 'not a link' }, 'swellmapUrl'],
     [null, 'body'],
   ])('refuses %j and names the field', (input, field) => {
     expect(parseLocation(input)).toMatchObject({ ok: false, field });

@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { getDebugNode } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import type * as L from 'leaflet';
 import { aLocation, aSpot, openPage } from '../../testing/page';
 import { LocationPage } from './location-page';
 import { MapPicker } from './map-picker';
+import { NewLocation } from './new-location';
 import { Places } from './places';
 import { SpotPage } from './spot-page';
 
@@ -12,27 +14,47 @@ const needsConfirm = (ratingCount: number) => new HttpErrorResponse({ status: 40
 const address = () => TestBed.inject(Router).url;
 
 describe('Places (FR2.1)', () => {
-  const open = (api: object) => openPage([{ path: 'places', component: Places }], '/places', api);
+  const open = (url: string, api: object) =>
+    openPage(
+      [
+        { path: 'places', component: Places },
+        { path: 'places/new', component: NewLocation },
+      ],
+      url,
+      api,
+    );
 
-  it('lists locations with their spots, and adds one', async () => {
-    const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
-    const page = await open({ locations: jest.fn().mockResolvedValue([aLocation()]), addLocation });
+  it('lists locations with their spots, and shows a failed load', async () => {
+    const page = await open('/places', { locations: jest.fn().mockResolvedValue([aLocation()]) });
     expect(page.all('location')[0].textContent).toMatch(/Omaha\s*North end/);
-    await page.fill('new-location-name', '  Piha ');
-    await page.click('add-location');
-    expect(addLocation).toHaveBeenCalledWith({ name: 'Piha' });
+    TestBed.resetTestingModule();
+    const failed = await open('/places', { locations: jest.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 })) });
+    expect(failed.alert()).toContain('Could not reach surftracker');
+  });
+
+  it('adds a location with its pin, and refuses one without a name or a pin', async () => {
+    const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
+    const page = await open('/places/new', { addLocation });
+    await page.click('save-location');
+    expect(page.alert()).toBe('Name must be 1 to 80 characters.');
+    await page.fill('location-name', '  Piha ');
+    await page.click('save-location');
+    expect(page.alert()).toBe('Latitude must be a number between -90 and 90.');
+    expect(addLocation).not.toHaveBeenCalled();
+    await page.fill('pin-lat', '-36.95');
+    await page.fill('pin-lon', '174.46');
+    await page.click('save-location');
+    expect(addLocation).toHaveBeenCalledWith({ name: 'Piha', lat: -36.95, lon: 174.46 });
     expect(address()).toBe('/places/l2');
   });
 
-  it('refuses a blank name and shows a failed load', async () => {
-    const addLocation = jest.fn();
-    const page = await open({ locations: jest.fn().mockResolvedValue([]), addLocation });
-    await page.click('add-location');
-    expect(page.alert()).toBe('Name must be 1 to 80 characters.');
-    expect(addLocation).not.toHaveBeenCalled();
-    TestBed.resetTestingModule();
-    const failed = await open({ locations: jest.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 })) });
-    expect(failed.alert()).toContain('Could not reach surftracker');
+  it('shows why a location could not be added', async () => {
+    const page = await open('/places/new', { addLocation: jest.fn().mockRejectedValue(new HttpErrorResponse({ status: 0 })) });
+    await page.fill('location-name', 'Piha');
+    await page.fill('pin-lat', '-36.95');
+    await page.fill('pin-lon', '174.46');
+    await page.click('save-location');
+    expect(page.alert()).toContain('Could not reach surftracker');
   });
 });
 
@@ -47,11 +69,16 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
     const changeLocation = jest.fn().mockResolvedValue(aLocation({ name: 'Omaha Beach' }));
     const page = await open({ changeLocation });
     await page.fill('location-name', 'Omaha Beach');
+    await page.fill('pin-lat', '-36.36');
     await page.fill('surfline-url', '');
     await page.fill('swellmap-url', 'https://example.com/b');
     await page.click('save-location');
-    expect(changeLocation).toHaveBeenCalledWith('l1', { name: 'Omaha Beach', surflineUrl: null, swellmapUrl: 'https://example.com/b' });
+    expect(changeLocation).toHaveBeenCalledWith('l1', { name: 'Omaha Beach', lat: -36.36, lon: 174.8, surflineUrl: null, swellmapUrl: 'https://example.com/b' });
     expect(page.text()).toContain('Saved.');
+    await page.fill('location-name', '');
+    await page.click('save-location');
+    expect(page.alert()).toBe('Name must be 1 to 80 characters.');
+    expect(page.text()).not.toContain('Saved.');
   });
 
   it('refuses a link that is not https', async () => {
@@ -86,14 +113,15 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
 });
 
 describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
-  const open = (url: string, api: object) => openPage([{ path: 'places/:locationId/spots/:spotId', component: SpotPage }], url, api);
+  const open = (url: string, api: object) =>
+    openPage([{ path: 'places/:locationId/spots/:spotId', component: SpotPage }], url, { locations: jest.fn().mockResolvedValue([aLocation()]), ...api });
 
   it('adds a spot from typed coordinates and a facing direction', async () => {
     const addSpot = jest.fn().mockResolvedValue(aSpot());
     const page = await open('/places/l1/spots/new', { addSpot });
     await page.fill('spot-name', 'North end');
-    await page.fill('spot-lat', '-36.34');
-    await page.fill('spot-lon', '174.79');
+    await page.fill('pin-lat', '-36.34');
+    await page.fill('pin-lon', '174.79');
     await page.fill('spot-facing', '45');
     expect(page.text()).toContain('Faces NE');
     await page.click('save-spot');
@@ -110,8 +138,8 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     const addSpot = jest.fn();
     const page = await open('/places/l1/spots/new', { addSpot });
     await page.fill('spot-name', 'X');
-    await page.fill('spot-lat', lat);
-    await page.fill('spot-lon', lon);
+    await page.fill('pin-lat', lat);
+    await page.fill('pin-lon', lon);
     await page.click('save-spot');
     expect(page.alert()).toBe(message);
     expect(addSpot).not.toHaveBeenCalled();
@@ -125,10 +153,23 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     const [found, failed] = getCurrentPosition.mock.calls[0];
     found({ coords: { latitude: -36.3412345, longitude: 174.7898765 } } as GeolocationPosition);
     await page.settle();
-    expect([page.get<HTMLInputElement>('spot-lat').value, page.get<HTMLInputElement>('spot-lon').value]).toEqual(['-36.34123', '174.78988']);
+    expect([page.get<HTMLInputElement>('pin-lat').value, page.get<HTMLInputElement>('pin-lon').value]).toEqual(['-36.34123', '174.78988']);
     failed({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError);
     await page.settle();
     expect(page.alert()).toContain('not shared');
+  });
+
+  it('says when the location for a new spot is gone', async () => {
+    const page = await open('/places/gone/spots/new', {});
+    expect(page.alert()).toBe('This location was not found. It may have been deleted.');
+    expect(page.all('pin-lat')).toHaveLength(0);
+  });
+
+  it("opens the map at the location's pin for a new spot", async () => {
+    await open('/places/l1/spots/new', {});
+    const map = (getDebugNode(document.querySelector('app-map-picker'))!.componentInstance as { map: L.Map }).map;
+    expect(map.getCenter().lat).toBeCloseTo(-36.34, 2);
+    expect(map.getZoom()).toBe(14);
   });
 
   it('moves an existing spot and clears its facing direction', async () => {
@@ -136,7 +177,7 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     const locations = jest.fn().mockResolvedValue([aLocation({ spots: [aSpot({ facingDeg: 45 })] })]);
     const page = await open('/places/l1/spots/s1', { locations, changeSpot });
     expect(page.get<HTMLInputElement>('spot-name').value).toBe('North end');
-    await page.fill('spot-lat', '-36.35');
+    await page.fill('pin-lat', '-36.35');
     await page.fill('spot-facing', '');
     await page.click('save-spot');
     expect(changeSpot).toHaveBeenCalledWith('s1', { name: 'North end', lat: -36.35, lon: 174.79, facingDeg: null });

@@ -19,7 +19,7 @@ export async function startClean(page: Page, request: APIRequestContext): Promis
 
 /** Adds a place through the API, for tests that are not about adding places. */
 export async function addPlace(request: APIRequestContext, name: string, spotName: string): Promise<void> {
-  const location = await request.post(`${API}/locations`, { headers, data: { name } });
+  const location = await request.post(`${API}/locations`, { headers, data: { name, lat: -36.34, lon: 174.8 } });
   expect(location.status()).toBe(201);
   const { id } = (await location.json()) as { id: string };
   const spot = await request.post(`${API}/locations/${id}/spots`, { headers, data: { name: spotName, lat: -36.35, lon: 174.78, facingDeg: 60 } });

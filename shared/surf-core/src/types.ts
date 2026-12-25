@@ -16,6 +16,9 @@ export interface Conditions {
 /** The fields a person can write on a location. */
 export interface LocationInput {
   name: string;
+  /** Where conditions are looked up for the location and all its spots. */
+  lat: number;
+  lon: number;
   surflineUrl?: string;
   swellmapUrl?: string;
 }
@@ -77,21 +80,26 @@ export interface ConditionsResult {
   conditions: Conditions;
 }
 
-/** One spot in the reply of GET /locations/{id}/check. */
-export interface SpotCheck extends ConditionsResult {
-  spot: Spot;
-  /** The person's ratings for the spot: similar conditions first, then newest first. */
-  ratings: (Rating & { similar: boolean })[];
+/** One day of a location's forecast, in the location's own time zone. `hours` is empty when nothing is known. */
+export interface ForecastDay {
+  date: string;
+  status: LookupStatus;
+  hours: HourConditions[];
 }
 
-/** Reply of GET /locations/{id}/check. */
-export interface LocationCheck {
+export interface SpotWithRatings extends Spot {
+  /** The person's ratings for the spot, newest first. */
+  ratings: Rating[];
+}
+
+/** Reply of GET /locations/{id}/forecast: days in a row, whose conditions every spot shares. */
+export interface LocationForecast {
   location: Location;
-  at: string;
-  spots: SpotCheck[];
+  days: ForecastDay[];
+  spots: SpotWithRatings[];
 }
 
-/** One hour of a day at a spot. `localHour` is the hour of the day (0 to 23) in the spot's own time zone. */
+/** One hour of a day at a location. `localHour` is the hour of the day (0 to 23) in the location's own time zone. */
 export interface HourConditions {
   at: string;
   localHour: number;

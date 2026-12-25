@@ -4,7 +4,7 @@
  *   POST   /ratings                   {spotId, at, size, quality, note?, corrections?, surflineRating?, swellmapRating?} -> 201 rating
  *   PATCH  /ratings/{id}              any of those; null clears an optional field, corrections are replaced as a whole
  *   DELETE /ratings/{id}              204
- *   GET    /conditions?spotId=&at=    {status, conditions}
+ *   GET    /conditions?locationId=&at= {status, conditions}
  * `lookedUp` is always the server's own lookup: a value sent by the browser is ignored. A failed lookup leaves it
  * empty and never stops a rating from being saved.
  */
@@ -31,7 +31,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       const store = storeFor(ctx);
       const input = valueOf(parseRating(ctx.body, now()));
       const spot = await store.spot(input.spotId);
-      const lookup = await conditions.at(ctx.sub, spot, input.at);
+      const lookup = await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
       const at = now().toISOString();
       const rating: Rating = {
         id: randomUUID(),
@@ -50,10 +50,11 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       const current = await store.rating(ctx.params.id);
       const input = valueOf(parseRating(mergePatch(current, patchBody(ctx.body), RATING_FIELDS), now()));
       const spot = await store.spot(input.spotId);
-      const isSameMoment = input.spotId === current.spotId && input.at === current.at;
+      const isSameMoment = spot.locationId === current.locationId && input.at === current.at;
       // A rating saved during an outage has nothing looked up yet, so an edit also gives it another chance.
       const hasLookedUp = Object.keys(current.lookedUp).length > 0;
-      const lookedUp = isSameMoment && hasLookedUp ? current.lookedUp : (await conditions.at(ctx.sub, spot, input.at)).conditions;
+      const lookUp = async () => (await conditions.at(ctx.sub, await store.location(spot.locationId), input.at)).conditions;
+      const lookedUp = isSameMoment && hasLookedUp ? current.lookedUp : await lookUp();
       const rating: Rating = {
         id: current.id,
         locationId: spot.locationId,
@@ -74,8 +75,8 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
 
     route('GET', '/conditions', async (ctx) => {
       const at = valueOf(parseIsoTime(ctx.query.at));
-      const spot = await storeFor(ctx).spot(ctx.query.spotId);
-      return { status: 200, body: await conditions.at(ctx.sub, spot, at) };
+      const location = await storeFor(ctx).location(ctx.query.locationId);
+      return { status: 200, body: await conditions.at(ctx.sub, location, at) };
     }),
   ];
 }

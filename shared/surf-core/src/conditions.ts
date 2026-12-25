@@ -21,6 +21,13 @@ export function compassPoint(deg: number): string {
 
 export type HourlyLevels = readonly (number | null)[];
 
+/** A high or low tide. `hour` is a position in the hourly levels and usually falls between two of them. */
+export interface TideTurn {
+  hour: number;
+  heightM: number;
+  high: boolean;
+}
+
 /** Hours of data needed before the day's own highest and lowest stand in for a turning point (one tide cycle is about 12.4 hours). */
 const HOURS_IN_A_CYCLE = 13;
 
@@ -74,4 +81,18 @@ export function tideAt(levels: HourlyLevels, index: number): Pick<Conditions, 't
     ...(tideStage === undefined ? {} : { tideStage }),
     ...(tideRising === undefined ? {} : { tideRising }),
   };
+}
+
+/**
+ * High and low tides in time order. Each time is an estimate: the top of the curve through the turning hour and the
+ * hours either side of it.
+ */
+export function tideTurns(levels: HourlyLevels): TideTurn[] {
+  const turnsOf = (sign: 1 | -1): TideTurn[] =>
+    turningPoints(levels, sign).map((i) => {
+      const [before, here, after] = [levels[i - 1] ?? 0, levels[i] ?? 0, levels[i + 1] ?? 0];
+      const shift = (before - after) / (2 * (before - 2 * here + after)); // Never divides by zero: `here` is beyond `after`.
+      return { hour: i + shift, heightM: here - ((before - after) * shift) / 4, high: sign === 1 };
+    });
+  return [...turnsOf(1), ...turnsOf(-1)].sort((a, b) => a.hour - b.hour);
 }

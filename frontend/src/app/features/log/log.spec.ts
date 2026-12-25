@@ -32,7 +32,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
   it('fills in the conditions for the spot and time, and saves only what was corrected', async () => {
     const page = await open('/log/new');
     await page.fill('rating-when', WHEN);
-    expect(page.api.conditions).toHaveBeenLastCalledWith('s1', at);
+    expect(page.api.conditions).toHaveBeenLastCalledWith('l1', at);
     expect(page.get<HTMLInputElement>('swellHeightM').value).toBe('0.5');
     expect(page.get('swellDirectionDeg-state').textContent).toBe('Looked up: 45, NE');
     expect(page.get('swellPeriodS-state').textContent).toContain('Not available');

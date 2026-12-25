@@ -1,6 +1,6 @@
 import { angleBetween, effectiveConditions } from './conditions';
 import { MAX_SCORE, MIN_SCORE } from './rules';
-import type { BestEntry, Conditions, HourConditions, Rating, SpotScore } from './types';
+import type { BestEntry, Conditions, HourConditions, Rating, ScoreSource, SpotScore } from './types';
 
 /** How close two sets of conditions must be to count as similar (FR7.2). Starting values, to adjust against real trips. */
 export const SIMILAR = { swellHeightM: 0.5, directionDeg: 45, swellPeriodS: 3 } as const;
@@ -85,6 +85,26 @@ export function forecastScore(conditions: Conditions, facingDeg?: number): numbe
   return Math.min(MAX_SCORE, Math.max(MIN_SCORE, score));
 }
 
+export interface HourScore {
+  source: ScoreSource;
+  score?: number;
+}
+
+/** Score for one hour at a spot: from similar past ratings when there are any, otherwise from the forecast. */
+export function scoreHour(conditions: Conditions, ratings: readonly RatedConditions[], facingDeg?: number): HourScore {
+  const history = historyScore(conditions, ratings);
+  if (history) return { source: 'ratings', score: history.score };
+  const score = forecastScore(conditions, facingDeg);
+  return score === undefined ? { source: 'none' } : { source: 'forecast', score };
+}
+
+/** FR6.2: marks ratings made in similar conditions and puts them first. The order is otherwise kept. */
+export function similarFirst<R extends RatedConditions>(ratings: readonly R[], conditions: Conditions): (R & { similar: boolean })[] {
+  return ratings
+    .map((r) => ({ ...r, similar: isSimilar(conditions, effectiveConditions(r.lookedUp, r.corrections)) }))
+    .sort((a, b) => Number(b.similar) - Number(a.similar));
+}
+
 const byScore = (a: { score?: number; sizeScore?: number }, b: { score?: number; sizeScore?: number }): number =>
   (b.score ?? 0) - (a.score ?? 0) || (b.sizeScore ?? 0) - (a.sizeScore ?? 0);
 
@@ -110,7 +130,7 @@ export function scoreSpot(hours: readonly HourConditions[], ratings: readonly Ra
 }
 
 /** Best to worst; ties by average size score, then name. Spots with no score come last. */
-export function rankEntries(entries: readonly BestEntry[]): BestEntry[] {
+export function rankEntries<E extends SpotScore & Pick<BestEntry, 'spotName'>>(entries: readonly E[]): E[] {
   return [...entries].sort(
     (a, b) => Number(a.source === 'none') - Number(b.source === 'none') || byScore(a, b) || a.spotName.localeCompare(b.spotName),
   );

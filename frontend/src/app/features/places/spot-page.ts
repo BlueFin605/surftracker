@@ -3,18 +3,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { compassPoint, parseCoordinates, parseSpot, type Spot } from '@surftracker/surf-core';
+import { compassPoint, parseSpot, type Spot } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
-import { MapPicker, type Point } from './map-picker';
+import type { Point } from './map-picker';
+import { PinFields, typedNumber } from './pin-fields';
 
-/** A typed number. Blank stays undefined, never zero; anything else unreadable becomes NaN, which the rules refuse. */
-const typedNumber = (text: string): number | undefined => (text.trim() === '' ? undefined : Number(text));
-
-/** Adds a spot (`spotId` is `new`) or changes one. The pin, the device's position and the boxes all set the same coordinates. */
+/** Adds a spot (`spotId` is `new`) or changes one. */
 @Component({
   selector: 'app-spot-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MapPicker],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, PinFields],
   template: `
     <p><a [routerLink]="['/places', locationId()]">Back to the location</a></p>
     <h1>{{ isNew() ? 'Add a spot' : 'Change spot' }}</h1>
@@ -25,22 +23,7 @@ const typedNumber = (text: string): number | undefined => (text.trim() === '' ? 
           <input matInput #nameBox [value]="name()" (input)="name.set(nameBox.value)" maxlength="80" autocomplete="off" data-testid="spot-name" />
         </mat-form-field>
 
-        <app-map-picker [point]="point()" (picked)="place($event)" />
-        <div class="actions position">
-          <button mat-stroked-button type="button" [disabled]="locating()" data-testid="use-my-position" (click)="useMyPosition()">
-            {{ locating() ? 'Finding you...' : 'Use my position' }}
-          </button>
-          <span class="muted">Tap the map, use your position, or type the coordinates.</span>
-        </div>
-
-        <mat-form-field>
-          <mat-label>Latitude (-90 to 90)</mat-label>
-          <input matInput #latBox [value]="lat()" (input)="lat.set(latBox.value)" autocomplete="off" data-testid="spot-lat" />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>Longitude (-180 to 180)</mat-label>
-          <input matInput #lonBox [value]="lon()" (input)="lon.set(lonBox.value)" autocomplete="off" data-testid="spot-lon" />
-        </mat-form-field>
+        <app-pin-fields [(lat)]="lat" [(lon)]="lon" [start]="start()" (problem)="error.set($event)" />
         <mat-form-field>
           <mat-label>Direction the beach faces, in degrees (optional)</mat-label>
           <input matInput #facingBox [value]="facing()" (input)="facing.set(facingBox.value)" inputmode="numeric" autocomplete="off" data-testid="spot-facing" />
@@ -62,9 +45,6 @@ const typedNumber = (text: string): number | undefined => (text.trim() === '' ? 
     }
   `,
   styles: `
-    .position {
-      margin: 12px 0 20px;
-    }
     .save {
       margin-top: 16px;
     }
@@ -81,7 +61,6 @@ export class SpotPage {
   protected readonly isNew = computed(() => this.spotId() === 'new');
   protected readonly ready = signal(false);
   protected readonly busy = signal(false);
-  protected readonly locating = signal(false);
   protected readonly error = signal<string | null>(null);
 
   // Kept as typed, so a half-typed number is never rewritten under the person's fingers.
@@ -90,14 +69,8 @@ export class SpotPage {
   protected readonly lon = signal('');
   protected readonly facing = signal('');
 
-  /** The pin, whenever the boxes hold real coordinates. */
-  protected readonly point = computed<Point | null>(
-    () => {
-      const checked = parseCoordinates({ lat: typedNumber(this.lat()), lon: typedNumber(this.lon()) });
-      return checked.ok ? checked.value : null;
-    },
-    { equal: (a, b) => a?.lat === b?.lat && a?.lon === b?.lon },
-  );
+  /** The location's pin, where the map opens for a new spot. */
+  protected readonly start = signal<Point | null>(null);
 
   protected readonly facingHint = computed(() => {
     const degrees = typedNumber(this.facing());
@@ -110,14 +83,16 @@ export class SpotPage {
   }
 
   private async load(id: string): Promise<void> {
-    if (id === 'new') {
-      this.ready.set(true);
-      return;
-    }
     try {
-      const spot = (await this.api.locations()).flatMap((l) => l.spots).find((s) => s.id === id);
+      const location = (await this.api.locations()).find((l) => l.id === this.locationId());
+      if (id === 'new' && location) {
+        this.start.set(location);
+        this.ready.set(true);
+        return;
+      }
+      const spot = location?.spots.find((s) => s.id === id);
       if (spot) this.show(spot);
-      else this.error.set('This spot was not found. It may have been deleted.');
+      else this.error.set(`This ${location ? 'spot' : 'location'} was not found. It may have been deleted.`);
     } catch (err: unknown) {
       this.error.set(errorText(err));
     }
@@ -125,35 +100,10 @@ export class SpotPage {
 
   private show(spot: Spot): void {
     this.name.set(spot.name);
-    this.place(spot);
+    this.lat.set(String(spot.lat));
+    this.lon.set(String(spot.lon));
     this.facing.set(spot.facingDeg === undefined ? '' : String(spot.facingDeg));
     this.ready.set(true);
-  }
-
-  protected place({ lat, lon }: Point): void {
-    this.lat.set(String(lat));
-    this.lon.set(String(lon));
-    this.error.set(null);
-  }
-
-  protected useMyPosition(): void {
-    if (!('geolocation' in navigator)) {
-      this.error.set('This device cannot give its position. Use the map or type the coordinates.');
-      return;
-    }
-    this.locating.set(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        this.locating.set(false);
-        this.place({ lat: Number(coords.latitude.toFixed(5)), lon: Number(coords.longitude.toFixed(5)) });
-      },
-      (err) => {
-        this.locating.set(false);
-        const denied = err.code === err.PERMISSION_DENIED;
-        this.error.set(`${denied ? 'Your position is not shared with this site.' : 'Your position could not be found.'} Use the map or type the coordinates.`);
-      },
-      { enableHighAccuracy: true, timeout: 15_000 },
-    );
   }
 
   protected async save(event: Event): Promise<void> {

@@ -1,49 +1,31 @@
 /**
- * Checking a location, and the best places for a date.
- *   GET /locations/{id}/check?at=   conditions and past ratings for each spot of a location
- *   GET /best?date=                 the person's spots, best first, for a date in each spot's own time zone
- * All the spots are looked up together, in one swell and one wind request, so 20 spots take about as long as one (NFR4).
+ * The forecast for a location, and the best places for a date.
+ *   GET /locations/{id}/forecast?from=   seven days of hourly conditions from a date, and each spot with its ratings
+ *   GET /best?date=                      the person's spots, best first, for a date in each location's own time zone
+ * Conditions belong to a location and its spots share them. All the locations are looked up together, in one swell and
+ * one wind request, so 20 take about as long as one (NFR4).
  */
-import {
-  effectiveConditions,
-  isSimilar,
-  parseDate,
-  parseIsoTime,
-  rankEntries,
-  scoreSpot,
-  type BestEntry,
-  type BestPlaces,
-  type Conditions,
-  type LocationCheck,
-  type Rating,
-  type SpotCheck,
-} from '@surftracker/surf-core';
+import { parseDate, rankEntries, scoreSpot, type BestEntry, type BestPlaces, type LocationForecast } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { route, valueOf, type Route } from '../router';
 import { byCreated, createStore } from '../store';
 import { newestFirst } from './ratings';
 
-/** FR6.2: ratings from similar conditions first, then newest first. */
-function withSimilarFirst(ratings: readonly Rating[], conditions: Conditions): SpotCheck['ratings'] {
-  return [...ratings]
-    .sort(newestFirst)
-    .map((r) => ({ ...r, similar: isSimilar(conditions, effectiveConditions(r.lookedUp, r.corrections)) }))
-    .sort((a, b) => Number(b.similar) - Number(a.similar));
-}
+const FORECAST_DAYS = 7;
 
 export function forecastRoutes({ db, conditions }: ApiDeps): Route[] {
   return [
-    route('GET', '/locations/{id}/check', async ({ sub, params, query }) => {
-      const at = valueOf(parseIsoTime(query.at));
+    route('GET', '/locations/{id}/forecast', async ({ sub, params, query }) => {
+      const from = valueOf(parseDate(query.from, 'from'));
       const store = createStore(db(), sub);
       const [location, allSpots, ratings] = await Promise.all([store.location(params.id), store.spots(), store.ratings()]);
-      const here = allSpots.filter((spot) => spot.locationId === location.id).sort(byCreated);
-      const results = await conditions.atEach(sub, here, at);
-      const spots = results.map(({ place: spot, ...result }): SpotCheck => {
-        const own = ratings.filter((r) => r.spotId === spot.id);
-        return { spot, ...result, ratings: withSimilarFirst(own, result.conditions) };
-      });
-      const body: LocationCheck = { location, at, spots };
+      const days = await conditions.days(sub, location, from, FORECAST_DAYS);
+      ratings.sort(newestFirst);
+      const spots = allSpots
+        .filter((spot) => spot.locationId === location.id)
+        .sort(byCreated)
+        .map((spot) => ({ ...spot, ratings: ratings.filter((r) => r.spotId === spot.id) }));
+      const body: LocationForecast = { location, days, spots };
       return { status: 200, body };
     }),
 
@@ -51,19 +33,23 @@ export function forecastRoutes({ db, conditions }: ApiDeps): Route[] {
       const date = valueOf(parseDate(query.date));
       const store = createStore(db(), sub);
       const [locations, spots, ratings] = await Promise.all([store.locations(), store.spots(), store.ratings()]);
-      const locationNames = new Map(locations.map((l) => [l.id, l.name]));
-      const results = await conditions.dayEach(sub, spots, date);
-      const entries = results.map(({ place: spot, status, hours }): BestEntry => {
-        const own = ratings.filter((r) => r.spotId === spot.id);
-        return {
-          spotId: spot.id,
-          spotName: spot.name,
-          locationId: spot.locationId,
-          locationName: locationNames.get(spot.locationId) ?? '',
-          status,
-          ...scoreSpot(hours, own, spot.facingDeg),
-        };
-      });
+      const withSpots = locations.filter((l) => spots.some((spot) => spot.locationId === l.id));
+      const results = await conditions.dayEach(sub, withSpots, date);
+      const entries = results.flatMap(({ place: location, status, hours }) =>
+        spots
+          .filter((spot) => spot.locationId === location.id)
+          .map((spot): BestEntry => {
+            const own = ratings.filter((r) => r.spotId === spot.id);
+            return {
+              spotId: spot.id,
+              spotName: spot.name,
+              locationId: location.id,
+              locationName: location.name,
+              status,
+              ...scoreSpot(hours, own, spot.facingDeg),
+            };
+          }),
+      );
       const body: BestPlaces = { date, entries: rankEntries(entries) };
       return { status: 200, body };
     }),

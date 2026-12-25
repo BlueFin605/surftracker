@@ -37,13 +37,14 @@ describe('asking for places together (NFR4)', () => {
       return body;
     });
     const { lookup, requests } = setup(ownSwell);
-    const results = await lookup.atEach('u1', places(3), AT_9AM);
-    expect(results.map((r) => r.conditions.swellHeightM)).toEqual([36.34, 36.35, 36.36]);
-    expect(results[1]).toMatchObject({ place: places(3)[1], status: 'ok', conditions: { windSpeedKmh: 16.8, tideStage: 'high' } });
+    const results = await lookup.dayEach('u1', places(3), DATE);
+    expect(results.map((r) => r.hours[9]?.conditions.swellHeightM)).toEqual([36.34, 36.35, 36.36]);
+    expect(results[1]).toMatchObject({ place: places(3)[1], status: 'ok' });
+    expect(results[1]!.hours[9]).toMatchObject({ at: AT_9AM, localHour: 9, conditions: { windSpeedKmh: 16.8, tideStage: 'high' } });
     const lats = ['-36.34', '-36.35', '-36.36'];
     expect(requests()).toEqual([
-      { source: 'marine', date: DATE, lats },
-      { source: 'wind', date: DATE, lats },
+      { source: 'marine', date: DATE, to: DATE, lats },
+      { source: 'wind', date: DATE, to: DATE, lats },
     ]);
   });
 
@@ -56,7 +57,7 @@ describe('asking for places together (NFR4)', () => {
 
   it('asks only for places not already saved', async () => {
     const { lookup, requests, count } = setup();
-    await lookup.day('u1', OMAHA, DATE);
+    await lookup.days('u1', OMAHA, DATE, 1);
     expect(statuses(await lookup.dayEach('u1', places(3), DATE))).toEqual(['ok', 'ok', 'ok']);
     expect(requests()[2]!.lats).toEqual(['-36.35', '-36.36']);
     expect(await count('USER#u1')).toBe(6);
@@ -78,38 +79,62 @@ describe('asking for places together (NFR4)', () => {
 
   it('shares a lookup that is already running', async () => {
     const { lookup, requests } = setup();
-    await Promise.all([lookup.day('u1', OMAHA, DATE), lookup.dayEach('u1', places(2), DATE)]);
+    await Promise.all([lookup.days('u1', OMAHA, DATE, 1), lookup.dayEach('u1', places(2), DATE)]);
     expect(requests().map((r) => r.lats).sort()).toEqual([['-36.34'], ['-36.34'], ['-36.35'], ['-36.35']]);
   });
 
-  it('groups the second lookup when the first guess at the date is wrong', async () => {
+  it('looks up the next day when the first guess at the date is wrong', async () => {
     // 11:20 UTC is after midnight at Omaha (+13), but longitude alone suggests +12 and the day before.
-    const saved = savedResponses();
-    const dayBeforeToo = vi.fn<typeof fetch>(async (input) => {
-      if (asked(input).date === DATE) return saved(input);
-      const bodies = (await (await saved(String(input).replaceAll('2026-12-26', DATE))).json()) as { hourly: { time: number[] } }[];
-      for (const { hourly } of bodies) hourly.time = hourly.time.map((t) => t - 86_400);
-      return reply(bodies);
-    });
-    const { lookup, requests } = setup(dayBeforeToo);
-    const results = await lookup.atEach('u1', places(2), '2026-12-26T11:20:00.000Z');
-    expect(results).toMatchObject([{ conditions: { windSpeedKmh: 5.1 } }, { conditions: { windSpeedKmh: 5.1 } }]);
-    expect(requests().map((r) => [r.date, r.lats.length])).toEqual([
-      ['2026-12-26', 2],
-      ['2026-12-26', 2],
-      [DATE, 2],
-      [DATE, 2],
-    ]);
+    const { lookup, requests } = setup();
+    expect(await lookup.at('u1', OMAHA, '2026-12-26T11:20:00.000Z')).toMatchObject({ conditions: { windSpeedKmh: 5.1 } });
+    expect(requests().map((r) => r.date)).toEqual(['2026-12-26', '2026-12-26', DATE, DATE]);
   });
 
-  it('asks separately for places on different dates at that moment', async () => {
-    const { lookup, requests } = setup();
-    const hawaii = { lat: 21.66, lon: -158.05 };
-    await lookup.atEach('u1', [OMAHA, hawaii], AT_9AM);
-    expect(requests().filter((r) => r.source === 'marine')).toEqual([
-      { source: 'marine', date: DATE, lats: ['-36.34'] },
-      { source: 'marine', date: '2026-12-26', lats: ['21.66'] },
+  it('makes one swell and one wind request for days in a row, and saves each day', async () => {
+    const { lookup, requests, count, savedPlaces } = setup();
+    const days = await lookup.days('u1', OMAHA, '2026-12-28', 7);
+    expect(days.map((d) => [d.date, d.status, d.hours[0]?.at])).toEqual([
+      ['2026-12-28', 'ok', '2026-12-27T11:00:00.000Z'],
+      ['2026-12-29', 'ok', '2026-12-28T11:00:00.000Z'],
+      ['2026-12-30', 'ok', '2026-12-29T11:00:00.000Z'],
+      ['2026-12-31', 'ok', '2026-12-30T11:00:00.000Z'],
+      ['2027-01-01', 'ok', '2026-12-31T11:00:00.000Z'],
+      ['2027-01-02', 'ok', '2027-01-01T11:00:00.000Z'],
+      ['2027-01-03', 'ok', '2027-01-02T11:00:00.000Z'],
     ]);
+    expect(requests()).toEqual([
+      { source: 'marine', date: '2026-12-28', to: '2027-01-03', lats: ['-36.34'] },
+      { source: 'wind', date: '2026-12-28', to: '2027-01-03', lats: ['-36.34'] },
+    ]);
+    expect(await count('USER#u1')).toBe(2);
+    expect(savedPlaces()).toBe(7);
+
+    // The next week along overlaps this one, so only its new days are asked for.
+    await lookup.days('u1', OMAHA, '2026-12-31', 7);
+    expect(requests()[2]).toMatchObject({ date: '2027-01-04', to: '2027-01-06' });
+    expect(await count('USER#u1')).toBe(4);
+  });
+
+  it.each(['marine', 'wind'] as const)('keeps a saved day in full when the %s request for the days around it fails', async (failing) => {
+    const saved = savedResponses();
+    let isDown = false;
+    const { lookup, requests } = setup(
+      vi.fn<typeof fetch>((url, init) => (isDown && asked(url).source === failing ? Promise.reject(new Error('down')) : saved(url, init))),
+    );
+    const [before] = await lookup.days('u1', OMAHA, '2026-12-29', 1);
+    isDown = true;
+    const days = await lookup.days('u1', OMAHA, '2026-12-28', 3);
+    expect(requests()[2]).toMatchObject({ date: '2026-12-28', to: '2026-12-30' });
+    expect(before!.hours[9]!.conditions).toMatchObject({ swellHeightM: 0.54, windSpeedKmh: 16.8 });
+    expect(days[1]).toEqual(before);
+  });
+
+  it('never asks past the end of the forecast', async () => {
+    const { lookup, requests } = setup();
+    const days = await lookup.days('u1', OMAHA, '2027-01-07', 7); // The clock is on 25 December, and 15 days ahead is 9 January.
+    expect(statuses(days)).toEqual(Array(7).fill('beyond_forecast'));
+    expect(days[6]!.hours).toEqual([]);
+    expect(requests()[0]).toMatchObject({ date: '2027-01-07', to: '2027-01-09' });
   });
 
   it('does nothing for no places', async () => {
@@ -167,8 +192,9 @@ describe('failures among several places (NFR5)', () => {
   it('keeps the swell and tide of a group whose wind fails, without saving half days', async () => {
     const saved = savedResponses();
     const { lookup, savedPlaces } = setup(vi.fn<typeof fetch>((input) => (asked(input).source === 'marine' ? saved(input) : Promise.reject(new Error('down')))));
-    const results = await lookup.atEach('u1', places(2), AT_9AM);
-    expect(results).toMatchObject([{ status: 'ok', conditions: { swellHeightM: 0.54 } }, { status: 'ok' }]);
+    const results = await lookup.dayEach('u1', places(2), DATE);
+    expect(statuses(results)).toEqual(['ok', 'ok']);
+    expect(results[0]!.hours[9]!.conditions).toMatchObject({ swellHeightM: 0.54 });
     expect(savedPlaces()).toBe(0);
   });
 
@@ -201,7 +227,7 @@ describe('failures among several places (NFR5)', () => {
 
   it('still gives saved places, and calls nothing, when the counters cannot be read', async () => {
     const { lookup, addToCounter, requests } = setup();
-    await lookup.day('u1', OMAHA, DATE);
+    await lookup.days('u1', OMAHA, DATE, 1);
     addToCounter.mockRejectedValue(new Error('database down'));
     expect(statuses(await lookup.dayEach('u1', places(2), DATE))).toEqual(['ok', 'unavailable']);
     expect(requests()).toHaveLength(2);
