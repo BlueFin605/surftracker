@@ -75,6 +75,10 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
     await page.click('save-location');
     expect(changeLocation).toHaveBeenCalledWith('l1', { name: 'Omaha Beach', lat: -36.36, lon: 174.8, surflineUrl: null, swellmapUrl: 'https://example.com/b' });
     expect(page.text()).toContain('Saved.');
+    await page.fill('location-name', '');
+    await page.click('save-location');
+    expect(page.alert()).toBe('Name must be 1 to 80 characters.');
+    expect(page.text()).not.toContain('Saved.');
   });
 
   it('refuses a link that is not https', async () => {
@@ -153,6 +157,12 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     failed({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError);
     await page.settle();
     expect(page.alert()).toContain('not shared');
+  });
+
+  it('says when the location for a new spot is gone', async () => {
+    const page = await open('/places/gone/spots/new', {});
+    expect(page.alert()).toBe('This location was not found. It may have been deleted.');
+    expect(page.all('pin-lat')).toHaveLength(0);
   });
 
   it("opens the map at the location's pin for a new spot", async () => {

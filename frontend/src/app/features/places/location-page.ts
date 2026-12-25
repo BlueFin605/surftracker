@@ -33,7 +33,7 @@ import { LocationForm } from './location-form';
       <a mat-flat-button routerLink="spots/new" data-testid="add-spot">Add a spot</a>
 
       <h2>Name, pin and links</h2>
-      <app-location-form [location]="place" [busy]="busy()" (saved)="save($event)" (problem)="error.set($event)">
+      <app-location-form [location]="place" [busy]="busy()" (saved)="save($event)" (problem)="saved.set(false); error.set($event)">
         <button mat-button type="button" [disabled]="busy()" data-testid="delete-location" (click)="remove(place)">Delete location</button>
       </app-location-form>
       @if (saved()) {

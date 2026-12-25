@@ -179,6 +179,15 @@ describe('Check (FR6)', () => {
     expect(page.get('wind-caption').textContent).toContain('not available');
   });
 
+  it('says when the date is cleared, and stays where it was', async () => {
+    const forecast = forecastOf();
+    const page = await open('/check?locationId=l1', forecast);
+    await page.fill('check-date', '');
+    expect(page.alert()).toBe('Choose a valid date.');
+    expect(address()).toBe('/check?locationId=l1');
+    expect(forecast).toHaveBeenCalledTimes(1);
+  });
+
   it('asks again when moving to another day after a failed request', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const forecast = forecastOf().mockRejectedValueOnce(new Error('x'));
