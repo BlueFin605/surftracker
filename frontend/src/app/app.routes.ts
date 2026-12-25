@@ -18,6 +18,7 @@ export const routes: Routes = [
       { path: 'check', loadComponent: () => import('./features/check/check').then((m) => m.Check) },
       { path: 'log', loadComponent: () => import('./features/log/log').then((m) => m.Log) },
       { path: 'log/:ratingId', loadComponent: () => import('./features/log/rating-page').then((m) => m.RatingPage) },
+      { path: 'profile', loadComponent: () => import('./features/profile/profile').then((m) => m.ProfilePage) },
       { path: 'places', loadComponent: () => import('./features/places/places').then((m) => m.Places) },
       { path: 'places/new', loadComponent: () => import('./features/places/new-location').then((m) => m.NewLocation) },
       { path: 'places/:locationId', loadComponent: () => import('./features/places/location-page').then((m) => m.LocationPage) },

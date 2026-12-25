@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import type { BestEntry } from '@surftracker/surf-core';
+import { DEFAULT_PROFILE, type BestEntry } from '@surftracker/surf-core';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { openPage } from '../../testing/page';
 import { Best } from './best';
@@ -24,6 +24,7 @@ describe('Best (FR7)', () => {
   it('lists spots in order with the score, the best time and where the score came from', async () => {
     const best = jest.fn().mockResolvedValue({
       date: '',
+      profile: DEFAULT_PROFILE,
       entries: [entry({ source: 'ratings', ratingCount: 3, score: 4.5, best: hour }), entry({ spotId: 's2', spotName: 'South end', source: 'forecast', score: 3, best: hour })],
     });
     const page = await open('/best', { best });
@@ -33,6 +34,8 @@ describe('Best (FR7)', () => {
     const [first] = page.all('best-entry');
     for (const text of ['1. North end, Omaha', '4.5 / 5', 'Best at 09:00']) expect(first.textContent).toContain(text);
 
+    expect(page.get('score-note').textContent).toContain('0.7 to 1.5 m of swell (intermediate)');
+
     await page.click('best-tomorrow');
     expect(best).toHaveBeenLastCalledWith(addDays(today, 1));
     await page.click('best-check');
@@ -40,7 +43,7 @@ describe('Best (FR7)', () => {
   });
 
   it('says when a date is beyond the forecast, and shows a failed request', async () => {
-    const best = jest.fn().mockResolvedValueOnce({ date: '', entries: [entry({ status: 'beyond_forecast' })] }).mockRejectedValue(new Error('x'));
+    const best = jest.fn().mockResolvedValueOnce({ date: '', profile: DEFAULT_PROFILE, entries: [entry({ status: 'beyond_forecast' })] }).mockRejectedValue(new Error('x'));
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const page = await open('/best', { best });
     expect(page.get('lookup-message').textContent).toContain('further ahead');

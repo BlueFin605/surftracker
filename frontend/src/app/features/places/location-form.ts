@@ -3,7 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { parseLocation, type Location, type LocationInput } from '@surftracker/surf-core';
-import { PinFields, typedNumber } from './pin-fields';
+import { typedNumber } from '../../shared/typed-number';
+import { PinFields } from './pin-fields';
 
 /** The boxes for a location: name, pin and links. Used to add one and to change one. */
 @Component({

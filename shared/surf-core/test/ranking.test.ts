@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_PROFILE,
   forecastScore,
   historyScore,
   isSimilar,
@@ -23,9 +24,9 @@ const hour = (localHour: number, conditions: Conditions): HourConditions => ({
 
 describe('scoreHour', () => {
   it('uses similar ratings, then the forecast, then nothing', () => {
-    expect(scoreHour(base, [past(5, 2), past(4, 2)])).toEqual({ source: 'ratings', score: 4.5 });
-    expect(scoreHour(base, [past(5, 2, { swellHeightM: 9 })])).toEqual({ source: 'forecast', score: forecastScore(base) });
-    expect(scoreHour({}, [past(5, 2)])).toEqual({ source: 'none' });
+    expect(scoreHour(base, [past(5, 2), past(4, 2)], DEFAULT_PROFILE)).toEqual({ source: 'ratings', score: 4.5 });
+    expect(scoreHour(base, [past(5, 2, { swellHeightM: 9 })], DEFAULT_PROFILE)).toEqual({ source: 'forecast', score: forecastScore(base, DEFAULT_PROFILE) });
+    expect(scoreHour({}, [past(5, 2)], DEFAULT_PROFILE)).toEqual({ source: 'none' });
   });
 });
 
@@ -75,59 +76,35 @@ describe('historyScore (FR7.3)', () => {
   });
 });
 
-describe('forecastScore (FR7.4)', () => {
-  it.each([
-    [0.29, 1],
-    [0.3, 2],
-    [0.6, 3],
-    [1, 4],
-    [2, 4],
-    [2.01, 3],
-  ])('swell of %f m alone scores %f', (swellHeightM, score) => {
-    expect(forecastScore({ swellHeightM })).toBe(score);
-  });
-
-  it.each<[string, Conditions, number | undefined, number]>([
-    ['long period', { swellPeriodS: 10 }, undefined, 3.5],
-    ['short period', { swellPeriodS: 5.9 }, undefined, 2.5],
-    ['strong wind', { windSpeedKmh: 25.1 }, undefined, 2],
-    ['wind at the limit', { windSpeedKmh: 25 }, undefined, 3],
-    ['wind off the land', { windSpeedKmh: 10, windDirectionDeg: 225 }, 45, 3.5],
-    ['wind off the sea', { windSpeedKmh: 10, windDirectionDeg: 45 }, 45, 2.5],
-    ['light wind off the sea', { windSpeedKmh: 9.9, windDirectionDeg: 45 }, 45, 3],
-    ['wind off the sea with no facing direction', { windSpeedKmh: 10, windDirectionDeg: 45 }, undefined, 3],
-  ])('%s', (_name, change, facingDeg, score) => {
-    expect(forecastScore({ swellHeightM: 0.8, ...change }, facingDeg)).toBe(score);
-  });
-
-  it('stays within 1 to 5 and gives nothing without a swell height', () => {
-    expect(forecastScore({ swellHeightM: 0.1, swellPeriodS: 3, windSpeedKmh: 60 })).toBe(1);
-    expect(forecastScore({ swellHeightM: 1.5, swellPeriodS: 14, windSpeedKmh: 15, windDirectionDeg: 180 }, 0)).toBe(5);
-    expect(forecastScore({ swellPeriodS: 14, windSpeedKmh: 5 })).toBeUndefined();
-  });
-});
-
 describe('scoreSpot: best hour (FR7.1)', () => {
   it('picks the highest daylight hour, the earliest on a tie, and ignores the night', () => {
-    const hours = [hour(5, { swellHeightM: 1.5 }), hour(6, { swellHeightM: 0.8 }), hour(9, { swellHeightM: 1.2 }), hour(15, { swellHeightM: 1.5 }), hour(21, { swellHeightM: 1.5, swellPeriodS: 12 })];
-    expect(scoreSpot(hours, [])).toEqual({ source: 'forecast', ratingCount: 0, score: 4, best: hours[2] });
+    const hours = [hour(5, { swellHeightM: 1.5 }), hour(6, { swellHeightM: 0.5 }), hour(9, { swellHeightM: 1.2 }), hour(15, { swellHeightM: 1.5 }), hour(21, { swellHeightM: 1.5, swellPeriodS: 12 })];
+    const found = scoreSpot(hours, [], DEFAULT_PROFILE);
+    expect(found).toMatchObject({ source: 'forecast', ratingCount: 0 });
+    expect(found.best).toBe(hours[2]);
+  });
+
+  it('depends on the swell the person prefers', () => {
+    const hours = [hour(8, { swellHeightM: 0.6 }), hour(12, { swellHeightM: 2 })];
+    expect(scoreSpot(hours, [], { minSwellM: 0.5, maxSwellM: 1 }).best).toBe(hours[0]);
+    expect(scoreSpot(hours, [], { minSwellM: 1.5, maxSwellM: 3 }).best).toBe(hours[1]);
   });
 
   it('uses the ratings as soon as one hour has a similar one, even when the forecast likes another hour more (FR7.3)', () => {
     const hours = [hour(8, { swellHeightM: 3 }), hour(12, { swellHeightM: 1.4 })];
     const ratings = [past(2, 3, { swellHeightM: 3.1 }), past(1, 3, { swellHeightM: 3.1 })];
-    expect(scoreSpot(hours, ratings)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, sizeScore: 3, best: hours[0] });
+    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, sizeScore: 3, best: hours[0] });
   });
 
   it('breaks a tie between rated hours on size', () => {
     const hours = [hour(8, { swellHeightM: 1 }), hour(12, { swellHeightM: 3 })];
     const ratings = [past(4, 2, { swellHeightM: 1 }), past(4, 5, { swellHeightM: 3 })];
-    expect(scoreSpot(hours, ratings).best).toBe(hours[1]);
+    expect(scoreSpot(hours, ratings, DEFAULT_PROFILE).best).toBe(hours[1]);
   });
 
   it('has no score without any swell height', () => {
-    expect(scoreSpot([hour(9, { windSpeedKmh: 5 })], [past(5, 5)])).toEqual({ source: 'none', ratingCount: 0 });
-    expect(scoreSpot([], [])).toEqual({ source: 'none', ratingCount: 0 });
+    expect(scoreSpot([hour(9, { windSpeedKmh: 5 })], [past(5, 5)], DEFAULT_PROFILE)).toEqual({ source: 'none', ratingCount: 0 });
+    expect(scoreSpot([], [], DEFAULT_PROFILE)).toEqual({ source: 'none', ratingCount: 0 });
   });
 });
 

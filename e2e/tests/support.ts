@@ -6,7 +6,7 @@ const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('b
 /** The same local user the frontend signs in as when it is built without a login. */
 const headers = { Authorization: `Bearer ${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: 'local-dev-user' })}.dev` };
 
-/** Removes the local user's places and ratings, and keeps the map from fetching real tiles. */
+/** Removes the local user's places and ratings, puts their profile back to the default, and keeps the map from fetching real tiles. */
 export async function startClean(page: Page, request: APIRequestContext): Promise<void> {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
   const reply = await request.get(`${API}/locations`, { headers });
@@ -15,6 +15,7 @@ export async function startClean(page: Page, request: APIRequestContext): Promis
   for (const { id } of locations) {
     expect((await request.delete(`${API}/locations/${id}?confirm=true`, { headers })).status()).toBe(204);
   }
+  expect((await request.patch(`${API}/profile`, { headers, data: { minSwellM: 0.7, maxSwellM: 1.5 } })).ok()).toBe(true);
 }
 
 /** Adds a place through the API, for tests that are not about adding places. */

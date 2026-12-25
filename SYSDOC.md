@@ -1,6 +1,6 @@
 # surftracker
 
-Purpose: a private surf log. People rate surfs at spots within a pinned location, conditions are looked up for the location, and the app shows its forecast and ranks spots by date.
+Purpose: a private surf log. People rate surfs at spots within a pinned location, conditions are looked up for the location, and the app shows its forecast and ranks spots by date, scored for the swell each person prefers.
 
 ## Tech stack
 
@@ -10,7 +10,7 @@ Angular single-page app / Node.js 24 TypeScript Lambda / DynamoDB / CDK (C#, .NE
 
 | Path | What | Doc |
 |---|---|---|
-| `shared/surf-core` | Types, input rules, tide and similarity logic, ranking: no input or output | [SYSDOC](shared/surf-core/SYSDOC.md) |
+| `shared/surf-core` | Types, input rules, tide and similarity logic, scoring, ranking: no input or output | [SYSDOC](shared/surf-core/SYSDOC.md) |
 | `backend` | The API, the Open-Meteo client and cache, the local server, the API collection | [SYSDOC](backend/SYSDOC.md) |
 | `frontend` | The web app | [SYSDOC](frontend/SYSDOC.md) |
 | `infrastructure` | The CDK app | [SYSDOC](infrastructure/SYSDOC.md) |

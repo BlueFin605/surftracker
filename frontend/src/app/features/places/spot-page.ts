@@ -6,8 +6,9 @@ import { Router, RouterLink } from '@angular/router';
 import { compassPoint, parseSpot, type Spot } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
+import { typedNumber } from '../../shared/typed-number';
 import type { Point } from './map-picker';
-import { PinFields, typedNumber } from './pin-fields';
+import { PinFields } from './pin-fields';
 
 /** Adds a spot (`spotId` is `new`) or changes one. */
 @Component({
@@ -75,7 +76,7 @@ export class SpotPage {
   protected readonly facingHint = computed(() => {
     const degrees = typedNumber(this.facing());
     const isCompass = degrees !== undefined && degrees >= 0 && degrees < 360;
-    return isCompass ? `Faces ${compassPoint(degrees)}` : 'Looking out to sea: 0 is north, 90 is east. Used to tell offshore wind from onshore.';
+    return isCompass ? `Faces ${compassPoint(degrees)}` : 'Looking out to sea: 0 is north, 90 is east. Used to tell offshore wind from onshore, and which swell reaches it.';
   });
 
   constructor() {

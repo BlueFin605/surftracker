@@ -1,5 +1,5 @@
 import { Component, DestroyRef, afterNextRender, afterRenderEffect, computed, inject, input, model, output, signal, viewChild, type ElementRef } from '@angular/core';
-import type { Conditions, ForecastDay, SpotWithRatings } from '@surftracker/surf-core';
+import type { Conditions, ForecastDay, Profile, SpotWithRatings } from '@surftracker/surf-core';
 import { bestOfDay, clock, conditionsAt, daylightTides, shortDate, spotRows, swellText, tideText, windText, type Moment } from './forecast-model';
 
 const GUTTER = 62;
@@ -44,6 +44,7 @@ interface Point {
 export class ForecastChart {
   readonly days = input.required<readonly ForecastDay[]>();
   readonly spots = input.required<readonly SpotWithRatings[]>();
+  readonly profile = input.required<Profile>();
   /** Hours to show for each day, evenly spaced. */
   readonly hours = input.required<readonly number[]>();
   /** Changed here at once, so quick key presses each start from the last. */
@@ -70,11 +71,11 @@ export class ForecastChart {
   protected readonly width = computed(() => this.days().length * this.dayWidth());
   protected readonly dayBands = computed(() => this.days().map((_, d) => d * this.dayWidth()));
 
-  protected readonly rows = computed(() => spotRows(this.spots(), this.days(), this.hours()));
+  protected readonly rows = computed(() => spotRows(this.spots(), this.days(), this.hours(), this.profile()));
   private readonly plotsTop = computed(() => ROWS_TOP + this.rows().length * ROW);
   protected readonly height = computed(() => this.plotsTop() + PLOTS_HEIGHT);
   protected readonly periodY = computed(() => this.plotsTop() + PERIOD_Y);
-  protected readonly headings = computed(() => this.days().map((day) => ({ date: day.date, label: shortDate(day.date), best: bestOfDay(day, this.spots()) })));
+  protected readonly headings = computed(() => this.days().map((day) => ({ date: day.date, label: shortDate(day.date), best: bestOfDay(day, this.spots(), this.profile()) })));
 
   /** Every column, left to right. */
   protected readonly moments = computed(() =>
