@@ -1,0 +1,41 @@
+{
+    "id": "d2c09f77-30f3-49c2-a906-812ff280fffd",
+    "name": "11 change rating",
+    "verb": "patch",
+    "protocol": "http",
+    "url": "{{baseUrl}}/ratings/{{ratingId}}",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"quality\":5,\"corrections\":{\"swellHeightM\":0.6}}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"quality\",\"lookedUp\",\"corrections\"],\"properties\":{\"quality\":{\"const\":5},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}},\"corrections\":{\"const\":{\"swellHeightM\":0.6}}}}"
+        }
+    }
+}

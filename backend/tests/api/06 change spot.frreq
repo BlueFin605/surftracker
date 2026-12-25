@@ -1,0 +1,41 @@
+{
+    "id": "afa9b5c2-f4e7-465f-9553-932944439e4f",
+    "name": "06 change spot",
+    "verb": "patch",
+    "protocol": "http",
+    "url": "{{baseUrl}}/spots/{{spotId}}",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"facingDeg\":45}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"facingDeg\",\"name\"],\"properties\":{\"id\":{\"const\":\"{{spotId}}\"},\"facingDeg\":{\"const\":45},\"name\":{\"const\":\"North end\"}}}"
+        }
+    }
+}

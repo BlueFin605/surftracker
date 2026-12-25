@@ -1,0 +1,37 @@
+{
+    "id": "6120b615-3032-4416-a0e0-ad5f3c141e9a",
+    "name": "16 delete rating",
+    "verb": "delete",
+    "protocol": "http",
+    "url": "{{baseUrl}}/ratings/{{ratingId}}",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "None",
+        "httpCode": 204
+    }
+}

@@ -1,0 +1,109 @@
+{
+    "id": "66581da3-2666-4197-8eea-4d8352f44781",
+    "name": "15 delete needs confirmation",
+    "verb": "delete",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{locationId}}",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "5f10bfd0-6ebe-4489-9cc5-540de6da5c4f",
+            "name": "location with a rating",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 409,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"ratingCount\"],\"properties\":{\"error\":{\"const\":\"confirm_required\"},\"ratingCount\":{\"const\":1}}}"
+                }
+            }
+        },
+        {
+            "id": "8b4bb449-68fb-4d2a-887e-ea321b0e6f3b",
+            "name": "spot with a rating",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 409,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"ratingCount\"],\"properties\":{\"error\":{\"const\":\"confirm_required\"},\"ratingCount\":{\"const\":1}}}"
+                }
+            },
+            "url": "{{baseUrl}}/spots/{{spotId}}"
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    }
+}

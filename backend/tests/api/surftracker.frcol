@@ -1,0 +1,82 @@
+{
+    "collectionGuid": "d5ffa6b9-4633-41ca-be87-7df0adfcf7ef",
+    "collectionEnvironment": {
+        "name": "",
+        "id": "",
+        "variables": [],
+        "secrets": [],
+        "auth": {
+            "authentication": "inherit",
+            "awsSig": {
+                "signUrl": false,
+                "accessKey": "",
+                "secretKey": "",
+                "sessionToken": "",
+                "awsRegion": "eu-central-1",
+                "serviceName": ""
+            },
+            "basicAuth": {
+                "userName": "",
+                "password": ""
+            },
+            "bearerToken": {
+                "token": ""
+            }
+        },
+        "headers": [
+            {
+                "key": "Authorization",
+                "value": "{{authHeader}}",
+                "active": true,
+                "id": "10a4c23f-f358-4faa-8486-50d64942bfb5"
+            }
+        ]
+    },
+    "environments": [
+        {
+            "name": "local",
+            "id": "05e261e1-bf47-4a8d-a522-07fc23640543",
+            "variables": [
+                {
+                    "variable": "baseUrl",
+                    "value": "127.0.0.1:3020",
+                    "active": true,
+                    "id": "ae01f906-0acb-46b7-98e1-cafdc2444848"
+                },
+                {
+                    "variable": "authHeader",
+                    "value": "Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJzdXJmdHJhY2tlci1hcGktdXNlci1hIn0.local",
+                    "active": true,
+                    "id": "8c38fb4e-a715-463f-a16c-bb19545fba8b"
+                },
+                {
+                    "variable": "otherAuthHeader",
+                    "value": "Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJzdXJmdHJhY2tlci1hcGktdXNlci1iIn0.local",
+                    "active": true,
+                    "id": "de1565ff-a849-4c2e-a4b6-0eda6dd7739f"
+                }
+            ],
+            "secrets": [],
+            "auth": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "headers": []
+        }
+    ],
+    "selectedEnvironmentId": "05e261e1-bf47-4a8d-a522-07fc23640543"
+}

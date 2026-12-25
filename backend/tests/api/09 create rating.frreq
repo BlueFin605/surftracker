@@ -1,0 +1,49 @@
+{
+    "id": "f88d3293-4338-4d10-92f1-52aab20738e9",
+    "name": "09 create rating",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/ratings",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"quality\":4,\"note\":\"Glassy\",\"surflineRating\":\"Fair\",\"lookedUp\":{\"swellHeightM\":9}}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"spotId\",\"locationId\",\"at\",\"size\",\"quality\",\"note\",\"surflineRating\",\"lookedUp\",\"corrections\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"locationId\":{\"const\":\"{{locationId}}\"},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "ratingId",
+            "from": "body",
+            "path": "$.id",
+            "id": "e3f8937c-7be9-4145-8b27-5c8c1181c6a9"
+        }
+    ]
+}

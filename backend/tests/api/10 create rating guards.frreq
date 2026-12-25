@@ -1,0 +1,113 @@
+{
+    "id": "2c629e08-bd40-4ac9-a01f-2cd3dd0fdc64",
+    "name": "10 create rating guards",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/ratings",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2999-01-01T00:00:00Z\",\"size\":2,\"quality\":4}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "2dca4f24-8c69-467f-acdc-03d34a55eaeb",
+            "name": "future time",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\",\"message\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"at\"}}}"
+                }
+            }
+        },
+        {
+            "id": "79cfe4fe-5819-41b4-8c42-007bef57bf33",
+            "name": "unknown spot",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 404,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\"],\"properties\":{\"error\":{\"const\":\"not_found\"}}}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"spotId\":\"no-such-spot\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"quality\":4}"
+            }
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    }
+}

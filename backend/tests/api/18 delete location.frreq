@@ -1,0 +1,37 @@
+{
+    "id": "248b5d39-7ad7-4a70-8a97-db61984c611d",
+    "name": "18 delete location",
+    "verb": "delete",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{locationId}}?confirm=true",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "None",
+        "httpCode": 204
+    }
+}

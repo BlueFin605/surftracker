@@ -1,0 +1,49 @@
+{
+    "id": "b94799ea-c0a5-4094-9f0e-3f40dc84eba2",
+    "name": "03 create spot",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{locationId}}/spots",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"North end\",\"lat\":-36.34,\"lon\":174.79}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"locationId\",\"name\",\"lat\",\"lon\"],\"properties\":{\"locationId\":{\"const\":\"{{locationId}}\"},\"name\":{\"const\":\"North end\"},\"lat\":{\"const\":-36.34},\"lon\":{\"const\":174.79}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "spotId",
+            "from": "body",
+            "path": "$.id",
+            "id": "6decb1b6-3884-4bdf-bb71-fdab917a8d3c"
+        }
+    ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@surftracker/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stack:up": "node scripts/stack.mjs up",
+    "stack:api": "node scripts/stack.mjs api",
+    "stack:down": "node scripts/stack.mjs down",
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
