@@ -161,6 +161,20 @@ describe('Check (FR6)', () => {
     expect(page.get('wind-caption').textContent).toContain('not available');
   });
 
+  it('asks again when moving to another day after a failed request', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const forecast = forecastOf().mockRejectedValueOnce(new Error('x'));
+    const page = await open(`/check?locationId=l1&date=${today}&view=day`, forecast);
+    expect(page.alert()).toContain('Something went wrong');
+    await page.click('next-day');
+    expect(forecast.mock.calls).toEqual([
+      ['l1', today],
+      ['l1', today],
+    ]);
+    expect(page.all('score')).toHaveLength(15);
+    log.mockRestore();
+  });
+
   it('shows the forecast for a location with no spots, and a failed request', async () => {
     const page = await open('/check', forecastOf({ spots: [] }));
     expect(page.text()).toContain('Add a spot to see scores here');

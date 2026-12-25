@@ -91,6 +91,18 @@ describe('a whole day (FR7.1)', () => {
   });
 });
 
+describe('a week that passes the age where wind moves to the archive', () => {
+  it('asks the archive for all of it, once the newest day is long settled there', async () => {
+    // The first day is 63 days old and the last is 57.
+    const { lookup, fetchImpl } = setup(savedResponses(), new Date('2025-03-18T00:00:00.000Z'));
+    await lookup.days('u1', OMAHA, '2025-01-14', 7);
+    const wind = fetchImpl.mock.calls.map(([url]) => new URL(String(url))).filter((url) => !url.hostname.startsWith('marine'));
+    expect(wind.map((url) => [url.hostname, url.searchParams.get('start_date'), url.searchParams.get('end_date')])).toEqual([
+      ['archive-api.open-meteo.com', '2025-01-14', '2025-01-20'],
+    ]);
+  });
+});
+
 describe('cache (NFR3)', () => {
   it('reuses a day for nearby places, other hours and other people', async () => {
     const { lookup, fetchImpl } = setup();

@@ -148,10 +148,10 @@ export const parseCoordinates = (input: unknown): Checked<{ lat: number; lon: nu
 export const parseIsoTime = (at: unknown): Checked<string> => check(() => isoTime(at));
 
 /** A calendar date such as 2026-12-27, with no time zone. */
-export const parseDate = (date: unknown): Checked<string> =>
+export const parseDate = (date: unknown, field = 'date'): Checked<string> =>
   check(() => {
     const match = typeof date === 'string' ? ISO_DATE.exec(date) : null;
-    if (!match || !isRealDay(match)) throw new Refused('date', 'Choose a valid date.');
+    if (!match || !isRealDay(match)) throw new Refused(field, 'Choose a valid date.');
     return match[0];
   });
 

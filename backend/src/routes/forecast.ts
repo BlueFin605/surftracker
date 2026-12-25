@@ -16,7 +16,7 @@ const FORECAST_DAYS = 7;
 export function forecastRoutes({ db, conditions }: ApiDeps): Route[] {
   return [
     route('GET', '/locations/{id}/forecast', async ({ sub, params, query }) => {
-      const from = valueOf(parseDate(query.from));
+      const from = valueOf(parseDate(query.from, 'from'));
       const store = createStore(db(), sub);
       const [location, allSpots, ratings] = await Promise.all([store.location(params.id), store.spots(), store.ratings()]);
       const days = await conditions.days(sub, location, from, FORECAST_DAYS);

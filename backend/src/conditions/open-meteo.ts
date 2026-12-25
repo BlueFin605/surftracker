@@ -44,7 +44,10 @@ const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
 
 export const HOURS = 24;
-/** The forecast service holds about three months of past wind; older dates come from the archive, which lags by days. */
+/**
+ * The forecast service holds about three months of past wind; older dates come from the archive, which lags by days.
+ * A range goes to one of them by its first date. At 60 days the newest day of a week is still well inside the archive.
+ */
 const ARCHIVE_AFTER_DAYS = 60;
 
 export interface FetchOptions {

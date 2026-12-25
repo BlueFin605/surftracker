@@ -211,11 +211,14 @@ export class Check {
   protected readonly dateText = shortDate;
   protected readonly time = clock;
   private requests = 0;
+  /** Goes up to ask again after a failed request. */
+  private readonly retries = signal(0);
 
   constructor() {
     void this.loadLocations();
     effect(() => {
       const [id, from] = [this.chosen(), this.from()];
+      this.retries();
       untracked(() => void this.load(id, from));
     });
   }
@@ -233,6 +236,7 @@ export class Check {
   /** Shows a date in the week or on its own. Moving between days replaces the address, so back returns to the week. */
   protected open(date: string, asDay: boolean): void {
     this.error.set(null);
+    if (!this.forecast() && !this.loading()) this.retries.update((n) => n + 1);
     this.selected.update(({ hour }) => ({ date, hour }));
     const queryParams = { locationId: this.chosen(), date, view: asDay ? 'day' : null };
     void this.router.navigate(['/check'], { queryParams, replaceUrl: asDay === this.isDay() });

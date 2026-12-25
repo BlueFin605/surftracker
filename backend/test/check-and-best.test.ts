@@ -58,7 +58,7 @@ describe('GET /locations/{id}/forecast (FR6)', () => {
 
   it("refuses a bad date and another person's location", async () => {
     const { call, location } = await withTwoSpots();
-    expect(await call('GET', `/locations/${location.id}/forecast`)).toMatchObject({ status: 400, body: { field: 'date' } });
+    expect(await call('GET', `/locations/${location.id}/forecast`)).toMatchObject({ status: 400, body: { field: 'from' } });
     expect((await call('GET', `/locations/${location.id}/forecast?from=2026-12-27`, { as: 'u2' })).status).toBe(404);
   });
 });
