@@ -1,7 +1,7 @@
 /**
  * Locations and spots.
  *   GET    /locations                 {locations: [location with its spots]}
- *   POST   /locations                 {name, surflineUrl?, swellmapUrl?} -> 201 location
+ *   POST   /locations                 {name, lat, lon, surflineUrl?, swellmapUrl?} -> 201 location
  *   PATCH  /locations/{id}            any of those; null clears a link
  *   DELETE /locations/{id}            204, or 409 {ratingCount} until confirm=true when it has ratings
  *   POST   /locations/{id}/spots      {name, lat, lon, facingDeg?} -> 201 spot

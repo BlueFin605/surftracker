@@ -4,7 +4,9 @@ import {
   historyScore,
   isSimilar,
   rankEntries,
+  scoreHour,
   scoreSpot,
+  similarFirst,
   sourceLabel,
   type BestEntry,
   type Conditions,
@@ -17,6 +19,25 @@ const hour = (localHour: number, conditions: Conditions): HourConditions => ({
   at: `2026-12-27T${String(localHour).padStart(2, '0')}:00:00.000Z`,
   localHour,
   conditions,
+});
+
+describe('scoreHour', () => {
+  it('uses similar ratings, then the forecast, then nothing', () => {
+    expect(scoreHour(base, [past(5, 2), past(4, 2)])).toEqual({ source: 'ratings', score: 4.5 });
+    expect(scoreHour(base, [past(5, 2, { swellHeightM: 9 })])).toEqual({ source: 'forecast', score: forecastScore(base) });
+    expect(scoreHour({}, [past(5, 2)])).toEqual({ source: 'none' });
+  });
+});
+
+describe('similarFirst (FR6.2)', () => {
+  it('puts ratings from similar conditions first, using corrections, and keeps the order otherwise', () => {
+    const ratings = [past(1, 1, { swellHeightM: 9 }), past(2, 1, { swellHeightM: 9 }, { swellHeightM: 1.5 }), past(3, 1)];
+    expect(similarFirst(ratings, base).map((r) => [r.quality, r.similar])).toEqual([
+      [2, true],
+      [3, true],
+      [1, false],
+    ]);
+  });
 });
 
 describe('isSimilar (FR7.2)', () => {

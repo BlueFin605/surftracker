@@ -12,15 +12,21 @@ export interface Place {
 
 export type HourlyValues = (number | null)[];
 
-/** One place's reply: the first hour (epoch seconds, midnight there), its time zone and 24 values for each field. */
+/** One day at a place: the first hour (epoch seconds, midnight there), its time zone and 24 values for each field. */
 export interface HourlyReply<Field extends string> {
   startsAt: number;
   timezone: string;
   values: Record<Field, HourlyValues>;
 }
 
-/** A place's reply, or what was wrong with it. */
-export type PlaceReply<Field extends string> = HourlyReply<Field> | Error;
+/** A place's days in order, or what was wrong with its reply. */
+export type PlaceReply<Field extends string> = HourlyReply<Field>[] | Error;
+
+/** Local dates in a row, both ends included. */
+export interface DateRange {
+  from: string;
+  to: string;
+}
 
 export type MarineField = 'swellHeightM' | 'swellDirectionDeg' | 'swellPeriodS' | 'seaLevelM';
 export type WindField = 'windSpeedKmh' | 'windDirectionDeg';
@@ -46,7 +52,7 @@ export interface FetchOptions {
   timeoutMs: number;
 }
 
-function requestUrl(base: string, places: readonly Place[], date: string, fields: Record<string, string>): string {
+function requestUrl(base: string, places: readonly Place[], { from, to }: DateRange, fields: Record<string, string>): string {
   const url = new URL(base);
   url.search = new URLSearchParams({
     // Rounded like the cache key, so a shared day does not depend on who asked first and no exact pin leaves the app.
@@ -56,32 +62,40 @@ function requestUrl(base: string, places: readonly Place[], date: string, fields
     wind_speed_unit: 'kmh',
     timezone: 'auto',
     timeformat: 'unixtime',
-    start_date: date,
-    end_date: date,
+    start_date: from,
+    end_date: to,
   }).toString();
   return url.toString();
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-function hourlyValues(hourly: Record<string, unknown>, name: string): HourlyValues {
+const daysIn = ({ from, to }: DateRange): number => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+
+function hourlyValues(hourly: Record<string, unknown>, name: string, days: number): HourlyValues {
   const values = hourly[name];
   const valid =
-    Array.isArray(values) && values.length === HOURS && values.every((v) => v === null || (typeof v === 'number' && Number.isFinite(v)));
+    Array.isArray(values) && values.length === HOURS * days && values.every((v) => v === null || (typeof v === 'number' && Number.isFinite(v)));
   if (!valid) throw new Error(`unexpected reply: ${name}`);
   return values as HourlyValues;
 }
 
-/** Checks one place's reply before anything uses it. Throws when it is not 24 hours of numbers (or nulls). */
-function parseReply<Field extends string>(body: unknown, fields: Record<Field, string>): HourlyReply<Field> {
+/** Checks one place's reply before anything uses it. Throws when it is not 24 hours of numbers (or nulls) for each day. */
+function parseReply<Field extends string>(body: unknown, days: number, fields: Record<Field, string>): HourlyReply<Field>[] {
   if (!isObject(body) || !isObject(body.hourly) || typeof body.timezone !== 'string') throw new Error('unexpected reply: not a day of hours');
-  new Intl.DateTimeFormat('en-GB', { timeZone: body.timezone }); // Throws for an unknown time zone.
-  const hourly = body.hourly;
-  const startsAt = hourlyValues(hourly, 'time')[0];
-  if (startsAt == null) throw new Error('unexpected reply: time');
-  const values = {} as Record<Field, HourlyValues>;
-  for (const field of Object.keys(fields) as Field[]) values[field] = hourlyValues(hourly, fields[field]);
-  return { startsAt, timezone: body.timezone, values };
+  const { timezone, hourly } = body;
+  new Intl.DateTimeFormat('en-GB', { timeZone: timezone }); // Throws for an unknown time zone.
+  const times = hourlyValues(hourly, 'time', days);
+  const all = {} as Record<Field, HourlyValues>;
+  for (const field of Object.keys(fields) as Field[]) all[field] = hourlyValues(hourly, fields[field], days);
+  return Array.from({ length: days }, (_, day) => {
+    const [first, end] = [day * HOURS, (day + 1) * HOURS];
+    const startsAt = times[first];
+    if (startsAt == null) throw new Error('unexpected reply: time');
+    const values = {} as Record<Field, HourlyValues>;
+    for (const field of Object.keys(fields) as Field[]) values[field] = all[field].slice(first, end);
+    return { startsAt, timezone, values };
+  });
 }
 
 /**
@@ -89,12 +103,12 @@ function parseReply<Field extends string>(body: unknown, fields: Record<Field, s
  * one. Matched by position, because the reply's coordinates are moved to the service's own grid. Throws when the
  * number of answers is wrong; one bad answer is an Error in that place's position.
  */
-function parseReplies<Field extends string>(body: unknown, count: number, fields: Record<Field, string>): PlaceReply<Field>[] {
+function parseReplies<Field extends string>(body: unknown, count: number, days: number, fields: Record<Field, string>): PlaceReply<Field>[] {
   const answers: unknown = count === 1 ? [body] : body;
   if (!Array.isArray(answers) || answers.length !== count) throw new Error('unexpected reply: wrong number of places');
   return answers.map((answer: unknown) => {
     try {
-      return parseReply(answer, fields);
+      return parseReply(answer, days, fields);
     } catch (err) {
       return err instanceof Error ? err : new Error(String(err));
     }
@@ -107,13 +121,13 @@ async function getJson(url: string, options: FetchOptions): Promise<unknown> {
   return response.json();
 }
 
-/** One request for all the places. The date is a local date: it applies to each place in its own time zone. */
-export async function fetchMarine(places: readonly Place[], date: string, options: FetchOptions): Promise<PlaceReply<MarineField>[]> {
-  return parseReplies(await getJson(requestUrl(MARINE_URL, places, date, MARINE_FIELDS), options), places.length, MARINE_FIELDS);
+/** One request for all the places. The dates are local: they apply to each place in its own time zone. */
+export async function fetchMarine(places: readonly Place[], dates: DateRange, options: FetchOptions): Promise<PlaceReply<MarineField>[]> {
+  return parseReplies(await getJson(requestUrl(MARINE_URL, places, dates, MARINE_FIELDS), options), places.length, daysIn(dates), MARINE_FIELDS);
 }
 
-/** As fetchMarine, for wind. */
-export async function fetchWind(places: readonly Place[], date: string, daysAgo: number, options: FetchOptions): Promise<PlaceReply<WindField>[]> {
+/** As fetchMarine, for wind. `daysAgo` is the age of the first date. */
+export async function fetchWind(places: readonly Place[], dates: DateRange, daysAgo: number, options: FetchOptions): Promise<PlaceReply<WindField>[]> {
   const base = daysAgo > ARCHIVE_AFTER_DAYS ? ARCHIVE_URL : FORECAST_URL;
-  return parseReplies(await getJson(requestUrl(base, places, date, WIND_FIELDS), options), places.length, WIND_FIELDS);
+  return parseReplies(await getJson(requestUrl(base, places, dates, WIND_FIELDS), options), places.length, daysIn(dates), WIND_FIELDS);
 }

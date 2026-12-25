@@ -1,4 +1,4 @@
-import type { BestPlaces, LocationCheck } from '@surftracker/surf-core';
+import type { BestPlaces, LocationForecast } from '@surftracker/surf-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupApi } from './support/api';
 
@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const MORNING = '2026-12-26T20:00:00Z'; // 09:00 on 27 December at Omaha: 0.54 m from 88 degrees, 4.15 s, wind from 52, high tide
+// 09:00 on 27 December at Omaha: 0.54 m from 88 degrees, 4.15 s, wind from 52, high tide
 const SIMILAR = { swellHeightM: 0.6, swellDirectionDeg: 80, swellPeriodS: 5, windDirectionDeg: 50, tideStage: 'high' };
 
 async function withTwoSpots(...args: Parameters<typeof setupApi>) {
@@ -20,40 +20,46 @@ async function withTwoSpots(...args: Parameters<typeof setupApi>) {
   return { ...api, location, north, south };
 }
 
-describe('GET /locations/{id}/check (FR6)', () => {
-  it('gives conditions for each spot, with ratings from similar conditions first (FR6.1, FR6.2)', async () => {
-    const { call, location, north, south, addRating } = await withTwoSpots();
-    const similar = await addRating(north.id, { at: '2025-01-10T00:00:00Z', corrections: SIMILAR });
-    const newest = await addRating(north.id, { at: '2025-03-10T00:00:00Z', corrections: { ...SIMILAR, swellHeightM: 3 } });
-    const older = await addRating(north.id, { at: '2025-02-10T00:00:00Z', corrections: { ...SIMILAR, swellHeightM: 3 } });
+describe('GET /locations/{id}/forecast (FR6)', () => {
+  it("gives seven days of the location's conditions, and each spot with its ratings, newest first", async () => {
+    const { call, location, north, south, addRating, fetchImpl } = await withTwoSpots();
+    const older = await addRating(north.id, { at: '2025-01-14T20:00:00Z' });
+    const newer = await addRating(north.id, { at: '2025-01-14T22:00:00Z' });
+    fetchImpl.mockClear();
 
-    const { status, body } = await call('GET', `/locations/${location.id}/check?at=${MORNING}`);
-    const check = body as LocationCheck;
+    const { status, body } = await call('GET', `/locations/${location.id}/forecast?from=2026-12-27`);
+    const forecast = body as LocationForecast;
     expect(status).toBe(200);
-    expect(check.location).toMatchObject({ name: 'Omaha' });
-    expect(check.spots.map((s) => s.spot.id)).toEqual([north.id, south.id]);
-    expect(check.spots[0]).toMatchObject({ status: 'ok', conditions: { swellHeightM: 0.54, swellPeriodS: 4.15, windSpeedKmh: 16.8, tideStage: 'high' } });
-    expect(check.spots[0]!.ratings.map((r) => [r.id, r.similar])).toEqual([
-      [similar.id, true],
-      [newest.id, false],
-      [older.id, false],
+    expect(forecast.location).toMatchObject({ name: 'Omaha', lat: -36.34 });
+    expect(forecast.days.map((d) => d.date)).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+    expect(forecast.days.every((d) => d.status === 'ok' && d.hours.length === 24)).toBe(true);
+    expect(forecast.days[0]!.hours[9]).toMatchObject({ localHour: 9, conditions: { swellHeightM: 0.54, swellPeriodS: 4.15, windSpeedKmh: 16.8, tideStage: 'high' } });
+    expect(forecast.spots.map((s) => [s.id, s.ratings.map((r) => r.id)])).toEqual([
+      [north.id, [newer.id, older.id]],
+      [south.id, []],
     ]);
-    expect(check.spots[1]!.ratings).toEqual([]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it('says when the date is beyond the forecast and still gives past ratings (FR6.3)', async () => {
+  it('works for a location with no spots', async () => {
+    const { call, addLocation } = setupApi();
+    const { id } = await addLocation();
+    const { body } = await call('GET', `/locations/${id}/forecast?from=2026-12-27`);
+    expect(body as LocationForecast).toMatchObject({ days: [{ status: 'ok' }, {}, {}, {}, {}, {}, {}], spots: [] });
+  });
+
+  it('says which days are beyond the forecast and still gives past ratings (FR6.3)', async () => {
     const { call, location, north, addRating } = await withTwoSpots();
     await addRating(north.id);
-    for (const at of ['2027-01-06T20:00:00Z', '2027-06-01T00:00:00Z']) {
-      const { body } = await call('GET', `/locations/${location.id}/check?at=${at}`);
-      expect((body as LocationCheck).spots[0]).toMatchObject({ status: 'beyond_forecast', ratings: [{ similar: false }] });
-    }
+    const forecast = (await call('GET', `/locations/${location.id}/forecast?from=2027-01-05`)).body as LocationForecast;
+    expect(forecast.days.map((d) => d.status)).toEqual(['ok', 'ok', ...Array<string>(5).fill('beyond_forecast')]);
+    expect(forecast.spots[0]!.ratings).toHaveLength(1);
   });
 
-  it("refuses a bad time and another person's location", async () => {
+  it("refuses a bad date and another person's location", async () => {
     const { call, location } = await withTwoSpots();
-    expect(await call('GET', `/locations/${location.id}/check`)).toMatchObject({ status: 400, body: { field: 'at' } });
-    expect((await call('GET', `/locations/${location.id}/check?at=${MORNING}`, { as: 'u2' })).status).toBe(404);
+    expect(await call('GET', `/locations/${location.id}/forecast`)).toMatchObject({ status: 400, body: { field: 'date' } });
+    expect((await call('GET', `/locations/${location.id}/forecast?from=2026-12-27`, { as: 'u2' })).status).toBe(404);
   });
 });
 
@@ -80,16 +86,17 @@ describe('GET /best (FR7)', () => {
     expect((body as BestPlaces).entries).toMatchObject([{ source: 'none', status: 'beyond_forecast' }, { source: 'none' }]);
   });
 
-  it('makes 2 requests, not 40, to look up 20 spots for either page (NFR4)', async () => {
-    const pages: ((locationId: string) => string)[] = [() => '/best?date=2026-12-27', (id) => `/locations/${id}/check?at=${MORNING}`];
-    for (const page of pages) {
-      const { call, addLocation, addSpot, fetchImpl } = setupApi();
-      const { id } = await addLocation();
-      for (let i = 0; i < 20; i++) await addSpot(id, { name: `Spot ${i}`, lat: -36 - i / 10 });
-      const body = (await call('GET', page(id))).body as Partial<BestPlaces & LocationCheck>;
-      expect((body.entries ?? body.spots)!.map((s) => s.status)).toEqual(Array(20).fill('ok'));
-      expect(fetchImpl).toHaveBeenCalledTimes(2);
+  it('makes 2 requests, not 40, to look up 20 locations (NFR4)', async () => {
+    const { call, addLocation, addSpot, fetchImpl } = setupApi();
+    for (let i = 0; i < 20; i++) {
+      const { id } = await addLocation(`Beach ${i}`, 'u1', { lat: -36 - i / 10 });
+      await addSpot(id);
     }
+    await addLocation('No spots', 'u1', { lat: -30 });
+    const { entries } = (await call('GET', '/best?date=2026-12-27')).body as BestPlaces;
+    expect(entries.map((s) => s.status)).toEqual(Array(20).fill('ok'));
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(String(fetchImpl.mock.calls[0]![0])).not.toContain('-30.00');
   });
 
   it('refuses a bad date, and is empty for a person with no spots', async () => {

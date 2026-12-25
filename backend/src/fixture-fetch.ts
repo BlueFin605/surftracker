@@ -4,7 +4,7 @@
  *
  * On only when NODE_ENV=development AND SURFTRACKER_FIXTURE_FORECAST=1. Any other combination gives undefined.
  *
- * Every place gets the recorded Omaha day, moved to the date asked for. Dates before 2026 have no tide, and dates more
+ * Every place gets the recorded Omaha day, moved to each date asked for. Dates before 2026 have no tide, and dates more
  * than 10 days ahead have no swell, like the real service. Several places get a list and one gets a single object, also
  * like the service.
  */
@@ -20,19 +20,36 @@ function savedDayFor(date: string, now: Date): typeof forecastDay | typeof beyon
   return Date.parse(date) - now.getTime() > FORECAST_DAYS * DAY_MS ? beyondForecast : forecastDay;
 }
 
-/** The saved reply with its hours moved so the first is midnight on `date` at the place it was recorded. */
-function movedTo<T extends { utc_offset_seconds: number; hourly: { time: number[] } }>(reply: T, date: string): T {
-  const midnight = Date.parse(date) / 1000 - reply.utc_offset_seconds;
-  return { ...reply, hourly: { ...reply.hourly, time: reply.hourly.time.map((_, hour) => midnight + hour * 3600) } };
+interface SavedReply {
+  utc_offset_seconds: number;
+  hourly: Record<string, (number | null)[]>;
+}
+
+/** One reply holding a saved day for each date, each starting at midnight where it was recorded. */
+function joined(dates: readonly string[], savedFor: (date: string) => SavedReply): SavedReply {
+  const replies = dates.map((date) => {
+    const saved: SavedReply = savedFor(date);
+    const midnight = Date.parse(date) / 1000 - saved.utc_offset_seconds;
+    const hourly: SavedReply['hourly'] = { ...saved.hourly, time: saved.hourly.time.map((_, hour) => midnight + hour * 3600) };
+    return { ...saved, hourly };
+  });
+  const [first] = replies;
+  const hourly = Object.fromEntries(Object.keys(first.hourly).map((field) => [field, replies.flatMap((r) => r.hourly[field])]));
+  return { ...first, hourly };
+}
+
+function datesBetween(from: string, to: string): string[] {
+  const days = (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
+  return Array.from({ length: days }, (_, i) => new Date(Date.parse(from) + i * DAY_MS).toISOString().slice(0, 10));
 }
 
 export function fixtureFetch(env: NodeJS.ProcessEnv = process.env, now: () => Date = () => new Date()): typeof fetch | undefined {
   if (env.NODE_ENV !== 'development' || env.SURFTRACKER_FIXTURE_FORECAST !== '1') return undefined;
   return async (input) => {
     const url = new URL(input instanceof Request ? input.url : input);
-    const date = url.searchParams.get('start_date') ?? '';
-    const saved = savedDayFor(date, now());
-    const body = url.hostname.startsWith('marine') ? movedTo(saved.marine, date) : movedTo(saved.wind, date);
+    const dates = datesBetween(url.searchParams.get('start_date') ?? '', url.searchParams.get('end_date') ?? '');
+    const source = url.hostname.startsWith('marine') ? 'marine' : 'wind';
+    const body = joined(dates, (date) => savedDayFor(date, now())[source]);
     const places = (url.searchParams.get('latitude') ?? '').split(',').length;
     return new Response(JSON.stringify(places === 1 ? body : Array(places).fill(body)));
   };

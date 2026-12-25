@@ -3,7 +3,7 @@
     "name": "08 conditions",
     "verb": "get",
     "protocol": "http",
-    "url": "{{baseUrl}}/conditions?spotId={{spotId}}&at=2025-01-14T20:00:00Z",
+    "url": "{{baseUrl}}/conditions?locationId={{locationId}}&at=2025-01-14T20:00:00Z",
     "headers": [],
     "parameters": [],
     "body": {

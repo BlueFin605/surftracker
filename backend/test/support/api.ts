@@ -40,7 +40,7 @@ export function setupApi(fetchImpl = savedResponses(), now = NOW) {
     return response.body as T;
   }
 
-  const addLocation = (name = 'Omaha', as = 'u1') => create<Location>('/locations', { name }, as);
+  const addLocation = (name = 'Omaha', as = 'u1', over: object = {}) => create<Location>('/locations', { name, ...OMAHA, ...over }, as);
   const addSpot = (locationId: string, over: object = {}, as = 'u1') =>
     create<Spot>(`/locations/${locationId}/spots`, { name: 'North end', ...OMAHA, ...over }, as);
   const addRating = (spotId: string, over: object = {}, as = 'u1') =>

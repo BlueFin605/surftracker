@@ -8,7 +8,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"name\":\"Omaha\",\"surflineUrl\":\"https://example.com/surf/omaha\"}"
+        "body": "{\"name\":\"Omaha\",\"lat\":-36.34,\"lon\":174.8,\"surflineUrl\":\"https://example.com/surf/omaha\"}"
     },
     "authentication": {
         "authentication": "inherit",
@@ -35,7 +35,7 @@
         "body": "JsonSchema",
         "httpCode": 201,
         "jsonSchema": {
-            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"surflineUrl\",\"createdAt\",\"updatedAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"const\":\"Omaha\"}},\"not\":{\"required\":[\"pk\"]}}"
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"lat\",\"lon\",\"surflineUrl\",\"createdAt\",\"updatedAt\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"const\":\"Omaha\"},\"lat\":{\"const\":-36.34},\"lon\":{\"const\":174.8}},\"not\":{\"required\":[\"pk\"]}}"
         }
     },
     "capture": [

@@ -82,6 +82,17 @@ describe('editing and deleting (FR3.4, FR4.3)', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(calls);
   });
 
+  it("uses the location's conditions, so changing the spot looks nothing up", async () => {
+    const { call, location, spot, addSpot, addRating, fetchImpl } = await withSpot();
+    const far = await addSpot(location.id, { name: 'Far end', lat: 10, lon: 10 });
+    const { id } = await addRating(spot.id);
+    const moved = await call('PATCH', `/ratings/${id}`, { body: { spotId: far.id } });
+    expect(moved.body).toMatchObject({ spotId: far.id, lookedUp: LOOKED_UP });
+    await addRating(far.id);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(String(fetchImpl.mock.calls[0]![0])).toContain('latitude=-36.34');
+  });
+
   it('looks the conditions up again when the time changes, and refuses a future one', async () => {
     const { call, spot, addRating } = await withSpot();
     const { id } = await addRating(spot.id);
@@ -101,15 +112,15 @@ describe('editing and deleting (FR3.4, FR4.3)', () => {
 });
 
 describe('GET /conditions (FR4.2)', () => {
-  it('fills in the conditions for a spot and time', async () => {
-    const { call, spot } = await withSpot();
-    expect(await call('GET', `/conditions?spotId=${spot.id}&at=${AT}`)).toEqual({ status: 200, body: { status: 'ok', conditions: LOOKED_UP } });
+  it('fills in the conditions for a location and time', async () => {
+    const { call, location } = await withSpot();
+    expect(await call('GET', `/conditions?locationId=${location.id}&at=${AT}`)).toEqual({ status: 200, body: { status: 'ok', conditions: LOOKED_UP } });
   });
 
-  it("refuses a bad time, a missing spot and another person's spot", async () => {
-    const { call, spot } = await withSpot();
-    expect(await call('GET', `/conditions?spotId=${spot.id}&at=soon`)).toMatchObject({ status: 400, body: { field: 'at' } });
+  it("refuses a bad time, a missing location and another person's location", async () => {
+    const { call, location } = await withSpot();
+    expect(await call('GET', `/conditions?locationId=${location.id}&at=soon`)).toMatchObject({ status: 400, body: { field: 'at' } });
     expect((await call('GET', `/conditions?at=${AT}`)).status).toBe(404);
-    expect((await call('GET', `/conditions?spotId=${spot.id}&at=${AT}`, { as: 'u2' })).status).toBe(404);
+    expect((await call('GET', `/conditions?locationId=${location.id}&at=${AT}`, { as: 'u2' })).status).toBe(404);
   });
 });
