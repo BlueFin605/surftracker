@@ -109,7 +109,7 @@ export class ProfilePage {
     this.busy.set(true);
     try {
       await this.api.saveProfile(typed.value);
-      this.saved.set(true);
+      this.saved.set(this.typed() === typed); // Not when a number was changed while it was saving.
     } catch (err: unknown) {
       this.error.set(errorText(err));
     } finally {

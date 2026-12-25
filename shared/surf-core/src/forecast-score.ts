@@ -19,14 +19,16 @@ export const levelOf = ({ minSwellM, maxSwellM }: Profile): Level | undefined =>
   LEVELS.find(({ range }) => range.minSwellM === minSwellM && range.maxSwellM === maxSwellM);
 
 /** Points on a line, in rising order of the first number. Before the first and after the last it stays level. */
-type Curve = readonly (readonly [number, number])[];
+type Point = readonly [number, number];
+type Curve = readonly [Point, ...Point[]];
 
 function valueAt(curve: Curve, x: number): number {
-  const next = curve.findIndex(([px]) => x <= px);
-  const [end, start] = [curve.at(next), curve[next - 1]];
-  if (!end) return 0;
-  if (next === -1 || !start) return end[1];
-  return start[1] + ((end[1] - start[1]) * (x - start[0])) / (end[0] - start[0]);
+  let [fromX, fromY] = curve[0];
+  for (const [toX, toY] of curve) {
+    if (x <= toX) return toX === fromX ? toY : fromY + ((toY - fromY) * (x - fromX)) / (toX - fromX);
+    [fromX, fromY] = [toX, toY];
+  }
+  return fromY;
 }
 
 // Starting values, to adjust against real trips. Each curve gives the share of the score that is kept, 0 to 1.
