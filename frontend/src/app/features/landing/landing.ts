@@ -12,7 +12,7 @@ import { DataCredit } from '../../shared/data-credit';
     <p>Keep a log of your surfs, and use it to choose where to go next.</p>
     <ul>
       <li>Pin your spots on a map.</li>
-      <li>Rate the size and quality of each surf. The swell, wind and tide are filled in for you, and you can correct them.</li>
+      <li>Rate the size of each surf and how it was breaking. The swell, wind and tide are filled in for you, and you can correct them.</li>
       <li>Pick a date and see which of your spots look best, based on how you rated them in similar conditions.</li>
     </ul>
     <p>Only you can see what you log.</p>

@@ -8,5 +8,6 @@ What this is: the rules both the API and the web app use (`@surftracker/surf-cor
 - `src/rules.ts`: checks on input, with the limits and field names.
 - `src/conditions.ts`: applying corrections, compass points, and tide stage and high and low tides from hourly sea level.
 - `src/forecast-score.ts`: the levels and their preferred swell, and the score a forecast gets for a person.
+- `src/surf-scales.ts`: the size and breaking scales a surf is rated on, and the score out of 5 they give.
 - `src/ranking.ts`: when two sets of conditions are similar, choosing between ratings and the forecast score, and ranking.
 - `test/`: Vitest tests, one file per module.

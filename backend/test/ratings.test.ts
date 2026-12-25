@@ -22,7 +22,7 @@ async function withSpot(...args: Parameters<typeof setupApi>) {
 describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
   it('stores the scores, the note, the site ratings and the conditions the server looked up', async () => {
     const { call, spot, location } = await withSpot();
-    const body = { spotId: spot.id, at: AT, size: 2, quality: 5, note: 'Glassy', surflineRating: 'Fair', swellmapRating: '7' };
+    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, note: 'Glassy', surflineRating: 'Fair', swellmapRating: '7' };
     const saved = await call('POST', '/ratings', { body });
     expect(saved).toMatchObject({
       status: 201,
@@ -32,7 +32,7 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
 
   it('never takes looked-up values, the owner or the location from the request (NFR1)', async () => {
     const { call, spot, location, db } = await withSpot();
-    const body = { spotId: spot.id, at: AT, size: 2, quality: 5, lookedUp: { swellHeightM: 9 }, sub: 'u2', pk: 'USER#u2', locationId: 'x', id: 'x' };
+    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, lookedUp: { swellHeightM: 9 }, sub: 'u2', pk: 'USER#u2', locationId: 'x', id: 'x' };
     const saved = (await call('POST', '/ratings', { body })).body as Rating;
     expect(saved).toMatchObject({ lookedUp: LOOKED_UP, locationId: location.id });
     expect(saved.id).not.toBe('x');
@@ -41,9 +41,9 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
 
   it('refuses a future time, a missing score and an unknown spot', async () => {
     const { call, spot } = await withSpot();
-    const good = { spotId: spot.id, at: AT, size: 2, quality: 5 };
+    const good = { spotId: spot.id, at: AT, size: 2, breaking: 5 };
     expect(await call('POST', '/ratings', { body: { ...good, at: '2026-12-25T08:00:01Z' } })).toMatchObject({ status: 400, body: { field: 'at' } });
-    expect(await call('POST', '/ratings', { body: { ...good, quality: undefined } })).toMatchObject({ status: 400, body: { field: 'quality' } });
+    expect(await call('POST', '/ratings', { body: { ...good, breaking: undefined } })).toMatchObject({ status: 400, body: { field: 'breaking' } });
     expect((await call('POST', '/ratings', { body: { ...good, spotId: 'nope' } })).status).toBe(404);
     expect((await call('POST', '/ratings', { body: good, as: 'u2' })).status).toBe(404);
   });
@@ -66,9 +66,9 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
 describe('saving when the lookup fails (FR4.5, NFR5)', () => {
   it('still saves, keeps what was typed in, and leaves the rest missing', async () => {
     const { call, spot } = await withSpot(vi.fn<typeof fetch>(() => Promise.reject(new Error('down'))));
-    const saved = await call('POST', '/ratings', { body: { spotId: spot.id, at: AT, size: 2, quality: 5, corrections: { swellHeightM: 1.1 } } });
+    const saved = await call('POST', '/ratings', { body: { spotId: spot.id, at: AT, size: 2, breaking: 5, corrections: { swellHeightM: 1.1 } } });
     expect(saved).toMatchObject({ status: 201, body: { lookedUp: {}, corrections: { swellHeightM: 1.1 } } });
-    expect(await call('GET', '/ratings')).toMatchObject({ status: 200, body: { ratings: [{ quality: 5 }] } });
+    expect(await call('GET', '/ratings')).toMatchObject({ status: 200, body: { ratings: [{ breaking: 5 }] } });
   });
 });
 
@@ -77,8 +77,8 @@ describe('editing and deleting (FR3.4, FR4.3)', () => {
     const { call, spot, addRating, fetchImpl } = await withSpot();
     const { id } = await addRating(spot.id);
     const calls = fetchImpl.mock.calls.length;
-    const edited = await call('PATCH', `/ratings/${id}`, { body: { quality: 1, corrections: { swellHeightM: 1.5 }, lookedUp: {} } });
-    expect(edited).toMatchObject({ status: 200, body: { quality: 1, size: 3, lookedUp: LOOKED_UP, corrections: { swellHeightM: 1.5 } } });
+    const edited = await call('PATCH', `/ratings/${id}`, { body: { breaking: 1, corrections: { swellHeightM: 1.5 }, lookedUp: {} } });
+    expect(edited).toMatchObject({ status: 200, body: { breaking: 1, size: 5, lookedUp: LOOKED_UP, corrections: { swellHeightM: 1.5 } } });
     expect(fetchImpl).toHaveBeenCalledTimes(calls);
   });
 
@@ -104,7 +104,7 @@ describe('editing and deleting (FR3.4, FR4.3)', () => {
   it("deletes a rating, and never another person's", async () => {
     const { call, spot, addRating } = await withSpot();
     const { id } = await addRating(spot.id);
-    expect((await call('PATCH', `/ratings/${id}`, { as: 'u2', body: { quality: 1 } })).status).toBe(404);
+    expect((await call('PATCH', `/ratings/${id}`, { as: 'u2', body: { breaking: 1 } })).status).toBe(404);
     expect((await call('DELETE', `/ratings/${id}`, { as: 'u2' })).status).toBe(404);
     expect((await call('DELETE', `/ratings/${id}`)).status).toBe(204);
     expect((await call('DELETE', `/ratings/${id}`)).status).toBe(404);
