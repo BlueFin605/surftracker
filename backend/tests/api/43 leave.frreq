@@ -1,0 +1,44 @@
+{
+    "id": "dc72f6f0-9e97-413e-9bfa-9c1bca8beb3f",
+    "name": "43 leave",
+    "verb": "delete",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew/members/{{otherMemberId}}",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "3dafa48d-a57d-487e-ae7e-e5265a9bc5fa"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "None",
+        "httpCode": 204
+    }
+}

@@ -1,0 +1,40 @@
+{
+    "id": "f3b186c2-216e-40ac-b6f6-4b9a3426f0dc",
+    "name": "25 not in a crew",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"crew\"],\"properties\":{\"crew\":{\"type\":\"null\"}}}"
+        }
+    }
+}

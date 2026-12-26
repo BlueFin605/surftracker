@@ -1,0 +1,40 @@
+{
+    "id": "29a9f3b4-d7d0-4a3c-8471-a15bed6dac1f",
+    "name": "38 crew forecast",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{crewLocationId}}/forecast?from=2025-01-15",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"spots\"],\"properties\":{\"spots\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"ratings\",\"crewRatings\"],\"properties\":{\"ratings\":{\"type\":\"array\",\"minItems\":0,\"maxItems\":0},\"crewRatings\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"by\"],\"properties\":{\"by\":{\"type\":\"object\",\"required\":[\"name\"],\"properties\":{\"name\":{\"const\":\"Sam\"}}}}}}}}}}}"
+        }
+    }
+}

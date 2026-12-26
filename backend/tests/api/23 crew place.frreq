@@ -1,0 +1,49 @@
+{
+    "id": "7adb4378-fbb5-4908-83bb-e8df5d253896",
+    "name": "23 crew place",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"Omaha\",\"lat\":-36.34,\"lon\":174.8}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "crewLocationId",
+            "from": "body",
+            "path": "$.id",
+            "id": "d4b5d995-8fe4-4410-9dbf-2b05b04d6814"
+        }
+    ]
+}

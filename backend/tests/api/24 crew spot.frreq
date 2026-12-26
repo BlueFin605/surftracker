@@ -1,0 +1,49 @@
+{
+    "id": "1af7ce73-c0b0-4162-b2cb-2c486c23cedf",
+    "name": "24 crew spot",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{crewLocationId}}/spots",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"North end\",\"lat\":-36.34,\"lon\":174.8}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "crewSpotId",
+            "from": "body",
+            "path": "$.id",
+            "id": "9230b43f-b5c7-4ff9-8c7b-b4955a857924"
+        }
+    ]
+}

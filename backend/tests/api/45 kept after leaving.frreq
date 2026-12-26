@@ -1,0 +1,47 @@
+{
+    "id": "8d617272-aedf-46c2-b108-c889de4c12f0",
+    "name": "45 kept after leaving",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/ratings?locationId={{crewLocationId}}",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "daa16a63-ead7-4758-bea1-1e56a7d99108"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"ratings\",\"crewRatings\"],\"properties\":{\"ratings\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"const\":\"{{otherRatingId}}\"}}}},\"crewRatings\":{\"type\":\"array\",\"minItems\":0,\"maxItems\":0}}}"
+        }
+    }
+}
