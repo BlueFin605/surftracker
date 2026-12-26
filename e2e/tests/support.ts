@@ -5,9 +5,9 @@ const API = `http://127.0.0.1:${ports.backend}`;
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const headersOf = (sub: string) => ({ Authorization: `Bearer ${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub })}.dev` });
 /** The same local user the frontend signs in as when it is built without a login. */
-const headers = headersOf('local-dev-user');
+export const headers = headersOf('local-dev-user');
 /** Someone else, who is only ever seen through the API. */
-const friend = headersOf('local-friend');
+export const friend = headersOf('local-friend');
 
 async function clear(request: APIRequestContext, headers: Record<string, string>): Promise<void> {
   const { crew } = (await (await request.get(`${API}/crew`, { headers })).json()) as { crew: { members: { id: string; isYou: boolean }[] } | null };
