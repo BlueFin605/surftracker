@@ -4,14 +4,15 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { LEVELS, levelOf, parseProfile, type Profile } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
+import { AppVersion } from './app-version';
 import { typedNumber } from '../../shared/typed-number';
 
 /** The swell the person likes best. A level fills in the range, and either end can then be changed. */
 @Component({
   selector: 'app-profile',
-  imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [AppVersion, MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
-    <h1>Profile</h1>
+    <h1>Preferences</h1>
     @if (ready()) {
       <p>Forecast scores are highest for the swell you like best. Pick a level to start from, or set your own.</p>
       <form novalidate (submit)="save($event)">
@@ -53,6 +54,7 @@ import { typedNumber } from '../../shared/typed-number';
     @if (error(); as message) {
       <p role="alert" class="error">{{ message }}</p>
     }
+    <app-version />
   `,
   styles: `
     .range {

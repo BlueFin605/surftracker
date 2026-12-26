@@ -6,7 +6,9 @@ A private surf log for your phone. Pin the beaches and spots you surf, rate the 
 - **Log:** two scores per surf, both from 1 to 9 with 5 as perfect: whether the size was right for you (too small to too big), and how it was breaking (too weak to too heavy). The worse of the two decides the surf's score out of 5. You also get the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it. Every hour of that day is kept too, for good, so you can open an old surf and see how the day looked with your surf marked on it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your spots ranked for a date, scored from your own ratings where the conditions are similar, otherwise from the forecast.
-- **Profile:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.
+- **Preferences:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.
+
+You can install it from the browser's menu like any other app. When a new version is out, it asks before updating. The menu under your initial, at the top right, shows which version you have.
 
 Everything is private to the person who logged it.
 
@@ -14,7 +16,7 @@ Everything is private to the person who logged it.
 
 A score from 1 to 5 multiplies three things, so one bad part spoils the rest:
 
-- **Size:** best inside the range in your profile, falling away on either side. A long-period swell counts as bigger, and a swell that has to wrap around to reach the beach counts as smaller.
+- **Size:** best inside the range in your preferences, falling away on either side. A long-period swell counts as bigger, and a swell that has to wrap around to reach the beach counts as smaller.
 - **Period:** longer is better, up to about 12 seconds.
 - **Wind:** light or off the land is best. Strong wind off the sea is worst.
 
@@ -91,6 +93,7 @@ You need the .NET 10 SDK, the AWS CDK CLI, AWS credentials, a Route 53 hosted zo
 
    | Variable | Value |
    |---|---|
+   | `NG_APP_VERSION` | the version shown in the app, such as `12 (20779a4)` |
    | `NG_APP_API_BASE_URL` | output `ApiUrl` |
    | `NG_APP_COGNITO_REGION` | your region |
    | `NG_APP_COGNITO_USER_POOL_ID` | output `UserPoolId` |

@@ -1,6 +1,6 @@
 // Writes src/environments/environment.production.ts from NG_APP_* variables (runs before every production build).
 // An optional first argument names another output folder (used by its spec).
-//  - All six set: checked and written (the deploy path).
+//  - All seven set: checked and written (the deploy path).
 //  - None set: a clearly marked placeholder, so CI and local builds still compile.
 //  - Some set: an error, so a half-configured site is never deployed.
 import { writeFileSync } from 'node:fs';
@@ -8,6 +8,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PLACEHOLDERS = {
+  NG_APP_VERSION: 'placeholder',
   NG_APP_API_BASE_URL: 'https://api.surftracker.invalid',
   NG_APP_COGNITO_REGION: 'us-east-1',
   NG_APP_COGNITO_USER_POOL_ID: 'us-east-1_placeholder',
@@ -48,6 +49,9 @@ if (isPlaceholder) {
 const get = (name) => (isPlaceholder ? PLACEHOLDERS[name] : process.env[name]);
 const environment = {
   production: true,
+  version: get('NG_APP_VERSION'),
+  builtOn: new Date().toISOString().slice(0, 10),
+  serviceWorker: true,
   apiBaseUrl: get('NG_APP_API_BASE_URL').replace(/\/+$/, ''),
   cognito: {
     region: get('NG_APP_COGNITO_REGION'),

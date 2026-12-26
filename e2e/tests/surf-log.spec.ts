@@ -164,6 +164,8 @@ test('scores for the swell the person prefers, chosen by level or by number', as
   await expect(page.getByTestId('score-note')).toContainText('0.7 to 1.5 m of swell (intermediate)');
   const intermediate = await bestScore();
 
+  await page.getByTestId('account-menu').click();
+  await expect(page.getByTestId('menu-version')).toHaveText('Version e2e');
   await page.getByTestId('nav-profile').click();
   await page.getByTestId('level').selectOption('Learner');
   await expect(page.getByTestId('min-swell')).toHaveValue('0.5');
