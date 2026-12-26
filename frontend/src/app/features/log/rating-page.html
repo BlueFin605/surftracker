@@ -57,16 +57,16 @@
     }
     <app-conditions-form [lookedUp]="lookedUp()" [settled]="lookup() !== 'waiting' && lookup() !== 'running'" [(corrections)]="corrections" />
 
-    <h2>What the surf sites said (optional)</h2>
+    @if (siteBoxes().length > 0) {
+      <h2>What the forecast sites said (optional)</h2>
+    }
     <app-site-links [location]="location()" />
-    <mat-form-field>
-      <mat-label>Surfline rating</mat-label>
-      <input matInput #surflineBox [value]="surflineRating()" maxlength="40" autocomplete="off" data-testid="surfline-rating" (input)="surflineRating.set(surflineBox.value)" />
-    </mat-form-field>
-    <mat-form-field>
-      <mat-label>SwellMap rating</mat-label>
-      <input matInput #swellmapBox [value]="swellmapRating()" maxlength="40" autocomplete="off" data-testid="swellmap-rating" (input)="swellmapRating.set(swellmapBox.value)" />
-    </mat-form-field>
+    @for (site of siteBoxes(); track site) {
+      <mat-form-field>
+        <mat-label>{{ site }} rating</mat-label>
+        <input matInput #siteBox [value]="said().get(site) ?? ''" maxlength="40" autocomplete="off" [attr.data-testid]="'site-rating-' + $index" (input)="noteSite(site, siteBox.value)" />
+      </mat-form-field>
+    }
     <mat-form-field>
       <mat-label>Note (optional)</mat-label>
       <textarea matInput #noteBox [value]="note()" rows="3" maxlength="1000" data-testid="rating-note" (input)="note.set(noteBox.value)"></textarea>

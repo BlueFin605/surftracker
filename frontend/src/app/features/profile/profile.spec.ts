@@ -11,13 +11,13 @@ describe('Profile', () => {
   const values = (page: Awaited<ReturnType<typeof open>>) => ['level', 'min-swell', 'max-swell'].map((id) => page.get<HTMLInputElement>(id).value);
 
   it('shows the saved range and the level it belongs to', async () => {
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 1, maxSwellM: 2 }) });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 1, maxSwellM: 2, forecastSites: [] }) });
     expect(values(page)).toEqual(['Advanced', '1', '2']);
   });
 
   it('fills in the range for a level, and saves it', async () => {
     const saveProfile = saved();
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.7, maxSwellM: 1.5 }), saveProfile });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.7, maxSwellM: 1.5, forecastSites: [] }), saveProfile });
     await page.fill('level', 'Learner');
     expect(values(page)).toEqual(['Learner', '0.5', '1']);
     await page.click('save-profile');
@@ -27,7 +27,7 @@ describe('Profile', () => {
 
   it('shows Custom once a number is changed, and the level again when it matches', async () => {
     const saveProfile = saved();
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }), saveProfile });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: [] }), saveProfile });
     await page.fill('max-swell', '1.2');
     expect(values(page)).toEqual(['', '0.5', '1.2']);
     await page.click('save-profile');
@@ -40,7 +40,7 @@ describe('Profile', () => {
   it('does not say saved beside a number changed while it was saving', async () => {
     let finish = (): void => undefined;
     const saveProfile = jest.fn(() => new Promise<void>((resolve) => (finish = resolve)));
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }), saveProfile });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: [] }), saveProfile });
     await page.click('save-profile');
     await page.fill('max-swell', '1.4');
     finish();
@@ -50,7 +50,7 @@ describe('Profile', () => {
 
   it('refuses a range that is upside down or not a number, without saving', async () => {
     const saveProfile = saved();
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }), saveProfile });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: [] }), saveProfile });
     await page.fill('min-swell', '2');
     await page.click('save-profile');
     expect(page.alert()).toBe('The biggest swell cannot be less than the smallest.');
@@ -62,12 +62,41 @@ describe('Profile', () => {
     expect(saveProfile).not.toHaveBeenCalled();
   });
 
+  it('adds and removes forecast sites, saving each change', async () => {
+    const saveForecastSites = jest.fn((sites: string[]) => Promise.resolve(sites));
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: ['Surfline', 'SwellMap'] }), saveForecastSites });
+    const sites = () => page.all('site').map((site) => site.textContent);
+    await page.fill('site-name', ' Windguru ');
+    await page.click('add-site');
+    expect(saveForecastSites).toHaveBeenLastCalledWith(['Surfline', 'SwellMap', 'Windguru']);
+    expect(sites()).toEqual(['Surfline', 'SwellMap', 'Windguru']);
+    expect(page.get<HTMLInputElement>('site-name').value).toBe('');
+    await page.click('remove-site-0');
+    expect(sites()).toEqual(['SwellMap', 'Windguru']);
+  });
+
+  it('refuses a forecast site already there, and keeps the list and the name when a save fails', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const saveForecastSites = jest.fn().mockRejectedValue(new Error('x'));
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: ['Surfline'] }), saveForecastSites });
+    await page.fill('site-name', 'surfline');
+    await page.click('add-site');
+    expect(page.alert()).toBe('surfline is there more than once.');
+    expect(saveForecastSites).not.toHaveBeenCalled();
+    await page.fill('site-name', 'Windguru');
+    await page.click('add-site');
+    expect(page.alert()).toContain('Something went wrong');
+    expect(page.all('site')).toHaveLength(1);
+    expect(page.get<HTMLInputElement>('site-name').value).toBe('Windguru');
+    log.mockRestore();
+  });
+
   it('shows the version, and looks for a newer one', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const ready = signal(false);
     const updates = { canCheck: true, ready, check: jest.fn().mockResolvedValue(false), update: jest.fn() };
     TestBed.overrideProvider(AppUpdates, { useValue: updates });
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }) });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: [] }) });
     expect(page.get('app-version').textContent).toBe('Version dev, built just now');
     await page.click('check-for-updates');
     expect(page.get('update-check').textContent).toBe('You have the latest version.');
@@ -83,7 +112,7 @@ describe('Profile', () => {
 
   it('shows a failed save, and a failed load', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }), saveProfile: jest.fn().mockRejectedValue(new Error('x')) });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: [] }), saveProfile: jest.fn().mockRejectedValue(new Error('x')) });
     await page.click('save-profile');
     expect(page.alert()).toContain('Something went wrong');
     expect(page.all('saved')).toHaveLength(0);

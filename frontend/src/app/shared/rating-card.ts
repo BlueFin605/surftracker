@@ -27,7 +27,7 @@ import { ConditionsView } from './conditions-view';
     </div>
     <app-conditions [conditions]="conditions()" />
     @if (siteRatings(); as text) {
-      <div class="muted">{{ text }}</div>
+      <div class="muted" data-testid="site-ratings">{{ text }}</div>
     }
     @if (rating().note; as note) {
       <div class="note">{{ note }}</div>
@@ -71,10 +71,7 @@ export class RatingCard {
 
   protected readonly tags = computed(() => [this.tag('Size', SIZE_SCALE, this.rating().size), this.tag('Breaking', BREAKING_SCALE, this.rating().breaking)]);
   protected readonly conditions = computed(() => effectiveConditions(this.rating().lookedUp, this.rating().corrections));
-  protected readonly siteRatings = computed(() => {
-    const { surflineRating, swellmapRating } = this.rating();
-    return [surflineRating && `Surfline: ${surflineRating}`, swellmapRating && `SwellMap: ${swellmapRating}`].filter(Boolean).join(', ');
-  });
+  protected readonly siteRatings = computed(() => (this.rating().siteRatings ?? []).map(({ site, rating }) => `${site}: ${rating}`).join(', '));
 
   private tag(name: string, scale: readonly Band[], score: number) {
     const { side, text } = describeScore(scale, score);

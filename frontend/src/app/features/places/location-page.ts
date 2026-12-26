@@ -75,8 +75,8 @@ export class LocationPage {
   protected async save(input: LocationInput): Promise<void> {
     this.saved.set(false);
     await this.run(async () => {
-      const { surflineUrl = null, swellmapUrl = null } = input; // Null tells the server to clear a link.
-      const changed = await this.api.changeLocation(this.locationId(), { ...input, surflineUrl, swellmapUrl });
+      const { forecastLinks = null, surfcams = null } = input; // Null tells the server that there are none left.
+      const changed = await this.api.changeLocation(this.locationId(), { ...input, forecastLinks, surfcams });
       this.location.update((current) => ({ ...changed, spots: current?.spots ?? [] }));
       this.saved.set(true);
     });

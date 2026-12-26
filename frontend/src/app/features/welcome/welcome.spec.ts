@@ -10,6 +10,7 @@ function open(api: object) {
   TestBed.overrideProvider(Setup, { useValue: { finish } });
   return openPage([{ path: 'welcome', component: Welcome }], '/welcome', {
     saveProfile: jest.fn((profile: object) => Promise.resolve(profile)),
+    profile: jest.fn().mockResolvedValue({ forecastSites: [] }),
     locations: jest.fn().mockResolvedValue([]),
     ...api,
   });

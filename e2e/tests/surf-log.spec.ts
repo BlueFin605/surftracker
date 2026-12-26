@@ -204,3 +204,40 @@ test('scores for the swell the person prefers, chosen by level or by number', as
   await expect(page.getByTestId('score-note')).toContainText('0.5 to 0.8 m of swell.');
   await expectNoSidewaysScroll(page);
 });
+
+test('uses a forecast site of their own and a surfcam, on a place and on a surf', async ({ page, request }) => {
+  await addPlace(request, 'Omaha', 'North end');
+  await page.goto('/profile');
+  await page.getByTestId('site-name').fill('Windguru');
+  await page.getByTestId('add-site').click();
+  await expect(page.getByTestId('site')).toHaveText(['Surfline', 'SwellMap', 'Windguru']);
+  await page.getByTestId('remove-site-0').click();
+  await expect(page.getByTestId('site')).toHaveText(['SwellMap', 'Windguru']);
+  await expectNoSidewaysScroll(page);
+
+  await page.goto('/places');
+  await page.getByRole('link', { name: 'Omaha' }).first().click();
+  await page.getByTestId('add-forecast-link').click();
+  await page.getByTestId('forecast-site-0').selectOption('Windguru');
+  await page.getByTestId('forecast-url-0').fill('https://example.com/omaha');
+  await page.getByTestId('add-surfcam').click();
+  await page.getByTestId('surfcam-url-0').fill('https://example.com/cam');
+  await page.getByTestId('surfcam-name-0').fill('North end');
+  await expectNoSidewaysScroll(page);
+  await page.getByTestId('save-location').click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  await page.getByTestId('check-location').click();
+  await expect(page.getByTestId('forecast-link')).toHaveAttribute('href', 'https://example.com/omaha');
+  await expect(page.getByTestId('surfcam-link')).toHaveText('Surfcam: North end');
+
+  await page.goto('/log/new');
+  await expect(page.getByTestId('forecast-link')).toHaveText('Windguru');
+  await page.getByTestId('rating-when').fill(`${dateIn(-1)}T07:00`);
+  await page.getByTestId('size-5').check();
+  await page.getByTestId('breaking-5').check();
+  await page.getByLabel('Windguru rating').fill('3 stars');
+  await expectNoSidewaysScroll(page);
+  await page.getByTestId('save-rating').click();
+  await expect(page.getByTestId('site-ratings')).toHaveText('Windguru: 3 stars');
+});

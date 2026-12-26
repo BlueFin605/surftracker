@@ -44,8 +44,11 @@ export class ApiClient {
   profile(): Promise<ProfileReply> {
     return this.once(this.http.get<ProfileReply>(url('profile')));
   }
-  saveProfile(profile: Profile): Promise<Profile> {
-    return this.once(this.http.patch<Profile>(url('profile'), profile));
+  saveProfile(profile: Profile): Promise<ProfileReply> {
+    return this.once(this.http.patch<ProfileReply>(url('profile'), profile));
+  }
+  async saveForecastSites(forecastSites: string[]): Promise<string[]> {
+    return (await this.once(this.http.patch<ProfileReply>(url('profile'), { forecastSites }))).forecastSites;
   }
 
   async locations(): Promise<LocationWithSpots[]> {

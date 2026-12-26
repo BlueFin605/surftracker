@@ -3,10 +3,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { BREAKING_SCALE, SIZE_SCALE, parseRating, type Conditions, type ConditionsResult, type ForecastDay, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
+import { BREAKING_SCALE, SIZE_SCALE, isSameName, parseRating, type Conditions, type ConditionsResult, type ForecastDay, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
 import { ApiClient, errorText, type ListedRating, type Patch } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DataCredit } from '../../shared/data-credit';
+import { loadForecastSites } from '../../shared/forecast-sites';
 import { fromLocalInput, toLocalInput } from '../../shared/local-time';
 import { SiteLinks } from '../../shared/site-links';
 import { ConditionsForm } from './conditions-form';
@@ -46,8 +47,17 @@ export class RatingPage {
   protected readonly size = signal<number | undefined>(undefined);
   protected readonly breaking = signal<number | undefined>(undefined);
   protected readonly note = signal('');
-  protected readonly surflineRating = signal('');
-  protected readonly swellmapRating = signal('');
+
+  private readonly sites = signal<readonly string[]>([]);
+  /** The sites that the rating had something from when it was opened. */
+  private readonly ratedSites = signal<readonly string[]>([]);
+  /** What each forecast site said, by its name. */
+  protected readonly said = signal<ReadonlyMap<string, string>>(new Map());
+  /** The person's sites, then any others the rating has. One in both goes by its name in the rating. */
+  protected readonly siteBoxes = computed(() => {
+    const [sites, rated] = [this.sites(), this.ratedSites()];
+    return [...sites.map((site) => rated.find((r) => isSameName(r, site)) ?? site), ...rated.filter((r) => !sites.some((site) => isSameName(r, site)))];
+  });
 
   protected readonly lookedUp = signal<Conditions>({});
   protected readonly corrections = signal<Conditions>({});
@@ -88,7 +98,8 @@ export class RatingPage {
   private async load(id: string): Promise<void> {
     this.theirs.set(null);
     try {
-      const [locations, ratings] = await Promise.all([this.api.locations(), id === 'new' ? [] : this.api.ratings()]);
+      const [locations, ratings, sites] = await Promise.all([this.api.locations(), id === 'new' ? [] : this.api.ratings(), loadForecastSites(this.api)]);
+      this.sites.set(sites);
       if (id === 'new') {
         const start = locations.find((l) => l.id === this.locationId() && l.spots.length > 0);
         const only = locations.filter((l) => l.spots.length > 0);
@@ -120,8 +131,9 @@ export class RatingPage {
     this.size.set(rating.size);
     this.breaking.set(rating.breaking);
     this.note.set(rating.note ?? '');
-    this.surflineRating.set(rating.surflineRating ?? '');
-    this.swellmapRating.set(rating.swellmapRating ?? '');
+    const siteRatings = rating.siteRatings ?? [];
+    this.ratedSites.set(siteRatings.map((r) => r.site));
+    this.said.set(new Map(siteRatings.map((r) => [r.site, r.rating])));
     this.corrections.set(rating.corrections);
     this.showStored(rating);
   }
@@ -148,6 +160,10 @@ export class RatingPage {
     } catch (err: unknown) {
       console.warn("The surf's day could not be loaded", err); // The rest of the page does not need it.
     }
+  }
+
+  protected noteSite(site: string, rating: string): void {
+    this.said.update((said) => new Map(said).set(site, rating));
   }
 
   protected pickLocation(id: string): void {
@@ -186,8 +202,7 @@ export class RatingPage {
         breaking: this.breaking(),
         note: this.note(),
         corrections: this.corrections(),
-        surflineRating: this.surflineRating(),
-        swellmapRating: this.swellmapRating(),
+        siteRatings: this.siteBoxes().map((site) => ({ site, rating: this.said().get(site) })),
       },
       new Date(),
     );
@@ -214,8 +229,8 @@ export class RatingPage {
         await this.api.addRating(input);
       } else {
         // Null tells the server to clear a box the person has emptied.
-        const { note = null, surflineRating = null, swellmapRating = null } = input;
-        const patch: Patch<RatingInput> = { ...input, note, surflineRating, swellmapRating };
+        const { note = null, siteRatings = null } = input;
+        const patch: Patch<RatingInput> = { ...input, note, siteRatings };
         await this.api.changeRating(this.ratingId(), patch);
       }
       if (addAnother) this.startAnother();
@@ -228,8 +243,7 @@ export class RatingPage {
     this.size.set(undefined);
     this.breaking.set(undefined);
     this.note.set('');
-    this.surflineRating.set('');
-    this.swellmapRating.set('');
+    this.said.set(new Map());
     this.corrections.set({});
     this.saved.set('Saved. Change the spot or time to add another.');
   }
