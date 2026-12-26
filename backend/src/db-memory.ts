@@ -38,5 +38,17 @@ export function createMemoryDb(): Db & { items: Map<string, Item> } {
       items.set(id(pk, sk), { pk, sk, count, ttl });
       return count;
     },
+    transact: async (writes) => {
+      for (const write of writes) {
+        const { pk, sk } = 'put' in write ? write.put : write.remove;
+        const existing = items.get(id(pk, sk));
+        const holds = typeof write.onlyIf === 'object' ? existing?.version === write.onlyIf.version : (write.onlyIf === 'exists') === (existing !== undefined);
+        if (!holds) throw new ConditionFailedError();
+      }
+      for (const write of writes) {
+        if ('put' in write) items.set(id(write.put.pk, write.put.sk), stripUndefined(structuredClone(write.put)) as Item);
+        else items.delete(id(write.remove.pk, write.remove.sk));
+      }
+    },
   };
 }

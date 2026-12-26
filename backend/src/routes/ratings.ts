@@ -1,24 +1,25 @@
 /**
  * Ratings and the conditions that fill them in.
- *   GET    /ratings?locationId=       {ratings: [...]} newest first; every rating when locationId is left out
+ *   GET    /ratings?locationId=       {ratings: [...], crewRatings: [...]} newest first; every one when locationId is left out
  *   POST   /ratings                   {spotId, at, size, breaking, note?, corrections?, surflineRating?, swellmapRating?} -> 201 rating
  *   PATCH  /ratings/{id}              any of those; null clears an optional field, corrections are replaced as a whole
  *   DELETE /ratings/{id}              204
- *   GET    /ratings/{id}/day          every hour of the rating's day at its location, as kept when it was saved
+ *   GET    /ratings/{id}/day          every hour of the rating's day at its location, as kept when it was saved; also for a crew member's
  *   GET    /conditions?locationId=&at= {status, conditions, day}
  * `lookedUp` is always the server's own lookup: a value sent by the browser is ignored. A failed lookup leaves it
- * empty and never stops a rating from being saved.
+ * empty and never stops a rating from being saved. `crewRatings` are other people's, each with `by`. Only a rating's owner
+ * can change or delete it: to anyone else it is not found.
  */
 import { randomUUID } from 'node:crypto';
-import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type ForecastDay, type Rating } from '@surftracker/surf-core';
+import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type ForecastDay, type Rating, type SurfLog } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
+import { openStore, type Store } from '../crew';
 import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
-import { createStore } from '../store';
 
 export const newestFirst = (a: Rating, b: Rating): number => b.at.localeCompare(a.at) || b.createdAt.localeCompare(a.createdAt);
 
 /** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
-async function keepDay(store: ReturnType<typeof createStore>, rating: Rating, day: ForecastDay): Promise<void> {
+async function keepDay(store: Store, rating: Rating, day: ForecastDay): Promise<void> {
   try {
     await store.saveRatingDay(rating, day);
   } catch (err: unknown) {
@@ -27,18 +28,20 @@ async function keepDay(store: ReturnType<typeof createStore>, rating: Rating, da
 }
 
 export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
-  const storeFor = ({ sub }: RequestCtx) => createStore(db(), sub);
+  const storeFor = ({ sub }: RequestCtx) => openStore(db(), sub);
 
   return [
     route('GET', '/ratings', async (ctx) => {
       const { locationId } = ctx.query;
-      const ratings = await storeFor(ctx).ratings();
-      const wanted = locationId === undefined ? ratings : ratings.filter((r) => r.locationId === locationId);
-      return { status: 200, body: { ratings: wanted.sort(newestFirst) } };
+      const store = await storeFor(ctx);
+      const [ratings, crewRatings] = await Promise.all([store.ratings(), store.crewRatings()]);
+      const wanted = <R extends Rating>(all: R[]): R[] => all.filter((r) => locationId === undefined || r.locationId === locationId).sort(newestFirst);
+      const body: SurfLog = { ratings: wanted(ratings), crewRatings: wanted(crewRatings) };
+      return { status: 200, body };
     }),
 
     route('POST', '/ratings', async (ctx) => {
-      const store = storeFor(ctx);
+      const store = await storeFor(ctx);
       const input = valueOf(parseRating(ctx.body, now()));
       const spot = await store.spot(input.spotId);
       const lookup = await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
@@ -58,7 +61,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
     }),
 
     route('PATCH', '/ratings/{id}', async (ctx) => {
-      const store = storeFor(ctx);
+      const store = await storeFor(ctx);
       const current = await store.rating(ctx.params.id);
       const input = valueOf(parseRating(mergePatch(current, patchBody(ctx.body), RATING_FIELDS), now()));
       const spot = await store.spot(input.spotId);
@@ -83,25 +86,25 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
     }),
 
     route('DELETE', '/ratings/{id}', async (ctx) => {
-      const store = storeFor(ctx);
+      const store = await storeFor(ctx);
       await store.removeRatings([await store.rating(ctx.params.id)]);
       return { status: 204 };
     }),
 
     route('GET', '/ratings/{id}/day', async (ctx) => {
-      const store = storeFor(ctx);
-      const rating = await store.rating(ctx.params.id);
-      const kept = await store.ratingDay(rating);
+      const store = await storeFor(ctx);
+      const own = await store.ratingIfAny(ctx.params.id);
+      const { rating, day: kept } = own ? { rating: own, day: await store.ratingDay(own) } : await store.crewRating(ctx.params.id);
       if (kept) return { status: 200, body: kept };
       // Saved during an outage, or before days were kept.
       const { day } = await conditions.at(ctx.sub, await store.location(rating.locationId), rating.at);
-      await keepDay(store, rating, day);
+      if (own) await keepDay(store, own, day);
       return { status: 200, body: day };
     }),
 
     route('GET', '/conditions', async (ctx) => {
       const at = valueOf(parseIsoTime(ctx.query.at));
-      const location = await storeFor(ctx).location(ctx.query.locationId);
+      const location = await (await storeFor(ctx)).location(ctx.query.locationId);
       return { status: 200, body: await conditions.at(ctx.sub, location, at) };
     }),
   ];

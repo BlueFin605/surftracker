@@ -1,3 +1,5 @@
+import type { CrewRating } from './crew';
+
 /** Where the tide sits between the neighbouring low and high. */
 export type TideStage = 'low' | 'mid' | 'high';
 
@@ -31,6 +33,8 @@ export interface LocationInput {
 
 export interface Location extends LocationInput {
   id: string;
+  /** The crew member who added it. Only on a crew's places. */
+  addedBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -47,6 +51,8 @@ export interface SpotInput {
 export interface Spot extends SpotInput {
   id: string;
   locationId: string;
+  /** As for a location. */
+  addedBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -100,6 +106,14 @@ export interface ForecastDay {
 export interface SpotWithRatings extends Spot {
   /** The person's ratings for the spot, newest first. */
   ratings: Rating[];
+  /** The rest of the crew's, newest first. Kept apart, because scores use only the person's own. */
+  crewRatings: CrewRating[];
+}
+
+/** Reply of GET /ratings. */
+export interface SurfLog {
+  ratings: Rating[];
+  crewRatings: CrewRating[];
 }
 
 /** Reply of GET /locations/{id}/forecast: days in a row, whose conditions every spot shares. */
