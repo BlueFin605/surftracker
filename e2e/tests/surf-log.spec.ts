@@ -11,7 +11,14 @@ test('adds a location that starts with a spot, then another, each placed on the 
   await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
   await page.getByTestId('pin-lat').fill('-36.34');
   await page.getByTestId('pin-lon').fill('174.8');
+  const facing = page.getByTestId('facing-point').locator('option:checked');
   await page.getByTestId('facing-point').selectOption('North-east');
+  await page.getByTestId('spot-facing').fill('46');
+  await expect(facing).toHaveText('Custom');
+  await page.getByTestId('spot-facing').fill('');
+  await expect(facing).toHaveText('Not sure');
+  await page.getByTestId('facing-point').selectOption('North-east');
+  await expect(page.getByTestId('spot-facing')).toHaveValue('45');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-location').click();
   await expect(page.getByRole('heading', { name: 'Omaha' })).toBeVisible();
@@ -22,7 +29,7 @@ test('adds a location that starts with a spot, then another, each placed on the 
   await expectNoSidewaysScroll(page);
 
   await page.getByTestId('add-spot').click();
-  await expect(page.getByTestId('facing-point').locator('option:checked')).toHaveText('North-east'); // As the first spot.
+  await expect(facing).toHaveText('North-east'); // As the first spot.
   await page.getByTestId('spot-name').fill('North end');
   await page.getByTestId('map').click({ position: { x: 150, y: 120 } });
   await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
