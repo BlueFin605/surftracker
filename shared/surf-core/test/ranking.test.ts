@@ -4,7 +4,7 @@ import {
   forecastScore,
   historyScore,
   isSimilar,
-  rankEntries,
+  groupByPlace, rankEntries,
   scoreHour,
   scoreSpot,
   similarFirst,
@@ -136,6 +136,18 @@ describe('ranked list and labels (FR7.1, FR7.5)', () => {
     ];
     expect(rankEntries(list).map((e) => e.spotName)).toEqual(['best', 'a-forecast', 'b-forecast', 'c-rated', 'nothing']);
     expect(list[0]!.spotName).toBe('nothing');
+  });
+
+  it('groups ranked spots by place, each place where its best spot was', () => {
+    const at = (spotName: string, locationId: string, score?: number): BestEntry =>
+      entry(spotName, { locationId, locationName: locationId.toUpperCase(), ...(score === undefined ? { source: 'none' } : { score }) });
+    const places = groupByPlace(rankEntries([at('one', 'a', 2), at('two', 'b', 3), at('three', 'a', 4.5), at('four', 'c'), at('five', 'b', 1)]));
+    expect(places.map((p) => [p.locationId, p.locationName, p.spots.map((s) => s.spotName)])).toEqual([
+      ['a', 'A', ['three', 'one']],
+      ['b', 'B', ['two', 'five']],
+      ['c', 'C', ['four']],
+    ]);
+    expect(groupByPlace([])).toEqual([]);
   });
 
   it('labels where each score came from', () => {

@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
-import { parseDate, sourceLabel, type BestEntry, type BestPlaces } from '@surftracker/surf-core';
+import { groupByPlace, parseDate, sourceLabel, type BestEntry, type BestPlaces } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { ConditionsView } from '../../shared/conditions-view';
 import { DataCredit } from '../../shared/data-credit';
@@ -11,7 +11,7 @@ import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
 import { ScoreNote } from '../../shared/score-note';
 
-/** The person's spots for one date, best first, each with its best hour and where the score came from (FR7). */
+/** The person's places for one date, best first. A place opens to show its spots, each with its best hour and where the score came from (FR7). */
 @Component({
   selector: 'app-best',
   imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ScoreNote],
@@ -33,26 +33,53 @@ import { ScoreNote } from '../../shared/score-note';
       @if (beyondForecast()) {
         <p class="notice" data-testid="lookup-message">{{ textFor('beyond_forecast') }}</p>
       }
+      @if (daylightOver()) {
+        <p class="notice" data-testid="daylight-over">There is no daylight left today. Try tomorrow.</p>
+      }
       @if (best.entries.length > 0) {
         <app-score-note [profile]="best.profile" />
       }
       <ol class="plain-list">
-        @for (entry of best.entries; track entry.spotId) {
+        @for (place of places(); track place.locationId) {
+          @let top = place.spots[0];
           <li class="card" data-testid="best-entry">
-            <div class="top">
-              <strong>{{ $index + 1 }}. {{ entry.spotName }}, {{ entry.locationName }}</strong>
-              @if (entry.score !== undefined) {
-                <span class="score">{{ entry.score.toFixed(1) }}<span class="muted"> / 5</span></span>
-              }
-            </div>
-            <div class="muted" data-testid="best-source">{{ label(entry) }}</div>
-            @if (entry.best; as hour) {
-              <div>Best at {{ clock(hour.localHour) }}, local time</div>
-              <app-conditions [conditions]="hour.conditions" />
-              <a routerLink="/check" [queryParams]="{ locationId: entry.locationId, date: date(), hour: hour.localHour, view: 'day' }" data-testid="best-check">See the whole day</a>
-            } @else if (entry.status === 'unavailable') {
-              <div>{{ textFor(entry.status) }}</div>
-            }
+            <details>
+              <summary data-testid="best-place">
+                <div class="top">
+                  <strong>{{ $index + 1 }}. {{ place.locationName }}</strong>
+                  @if (top.score !== undefined) {
+                    <span class="score">{{ top.score.toFixed(1) }}<span class="muted"> / 5</span></span>
+                  }
+                </div>
+                <div class="muted">
+                  @if (top.best; as hour) {
+                    Best at {{ clock(hour.localHour) }},
+                  }
+                  {{ place.spots.length }} {{ place.spots.length === 1 ? 'spot' : 'spots' }}
+                </div>
+                @if (top.status === 'unavailable') {
+                  <div>{{ textFor(top.status) }}</div>
+                }
+              </summary>
+              <ul class="plain-list">
+                @for (spot of place.spots; track spot.spotId) {
+                  <li class="spot" data-testid="best-spot">
+                    <div class="top">
+                      <strong>{{ spot.spotName }}</strong>
+                      @if (spot.score !== undefined) {
+                        <span class="score">{{ spot.score.toFixed(1) }}<span class="muted"> / 5</span></span>
+                      }
+                    </div>
+                    <div class="muted" data-testid="best-source">{{ label(spot) }}</div>
+                    @if (spot.best; as hour) {
+                      <div>Best at {{ clock(hour.localHour) }}, local time</div>
+                      <app-conditions [conditions]="hour.conditions" />
+                      <a routerLink="/check" [queryParams]="{ locationId: spot.locationId, date: date(), hour: hour.localHour, view: 'day' }" data-testid="best-check">See the whole day</a>
+                    }
+                  </li>
+                }
+              </ul>
+            </details>
           </li>
         } @empty {
           <li class="notice">Add a location and its spots to see them ranked. <a routerLink="/places">Go to Places</a></li>
@@ -67,6 +94,34 @@ import { ScoreNote } from '../../shared/score-note';
   styles: `
     .days {
       margin: 8px 0 16px;
+    }
+    summary {
+      position: relative;
+      min-height: 48px;
+      padding-left: 24px;
+      list-style: none;
+      cursor: pointer;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary::before {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 2px;
+      width: 8px;
+      height: 8px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: rotate(-45deg);
+    }
+    details[open] > summary::before {
+      transform: rotate(45deg);
+    }
+    .spot {
+      padding: 12px 0 12px 24px;
+      border-top: 1px solid var(--mat-sys-outline-variant);
     }
     .top {
       display: flex;
@@ -85,9 +140,11 @@ export class Best {
   protected readonly tomorrow = addDays(this.today, 1);
   protected readonly date = signal(this.today);
   protected readonly result = signal<BestPlaces | null>(null);
+  protected readonly places = computed(() => groupByPlace(this.result()?.entries ?? []));
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly beyondForecast = computed(() => this.result()?.entries.some((e) => e.status === 'beyond_forecast') ?? false);
+  protected readonly daylightOver = computed(() => this.places().length > 0 && this.places().every((p) => p.spots[0].daylightOver));
   protected readonly textFor = lookupText;
   private requests = 0;
 
@@ -99,7 +156,7 @@ export class Best {
   }
 
   protected label(entry: BestEntry): string {
-    const text = sourceLabel(entry);
+    const text = entry.daylightOver ? 'no daylight left today' : sourceLabel(entry);
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 

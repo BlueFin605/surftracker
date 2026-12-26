@@ -1,7 +1,7 @@
 import { angleBetween, effectiveConditions } from './conditions';
 import { forecastScore } from './forecast-score';
 import { surfScore } from './surf-scales';
-import type { BestEntry, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
+import type { BestEntry, BestPlace, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
 
 /** How close two sets of conditions must be to count as similar (FR7.2). Starting values, to adjust against real trips. */
 export const SIMILAR = { swellHeightM: 0.5, directionDeg: 45, swellPeriodS: 3 } as const;
@@ -75,6 +75,19 @@ export function similarFirst<R extends RatedConditions>(ratings: readonly R[], c
     .sort((a, b) => Number(b.similar) - Number(a.similar));
 }
 
+const HOUR_MS = 3_600_000;
+const isDaylight = ({ localHour }: HourConditions): boolean => localHour >= FIRST_DAYLIGHT_HOUR && localHour <= LAST_DAYLIGHT_HOUR;
+
+/** The hours of a day that can still be surfed: today without the hours that are over, and any other day whole. */
+export function hoursToCome(hours: readonly HourConditions[], now: Date): { hours: readonly HourConditions[]; daylightOver: boolean } {
+  const isOver = ({ at }: HourConditions): boolean => Date.parse(at) + HOUR_MS <= now.getTime();
+  const [first] = hours;
+  const isToday = first !== undefined && Date.parse(first.at) <= now.getTime() && !hours.every(isOver);
+  if (!isToday) return { hours, daylightOver: false };
+  const left = hours.filter((h) => !isOver(h));
+  return { hours: left, daylightOver: !left.some(isDaylight) };
+}
+
 const byScore = (a: Pick<SpotScore, 'score'>, b: Pick<SpotScore, 'score'>): number => (b.score ?? 0) - (a.score ?? 0);
 
 /**
@@ -82,7 +95,7 @@ const byScore = (a: Pick<SpotScore, 'score'>, b: Pick<SpotScore, 'score'>): numb
  * alone, so a general forecast score never outranks what the person actually thought of the spot.
  */
 export function scoreSpot(hours: readonly HourConditions[], ratings: readonly RatedConditions[], profile: Profile, facingDeg?: number): SpotScore {
-  const daylight = hours.filter((h) => h.localHour >= FIRST_DAYLIGHT_HOUR && h.localHour <= LAST_DAYLIGHT_HOUR);
+  const daylight = hours.filter(isDaylight);
 
   const rated = daylight.flatMap((best) => {
     const history = historyScore(best.conditions, ratings);
@@ -103,6 +116,17 @@ export function rankEntries<E extends SpotScore & Pick<BestEntry, 'spotName'>>(e
   return [...entries].sort(
     (a, b) => Number(a.source === 'none') - Number(b.source === 'none') || byScore(a, b) || a.spotName.localeCompare(b.spotName),
   );
+}
+
+/** Ranked spots by place. A place ranks where its best spot does, since one good spot is reason enough to go. */
+export function groupByPlace(ranked: readonly BestEntry[]): BestPlace[] {
+  const places = new Map<string, BestPlace>();
+  for (const spot of ranked) {
+    const place = places.get(spot.locationId);
+    if (place) place.spots.push(spot);
+    else places.set(spot.locationId, { locationId: spot.locationId, locationName: spot.locationName, spots: [spot] });
+  }
+  return [...places.values()];
 }
 
 /** FR7.5: where a score came from, in words. */
