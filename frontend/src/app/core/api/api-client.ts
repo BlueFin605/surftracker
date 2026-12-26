@@ -16,6 +16,7 @@ import {
   type NewLocationInput,
   type PlaceMatches,
   type Profile,
+  type ProfileReply,
   type Rating,
   type RatingInput,
   type Spot,
@@ -40,8 +41,8 @@ export class ApiClient {
 
   private readonly once = <T>(reply: Observable<T>): Promise<T> => firstValueFrom(reply);
 
-  profile(): Promise<Profile> {
-    return this.once(this.http.get<Profile>(url('profile')));
+  profile(): Promise<ProfileReply> {
+    return this.once(this.http.get<ProfileReply>(url('profile')));
   }
   saveProfile(profile: Profile): Promise<Profile> {
     return this.once(this.http.patch<Profile>(url('profile'), profile));

@@ -21,6 +21,16 @@ async function clear(request: APIRequestContext, headers: Record<string, string>
   }
 }
 
+/** Makes the page's API calls those of someone the server has never seen. */
+export async function asNewPerson(page: Page): Promise<typeof headers> {
+  const newcomer = headersOf(`local-new-${Date.now()}`);
+  await page.route(`${API}/**`, async (route) => {
+    const headers = await route.request().allHeaders();
+    await route.continue({ headers: headers.authorization ? { ...headers, authorization: newcomer.Authorization } : headers });
+  });
+  return newcomer;
+}
+
 /** Removes the local users' crew, places and ratings, puts the profile back to the default, and keeps the map from fetching real tiles. */
 export async function startClean(page: Page, request: APIRequestContext): Promise<void> {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());

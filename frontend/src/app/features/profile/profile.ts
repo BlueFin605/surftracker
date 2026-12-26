@@ -5,12 +5,13 @@ import { MatInputModule } from '@angular/material/input';
 import { LEVELS, levelOf, parseProfile, type Profile } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { AppVersion } from './app-version';
+import { SwellRange } from '../../shared/swell-range';
 import { typedNumber } from '../../shared/typed-number';
 
 /** The swell the person likes best. A level fills in the range, and either end can then be changed. */
 @Component({
   selector: 'app-profile',
-  imports: [AppVersion, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [AppVersion, MatButtonModule, MatFormFieldModule, MatInputModule, SwellRange],
   template: `
     <h1>Preferences</h1>
     @if (ready()) {
@@ -27,18 +28,7 @@ import { typedNumber } from '../../shared/typed-number';
             }
           </select>
         </mat-form-field>
-        <div class="range">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Smallest swell</mat-label>
-            <input matInput #minBox [value]="min()" inputmode="decimal" autocomplete="off" data-testid="min-swell" (input)="change(min, minBox.value)" />
-            <span matTextSuffix>m</span>
-          </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Biggest swell</mat-label>
-            <input matInput #maxBox [value]="max()" inputmode="decimal" autocomplete="off" data-testid="max-swell" (input)="change(max, maxBox.value)" />
-            <span matTextSuffix>m</span>
-          </mat-form-field>
-        </div>
+        <app-swell-range [min]="min()" [max]="max()" (minChange)="change(min, $event)" (maxChange)="change(max, $event)" />
         <p class="muted">
           This is the swell height shown on the Check page. A swell with a long period breaks bigger, so it counts as more. Scores are about how good the surf is, not whether it is
           safe for you.
@@ -55,14 +45,6 @@ import { typedNumber } from '../../shared/typed-number';
       <p role="alert" class="error">{{ message }}</p>
     }
     <app-version />
-  `,
-  styles: `
-    .range {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 16px;
-    }
   `,
 })
 export class ProfilePage {
