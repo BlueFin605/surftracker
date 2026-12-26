@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, type ActivatedRouteSnapshot, type RouterStateSnapshot } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { Auth, BROWSER_NAVIGATE } from './auth';
-import { authGuard, landingGuard } from './auth-guards';
+import { authGuard, authReady, landingGuard } from './auth-guards';
 import { authInterceptor, isApiUrl } from './auth-interceptor';
 import { USER_POOL } from './cognito-config';
 import { exchangeCode } from './cognito-oauth';
@@ -52,6 +52,14 @@ describe('sign-in (FR1.1)', () => {
     expect(url.searchParams.get('code_challenge')).toBe(createHash('sha256').update(verifier).digest('base64url'));
   });
 
+  it('signs a local build in by itself, except after a sign-out', () => {
+    environment.disableAuth = true;
+    expect(signedOutAuth().auth.isAuthenticated()).toBe(true);
+    TestBed.resetTestingModule();
+    sessionStorage.setItem('surftracker.signedOut', '1');
+    expect(signedOutAuth().auth.isAuthenticated()).toBe(false);
+  });
+
   it('refuses a callback this tab did not start', async () => {
     await expect(exchangeCode('code', 'state')).rejects.toThrow('out of date');
     sessionStorage.setItem('oauth_state', 'mine');
@@ -85,6 +93,19 @@ describe('route guards (NFR1)', () => {
     expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/signin');
     expect(auth.takeReturnUrl()).toBe('/log/new?spotId=s1');
     expect(await run(landingGuard)).toBe(true);
+  });
+
+  it('open a public page only once it is known who is signed in', async () => {
+    let becomeReady = (): void => undefined;
+    const ready = new Promise<void>((resolve) => (becomeReady = resolve));
+    TestBed.configureTestingModule({ providers: [{ provide: Auth, useValue: { whenReady: () => ready } }] });
+    const opened = jest.fn();
+    const result = run(authReady).then(opened);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(opened).not.toHaveBeenCalled();
+    becomeReady();
+    await result;
+    expect(opened).toHaveBeenCalledWith(true);
   });
 
   it('let a signed-in person through, past the landing page', async () => {

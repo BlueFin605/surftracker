@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { Auth } from './core/auth/auth';
 import { AppUpdates } from './core/updates/app-updates';
@@ -30,6 +30,7 @@ describe('App shell', () => {
     expect(item('menu-email').textContent).toBe('sam@example.com');
     expect(item('nav-profile').getAttribute('href')).toBe('/profile');
     expect(item('nav-crew').getAttribute('href')).toBe('/crew');
+    expect(item('nav-faq').getAttribute('href')).toBe('/faq');
     expect(item('menu-version').textContent).toBe('Version dev');
     item('sign-out').click();
     expect(auth.logout).toHaveBeenCalled();
@@ -46,6 +47,19 @@ describe('App shell', () => {
     el.querySelector<HTMLButtonElement>('[data-testid="update-later"]')!.click();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="update-bar"]')).toBeNull();
+  });
+
+  it.each([
+    ['/', true],
+    ['/?from=a', true],
+    ['/#questions', true],
+    ['/faq', false],
+  ])('gives %s the wide layout: %s', async (url, wide) => {
+    const { fixture, el } = render(false);
+    TestBed.inject(Router).resetConfig([{ path: '**', children: [] }]);
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture.detectChanges();
+    expect(el.querySelector('main')!.classList.contains('wide')).toBe(wide);
   });
 
   it('shows neither to a visitor', () => {

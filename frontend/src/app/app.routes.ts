@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { authGuard, landingGuard } from './core/auth/auth-guards';
+import { authGuard, authReady, landingGuard } from './core/auth/auth-guards';
 import { setupGuard, welcomeGuard } from './core/setup/setup';
 
 export const routes: Routes = [
@@ -9,6 +9,7 @@ export const routes: Routes = [
     canActivate: [landingGuard],
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
+  { path: 'faq', canActivate: [authReady], loadComponent: () => import('./features/faq/faq').then((m) => m.FaqPage) },
   { path: 'signin', loadComponent: () => import('./features/signin/signin').then((m) => m.Signin) },
   { path: 'callback', loadComponent: () => import('./features/signin/callback').then((m) => m.Callback) },
   {

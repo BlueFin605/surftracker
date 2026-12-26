@@ -47,7 +47,8 @@ export class Auth {
 
   private async restoreSession(): Promise<void> {
     if (environment.disableAuth) {
-      this.signInForDevelopment();
+      // Stays signed out after a sign-out, as a real session would, so the public pages can be seen locally.
+      if (sessionStorage.getItem(SIGNED_OUT_KEY) !== '1') this.signInForDevelopment();
       return;
     }
     const cognitoUser = this.userPool.getCurrentUser();
