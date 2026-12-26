@@ -154,6 +154,13 @@ export interface BestEntry extends SpotScore {
   status: LookupStatus;
 }
 
+/** A place on the Best page, with its spots best first. */
+export interface BestPlace {
+  locationId: string;
+  locationName: string;
+  spots: [BestEntry, ...BestEntry[]];
+}
+
 /** Reply of GET /best. */
 export interface BestPlaces {
   date: string;

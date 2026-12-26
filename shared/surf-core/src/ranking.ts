@@ -1,7 +1,7 @@
 import { angleBetween, effectiveConditions } from './conditions';
 import { forecastScore } from './forecast-score';
 import { surfScore } from './surf-scales';
-import type { BestEntry, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
+import type { BestEntry, BestPlace, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
 
 /** How close two sets of conditions must be to count as similar (FR7.2). Starting values, to adjust against real trips. */
 export const SIMILAR = { swellHeightM: 0.5, directionDeg: 45, swellPeriodS: 3 } as const;
@@ -103,6 +103,17 @@ export function rankEntries<E extends SpotScore & Pick<BestEntry, 'spotName'>>(e
   return [...entries].sort(
     (a, b) => Number(a.source === 'none') - Number(b.source === 'none') || byScore(a, b) || a.spotName.localeCompare(b.spotName),
   );
+}
+
+/** Ranked spots by place. A place ranks where its best spot does, since one good spot is reason enough to go. */
+export function groupByPlace(ranked: readonly BestEntry[]): BestPlace[] {
+  const places = new Map<string, BestPlace>();
+  for (const spot of ranked) {
+    const place = places.get(spot.locationId);
+    if (place) place.spots.push(spot);
+    else places.set(spot.locationId, { locationId: spot.locationId, locationName: spot.locationName, spots: [spot] });
+  }
+  return [...places.values()];
 }
 
 /** FR7.5: where a score came from, in words. */

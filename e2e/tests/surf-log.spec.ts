@@ -95,9 +95,12 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
 
   await page.getByTestId('nav-best').click();
   await page.getByTestId('best-tomorrow').click();
-  await expect(page.getByTestId('best-entry')).toContainText('North end, Omaha');
+  await expect(page.getByTestId('best-place')).toContainText('Omaha');
+  await expect(page.getByTestId('best-place')).toContainText('5.0 / 5');
+  await expect(page.getByTestId('best-spot')).toBeHidden();
+  await page.getByTestId('best-place').click();
+  await expect(page.getByTestId('best-spot')).toContainText('North end');
   await expect(page.getByTestId('best-source')).toHaveText('From your ratings (1)');
-  await expect(page.getByTestId('best-entry')).toContainText('5.0 / 5');
   await expectNoSidewaysScroll(page);
 
   await page.getByTestId('best-check').click();
