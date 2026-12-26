@@ -25,6 +25,8 @@ describe('scripts/build-env.mjs', () => {
     return readFileSync(join(dir, 'environment.production.ts'), 'utf8');
   }
 
+  const readIndex = () => readFileSync(join(dir, 'index.production.html'), 'utf8');
+
   it('writes the given settings, with login always on', () => {
     const written = run(ALL);
     expect(written).toContain('"apiBaseUrl": "https://api.surftracker.example.com"');
@@ -46,5 +48,37 @@ describe('scripts/build-env.mjs', () => {
     expect(() => run({ ...ALL, NG_APP_VERSION: '' })).toThrow('missing required variables: NG_APP_VERSION');
     expect(() => run({ ...ALL, NG_APP_API_BASE_URL: 'https://localhost:3020' })).toThrow('public https');
     expect(() => run({ ...ALL, NG_APP_API_BASE_URL: 'http://api.example.com' })).toThrow('public https');
+  });
+
+  describe('production index.html', () => {
+    it('adds the full image address, on the domain of the redirect address', () => {
+      run(ALL);
+      const html = readIndex();
+      expect(html).toContain('<meta property="og:image" content="https://surftracker.example.com/screens/preview.png" />');
+      expect(html).toContain('property="og:image:width" content="1200"');
+      expect(html).toContain('property="og:image:height" content="630"');
+      expect(html).toContain('property="og:image:alt"');
+    });
+
+    it('keeps every other tag of src/index.html', () => {
+      run(ALL);
+      const source = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+      const html = readIndex();
+      expect(html).toContain('<meta property="og:title"');
+      expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+      expect(html.replace(/ *<meta property="og:image[^>]*>\r?\n/g, '')).toBe(source);
+    });
+
+    it('writes no image address when nothing is set', () => {
+      run({});
+      const html = readIndex();
+      expect(html).not.toContain('og:image');
+      expect(html).toContain('<meta property="og:title"');
+    });
+
+    it('does not accept an address that breaks out of the attribute', () => {
+      run({ ...ALL, NG_APP_COGNITO_REDIRECT_URI: 'https://surftracker.example.com/callback?a="><b&c' });
+      expect(readIndex()).not.toContain('"><b');
+    });
   });
 });
