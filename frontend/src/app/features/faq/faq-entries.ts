@@ -23,13 +23,6 @@ export const FAQ: readonly FaqEntry[] = [
     onLanding: true,
   },
   {
-    id: 'other-sites',
-    question: 'Why is the score different from other surf forecasting sites?',
-    answer:
-      "Each site has its own forecast and its own way of scoring. surftracker's score is for you: it uses the swell you like and your own past surfs. It never reads their pages. You can note what they said when you log a surf.",
-    onLanding: true,
-  },
-  {
     id: 'links',
     question: 'Can I add links to other sites and surfcams?',
     answer:
