@@ -1,15 +1,16 @@
-import { Component, input, linkedSignal, output } from '@angular/core';
+import { Component, input, linkedSignal, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { parseLocation, type Location, type LocationInput } from '@surftracker/surf-core';
+import { parseLocation, parseNewLocation, type Location, type NewLocationInput } from '@surftracker/surf-core';
 import { typedNumber } from '../../shared/typed-number';
+import { FacingFields } from './facing-fields';
 import { PinFields } from './pin-fields';
 
-/** The boxes for a location: name, pin and links. Used to add one and to change one. */
+/** The boxes for a location: name, pin and links. A new one also has the direction for its first spot. */
 @Component({
   selector: 'app-location-form',
-  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, PinFields],
+  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, FacingFields, PinFields],
   template: `
     <form novalidate (submit)="submit($event, name.value, surfline.value, swellmap.value)">
       <mat-form-field>
@@ -18,6 +19,9 @@ import { PinFields } from './pin-fields';
       </mat-form-field>
       <p class="muted">Pin the water in front of the beach. Every spot here shares the conditions at this pin.</p>
       <app-pin-fields [(lat)]="lat" [(lon)]="lon" (problem)="problem.emit($event)" />
+      @if (!location()) {
+        <app-facing-fields [(facing)]="facing" />
+      }
       <mat-form-field>
         <mat-label>Surfline page (optional)</mat-label>
         <input matInput #surfline type="url" [value]="location()?.surflineUrl ?? ''" placeholder="https://" data-testid="surfline-url" />
@@ -36,16 +40,19 @@ import { PinFields } from './pin-fields';
 export class LocationForm {
   readonly location = input<Location | null>(null);
   readonly busy = input(false);
-  readonly saved = output<LocationInput>();
+  readonly saved = output<NewLocationInput>();
   /** What is wrong with the boxes, or null when that no longer applies. */
   readonly problem = output<string | null>();
 
   protected readonly lat = linkedSignal(() => String(this.location()?.lat ?? ''));
   protected readonly lon = linkedSignal(() => String(this.location()?.lon ?? ''));
 
+  protected readonly facing = signal('');
+
   protected submit(event: Event, name: string, surflineUrl: string, swellmapUrl: string): void {
     event.preventDefault();
-    const checked = parseLocation({ name, lat: typedNumber(this.lat()), lon: typedNumber(this.lon()), surflineUrl, swellmapUrl });
+    const typed = { name, lat: typedNumber(this.lat()), lon: typedNumber(this.lon()), surflineUrl, swellmapUrl };
+    const checked = this.location() ? parseLocation(typed) : parseNewLocation({ ...typed, facingDeg: typedNumber(this.facing()) });
     this.problem.emit(checked.ok ? null : checked.message);
     if (checked.ok) this.saved.emit(checked.value);
   }

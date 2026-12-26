@@ -2,7 +2,7 @@
 
 A surf log for your phone, kept to yourself or shared with friends. Pin the beaches and spots you surf, rate the size of each surf and how it was breaking, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
 
-- **Places:** a location (a beach) holds one or more spots, each pinned on a map. Conditions are looked up at the location's pin and shared by its spots.
+- **Places:** a location (a beach) holds one or more spots, each pinned on a map. A new one starts with a spot of the same name, at the same pin. Conditions are looked up at the location's pin and shared by its spots.
 - **Log:** two scores per surf, both from 1 to 9 with 5 as perfect: whether the size was right for you (too small to too big), and how it was breaking (too weak to too heavy). The worse of the two decides the surf's score out of 5. You also get the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it. Every hour of that day is kept too, for good, so you can open an old surf and see how the day looked with your surf marked on it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your places ranked for a date by their best spot. For today it looks only at the hours still to come. Open a place to see its spots, scored from your own ratings where the conditions are similar, otherwise from the forecast.
@@ -28,7 +28,7 @@ A score from 1 to 5 multiplies three things, so one bad part spoils the rest:
 - **Period:** longer is better, up to about 12 seconds.
 - **Wind:** light or off the land is best. Strong wind off the sea is worst.
 
-Set which way a spot faces, or the wind is treated as blowing across it and the swell as arriving in full. The weights are our own judgement, not Surfline's or SwellMap's. A score is about how good the surf is, not whether it is safe.
+You are asked which way the beach faces when you add a location, and can change it on each spot. Without it, the wind is treated as blowing across it and the swell as arriving in full. The weights are our own judgement, not Surfline's or SwellMap's. A score is about how good the surf is, not whether it is safe.
 
 ## Where the conditions come from
 

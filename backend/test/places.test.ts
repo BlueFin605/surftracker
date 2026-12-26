@@ -1,3 +1,4 @@
+import type { LocationWithSpots } from '@surftracker/surf-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ratingKey } from '../src/db';
 import { setupApi } from './support/api';
@@ -57,6 +58,47 @@ describe('locations (FR2.1, FR5.2)', () => {
       body: { field: 'swellmapUrl' },
     });
     expect((await call('PATCH', `/locations/${id}`, { body: ['x'] })).status).toBe(400);
+  });
+});
+
+describe("a new location's first spot", () => {
+  const OMAHA_BEACH = { name: ' Omaha ', lat: -36.34, lon: 174.8, surflineUrl: 'https://example.com/omaha' };
+
+  it('has the name and pin of the location, and the direction given', async () => {
+    const { call } = setupApi();
+    const { status, body } = await call('POST', '/locations', { body: { ...OMAHA_BEACH, facingDeg: 45 } });
+    expect(status).toBe(201);
+    const { spots, ...location } = body as LocationWithSpots;
+    expect(location).not.toHaveProperty('facingDeg');
+    expect(spots).toEqual([
+      { id: expect.any(String) as string, locationId: location.id, name: 'Omaha', lat: -36.34, lon: 174.8, facingDeg: 45, createdAt: location.createdAt, updatedAt: location.updatedAt },
+    ]);
+    expect(await call('GET', '/locations')).toEqual({ status: 200, body: { locations: [body] } });
+  });
+
+  it('needs no direction, but refuses one that is not on the compass and then saves nothing', async () => {
+    const { call, db } = setupApi();
+    expect(await call('POST', '/locations', { body: { ...OMAHA_BEACH, facingDeg: 360 } })).toMatchObject({ status: 400, body: { field: 'facingDeg' } });
+    expect(db.items.size).toBe(0);
+    const { body } = await call('POST', '/locations', { body: OMAHA_BEACH });
+    expect((body as LocationWithSpots).spots[0]).not.toHaveProperty('facingDeg');
+  });
+
+  it('is saved with the location or not at all', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { call, db } = setupApi();
+    db.transact = () => Promise.reject(new Error('down'));
+    expect((await call('POST', '/locations', { body: OMAHA_BEACH })).status).toBe(500);
+    expect(db.items.size).toBe(0);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('says who added it in a crew', async () => {
+    const { call } = setupApi();
+    await call('POST', '/crew', { body: { name: 'Sam' } });
+    const { addedBy, spots } = (await call('POST', '/locations', { body: OMAHA_BEACH })).body as LocationWithSpots;
+    expect(addedBy).toEqual(expect.any(String));
+    expect(spots[0]!.addedBy).toBe(addedBy);
   });
 });
 

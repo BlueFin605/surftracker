@@ -27,7 +27,7 @@ import { LocationForm } from './location-form';
             <div class="muted">{{ spot.lat }}, {{ spot.lon }}</div>
           </li>
         } @empty {
-          <li class="notice">No spots yet. Add one to log a surf here.</li>
+          <li class="notice">No spots yet. Add one to log surfs here and to see this place in Best.</li>
         }
       </ul>
       <a mat-flat-button routerLink="spots/new" data-testid="add-spot">Add a spot</a>

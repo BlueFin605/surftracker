@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2 } from 'aws-lambda';
-import type { Location, Rating, Spot } from '@surftracker/surf-core';
+import type { LocationWithSpots, Rating, Spot } from '@surftracker/surf-core';
 import { createApi } from '../../src/api';
 import { createConditionsLookup } from '../../src/conditions/lookup';
 import { createMemoryDb } from '../../src/db-memory';
@@ -40,7 +40,12 @@ export function setupApi(fetchImpl = savedResponses(), now = NOW) {
     return response.body as T;
   }
 
-  const addLocation = (name = 'Omaha', as = 'u1', over: object = {}) => create<Location>('/locations', { name, ...OMAHA, ...over }, as);
+  /** Takes away the spot every location starts with, so a test has only the spots it adds. */
+  async function addLocation(name = 'Omaha', as = 'u1', over: object = {}): Promise<LocationWithSpots> {
+    const location = await create<LocationWithSpots>('/locations', { name, ...OMAHA, ...over }, as);
+    for (const { id } of location.spots) await call('DELETE', `/spots/${id}`, { as });
+    return location;
+  }
   const addSpot = (locationId: string, over: object = {}, as = 'u1') =>
     create<Spot>(`/locations/${locationId}/spots`, { name: 'North end', ...OMAHA, ...over }, as);
   const addRating = (spotId: string, over: object = {}, as = 'u1') =>

@@ -82,7 +82,7 @@ import { ScoreNote } from '../../shared/score-note';
             </details>
           </li>
         } @empty {
-          <li class="notice">Add a location and its spots to see them ranked. <a routerLink="/places">Go to Places</a></li>
+          <li class="notice">Only places with a spot are ranked. Add a place, or a spot to one you have. <a routerLink="/places">Go to Places</a></li>
         }
       </ol>
     }

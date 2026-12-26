@@ -3,19 +3,22 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { compassPoint, parseSpot, type Spot } from '@surftracker/surf-core';
+import { parseSpot, type Spot } from '@surftracker/surf-core';
 import { ApiClient, errorText, type ListedRating } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { HiddenPeople, PeopleFilter, isShared } from '../../shared/people-filter';
 import { RatingCard } from '../../shared/rating-card';
 import { typedNumber } from '../../shared/typed-number';
+import { FacingFields } from './facing-fields';
 import type { Point } from './map-picker';
 import { PinFields } from './pin-fields';
+
+const degreesText = (spot: Spot | undefined): string => String(spot?.facingDeg ?? '');
 
 /** Adds a spot (`spotId` is `new`), or changes one and lists the surfs logged there. */
 @Component({
   selector: 'app-spot-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, PeopleFilter, PinFields, RatingCard],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, FacingFields, PeopleFilter, PinFields, RatingCard],
   template: `
     <p><a [routerLink]="['/places', locationId()]">Back to the location</a></p>
     <h1>{{ isNew() ? 'Add a spot' : 'Change spot' }}</h1>
@@ -27,11 +30,7 @@ import { PinFields } from './pin-fields';
         </mat-form-field>
 
         <app-pin-fields [(lat)]="lat" [(lon)]="lon" [start]="start()" (problem)="error.set($event)" />
-        <mat-form-field>
-          <mat-label>Direction the beach faces, in degrees (optional)</mat-label>
-          <input matInput #facingBox [value]="facing()" (input)="facing.set(facingBox.value)" inputmode="numeric" autocomplete="off" data-testid="spot-facing" />
-          <mat-hint>{{ facingHint() }}</mat-hint>
-        </mat-form-field>
+        <app-facing-fields [(facing)]="facing" />
 
         <div class="actions save">
           <button mat-flat-button type="submit" [disabled]="busy()" data-testid="save-spot">Save spot</button>
@@ -92,12 +91,6 @@ export class SpotPage {
   /** The location's pin, where the map opens for a new spot. */
   protected readonly start = signal<Point | null>(null);
 
-  protected readonly facingHint = computed(() => {
-    const degrees = typedNumber(this.facing());
-    const isCompass = degrees !== undefined && degrees >= 0 && degrees < 360;
-    return isCompass ? `Faces ${compassPoint(degrees)}` : 'Looking out to sea: 0 is north, 90 is east. Used to tell offshore wind from onshore, and which swell reaches it.';
-  });
-
   constructor() {
     effect(() => void this.load(this.spotId()));
   }
@@ -107,6 +100,7 @@ export class SpotPage {
       const location = (await this.api.locations()).find((l) => l.id === this.locationId());
       if (id === 'new' && location) {
         this.start.set(location);
+        this.facing.set(degreesText(location.spots[0])); // Spots on one beach mostly face the same way.
         this.ready.set(true);
         return;
       }
@@ -124,7 +118,7 @@ export class SpotPage {
     this.name.set(spot.name);
     this.lat.set(String(spot.lat));
     this.lon.set(String(spot.lon));
-    this.facing.set(spot.facingDeg === undefined ? '' : String(spot.facingDeg));
+    this.facing.set(degreesText(spot));
     this.ready.set(true);
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergePatch, parseCoordinates, parseIsoTime, parseLocation, parseProfile, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
+import { mergePatch, parseCoordinates, parseIsoTime, parseLocation, parseNewLocation, parseProfile, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
 
 const NOW = new Date('2026-12-25T10:00:00.000Z');
 const rating = { spotId: 'spot-1', at: '2026-12-25T09:00:00Z', size: 3, breaking: 4 };
@@ -29,6 +29,21 @@ describe('location rules (FR2.1, FR5.2)', () => {
   it('merges a patch: null clears an optional field, unknown fields are dropped', () => {
     const merged = mergePatch({ name: 'Omaha', surflineUrl: 'https://example.com/a' }, { surflineUrl: null, id: 'evil' }, LOCATION_FIELDS);
     expect(merged).toEqual({ name: 'Omaha' });
+  });
+});
+
+describe('new location rules', () => {
+  const omaha = { name: 'Omaha', lat: -36.34, lon: 174.8 };
+
+  it('takes a direction for the first spot, which can be left out', () => {
+    expect(parseNewLocation({ ...omaha, facingDeg: 60 })).toEqual({ ok: true, value: { ...omaha, facingDeg: 60 } });
+    expect(parseNewLocation({ ...omaha, facingDeg: null })).toEqual({ ok: true, value: omaha });
+    expect(parseLocation({ ...omaha, facingDeg: 60 })).toEqual({ ok: true, value: omaha });
+  });
+
+  it('refuses what a location or a spot would', () => {
+    expect(parseNewLocation({ ...omaha, facingDeg: 360 })).toMatchObject({ ok: false, field: 'facingDeg' });
+    expect(parseNewLocation({ ...omaha, name: ' ' })).toMatchObject({ ok: false, field: 'name' });
   });
 });
 

@@ -3,7 +3,7 @@ import { addPlace, dateIn, expectNoSidewaysScroll, startClean } from './support'
 
 test.beforeEach(({ page, request }) => startClean(page, request));
 
-test('adds a location and a spot, each placed on the map', async ({ page }) => {
+test('adds a location that starts with a spot, then another, each placed on the map', async ({ page }) => {
   await page.goto('/places');
   await page.getByTestId('add-location').click();
   await page.getByTestId('location-name').fill('Omaha');
@@ -11,12 +11,18 @@ test('adds a location and a spot, each placed on the map', async ({ page }) => {
   await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
   await page.getByTestId('pin-lat').fill('-36.34');
   await page.getByTestId('pin-lon').fill('174.8');
+  await page.getByTestId('facing-point').selectOption('North-east');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-location').click();
   await expect(page.getByRole('heading', { name: 'Omaha' })).toBeVisible();
+  const spots = page.getByTestId('spot');
+  await expect(spots).toHaveCount(1);
+  await expect(spots).toContainText('Omaha');
+  await expect(spots).toContainText('-36.34, 174.8');
   await expectNoSidewaysScroll(page);
 
   await page.getByTestId('add-spot').click();
+  await expect(page.getByTestId('facing-point').locator('option:checked')).toHaveText('North-east'); // As the first spot.
   await page.getByTestId('spot-name').fill('North end');
   await page.getByTestId('map').click({ position: { x: 150, y: 120 } });
   await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
@@ -26,8 +32,9 @@ test('adds a location and a spot, each placed on the map', async ({ page }) => {
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-spot').click();
 
-  await expect(page.getByTestId('spot')).toContainText('North end');
-  await expect(page.getByTestId('spot')).toContainText('-36.35, 174.78');
+  await expect(spots).toHaveCount(2);
+  await expect(spots.last()).toContainText('North end');
+  await expect(spots.last()).toContainText('-36.35, 174.78');
 });
 
 test('logs two surfs on one day, correcting a value, then uses them to check and rank', async ({ page, request }) => {
