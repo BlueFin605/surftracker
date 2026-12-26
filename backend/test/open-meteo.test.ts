@@ -29,7 +29,7 @@ describe('conditions for one time (FR4.2, FR4.4)', () => {
       conditions: {
         swellHeightM: 0.54,
         swellDirectionDeg: 88,
-        swellPeriodS: 4.15,
+        swellPeriodS: 7.35,
         windSpeedKmh: 16.8,
         windDirectionDeg: 52,
         tideHeightM: 1.34,
@@ -62,6 +62,41 @@ describe('conditions for one time (FR4.2, FR4.4)', () => {
     const { lookup } = setup(shifted);
     const { conditions } = await lookup.at('u1', OMAHA, '2026-12-26T11:20:00.000Z');
     expect(conditions).toMatchObject({ windSpeedKmh: 5.1, windDirectionDeg: 108 });
+  });
+});
+
+describe('swell period', () => {
+  const PEAK = 'wave_peak_period_ecmwf_wam';
+  const at9 = async (change: (hourly: Record<string, (number | null)[]>) => void) => {
+    const { lookup } = setup(
+      savedResponses((body, _lat, source) => {
+        if (source === 'marine') change((body as { hourly: Record<string, (number | null)[]> }).hourly);
+        return body;
+      }),
+    );
+    return lookup.at('u1', OMAHA, AT_9AM);
+  };
+
+  it('asks for both models in the one marine request', async () => {
+    const { lookup, fetchImpl } = setup();
+    await lookup.at('u1', OMAHA, AT_9AM);
+    const [marine] = fetchImpl.mock.calls.map(([url]) => new URL(String(url))).filter((url) => url.hostname.startsWith('marine'));
+    expect(marine!.searchParams.get('models')).toBe('best_match,ecmwf_wam');
+  });
+
+  it('is the average period for an hour with no peak period', async () => {
+    expect((await at9((hourly) => (hourly[PEAK]![9] = null))).conditions.swellPeriodS).toBe(4.15);
+  });
+
+  it('is left out when there is no swell for the hour, though the peak period reaches further ahead', async () => {
+    const { lookup } = setup();
+    const { status, conditions } = await lookup.at('u1', OMAHA, '2027-01-06T20:00:00.000Z');
+    expect(status).toBe('beyond_forecast');
+    expect(conditions).not.toHaveProperty('swellPeriodS');
+  });
+
+  it('makes the swell unavailable when the reply has no peak period field at all', async () => {
+    expect((await at9((hourly) => delete hourly[PEAK])).status).toBe('unavailable');
   });
 });
 

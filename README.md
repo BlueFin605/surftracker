@@ -40,6 +40,7 @@ You are asked which way the beach faces when you add a location, and can change 
 [Open-Meteo](https://open-meteo.com) provides the swell, wind and sea level, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It needs no key. Things to know:
 
 - **The free service is for non-commercial use**, up to 10,000 requests a day. surftracker stops at 8,000 a day for the whole app and 500 a day for each person, then shows conditions as not available until the next day (UTC). A new location costs two requests, for one day or a whole week; repeats are served from a cache.
+- **Swell period is the peak period**, the one surf forecasts usually quote. It comes from the ECMWF model and is for the whole sea, so on a day with little swell it can be the period of the wind waves. Before November 2025 there is only the average period, which is a few seconds shorter. Swell height and direction come from Open-Meteo's best match.
 - Swell is forecast about 8 to 11 days ahead. Further out, there is no ranking.
 - The tide comes from modelled sea level on a coarse grid, and may be missing for older dates. **Do not use it for navigation.**
 - Location coordinates are sent rounded to two decimals (about 1 km), with nothing about who is asking.

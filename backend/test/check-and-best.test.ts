@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// 09:00 on 27 December at Omaha: 0.54 m from 88 degrees, 4.15 s, wind from 52, high tide
+// 09:00 on 27 December at Omaha: 0.54 m from 88 degrees, 7.35 s, wind from 52, high tide
 const SIMILAR = { swellHeightM: 0.6, swellDirectionDeg: 80, swellPeriodS: 5, windDirectionDeg: 50, tideStage: 'high' };
 
 async function withTwoSpots(...args: Parameters<typeof setupApi>) {
@@ -33,7 +33,7 @@ describe('GET /locations/{id}/forecast (FR6)', () => {
     expect(forecast.location).toMatchObject({ name: 'Omaha', lat: -36.34 });
     expect(forecast.days.map((d) => d.date)).toEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
     expect(forecast.days.every((d) => d.status === 'ok' && d.hours.length === 24)).toBe(true);
-    expect(forecast.days[0]!.hours[9]).toMatchObject({ localHour: 9, conditions: { swellHeightM: 0.54, swellPeriodS: 4.15, windSpeedKmh: 16.8, tideStage: 'high' } });
+    expect(forecast.days[0]!.hours[9]).toMatchObject({ localHour: 9, conditions: { swellHeightM: 0.54, swellPeriodS: 7.35, windSpeedKmh: 16.8, tideStage: 'high' } });
     expect(forecast.spots.map((s) => [s.id, s.ratings.map((r) => r.id)])).toEqual([
       [north.id, [newer.id, older.id]],
       [south.id, []],
@@ -73,7 +73,7 @@ describe('GET /best (FR7)', () => {
     expect(best.date).toBe('2026-12-27');
     expect(best.entries).toMatchObject([
       { spotId: south.id, spotName: 'South end', locationName: 'Omaha', source: 'ratings', ratingCount: 2, score: 4.5 },
-      { spotId: north.id, source: 'forecast', ratingCount: 0, score: expect.closeTo(1.55, 2) as number },
+      { spotId: north.id, source: 'forecast', ratingCount: 0, score: expect.closeTo(2.25, 2) as number },
     ]);
     // The swell peaks at 0.58 m from 12:00 to 14:00, and the wind off the sea is lightest at 14:00.
     expect(best.entries[1]!.best).toMatchObject({ localHour: 14, conditions: { swellHeightM: 0.58 } });
