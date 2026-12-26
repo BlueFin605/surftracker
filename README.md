@@ -13,6 +13,8 @@ The first time you sign in, the app guides you through your level and your first
 
 You can install it from the browser's menu like any other app. When a new version is out, it asks before updating. The menu under your initial, at the top right, shows which version you have.
 
+Common questions are answered at `/faq`, which is in the same menu and open to anyone.
+
 ## Sharing
 
 Everything is private to the person who logged it, unless they join a crew. You can be in one crew at a time.

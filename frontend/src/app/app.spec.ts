@@ -30,6 +30,7 @@ describe('App shell', () => {
     expect(item('menu-email').textContent).toBe('sam@example.com');
     expect(item('nav-profile').getAttribute('href')).toBe('/profile');
     expect(item('nav-crew').getAttribute('href')).toBe('/crew');
+    expect(item('nav-faq').getAttribute('href')).toBe('/faq');
     expect(item('menu-version').textContent).toBe('Version dev');
     item('sign-out').click();
     expect(auth.logout).toHaveBeenCalled();
