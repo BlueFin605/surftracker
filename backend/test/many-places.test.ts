@@ -33,7 +33,7 @@ afterEach(() => {
 describe('asking for places together (NFR4)', () => {
   it('makes one swell and one wind request, and gives each place its own values in order', async () => {
     const ownSwell = savedResponses((body, lat, source) => {
-      if (source === 'marine') (body as { hourly: { swell_wave_height: number[] } }).hourly.swell_wave_height[9] = -Number(lat);
+      if (source === 'marine') (body as { hourly: { swell_wave_height_marine_best_match: number[] } }).hourly.swell_wave_height_marine_best_match[9] = -Number(lat);
       return body;
     });
     const { lookup, requests } = setup(ownSwell);

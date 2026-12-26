@@ -21,8 +21,8 @@ describe('saved-forecast mode', () => {
     };
     const coming = await answer('marine-api.open-meteo.com', '2026-12-30');
     expect(coming.time![0]).toBe(Date.parse('2026-12-29T11:00:00Z') / 1000);
-    expect(coming.swell_wave_height![9]).toBe(0.54);
-    expect((await answer('marine-api.open-meteo.com', '2027-01-08')).swell_wave_height![9]).toBeNull();
+    expect(coming.swell_wave_height_marine_best_match![9]).toBe(0.54);
+    expect((await answer('marine-api.open-meteo.com', '2027-01-08')).swell_wave_height_marine_best_match![9]).toBeNull();
     expect((await answer('api.open-meteo.com', '2024-03-01')).wind_speed_10m![9]).toBe(13.2);
   });
 
@@ -31,7 +31,7 @@ describe('saved-forecast mode', () => {
     const { hourly } = (await response.json()) as { hourly: Record<string, (number | null)[]> };
     expect(hourly.time).toHaveLength(7 * 24);
     expect(hourly.time![24]! - hourly.time![0]!).toBe(86_400);
-    expect([hourly.swell_wave_height![9], hourly.swell_wave_height![6 * 24 + 9]]).toEqual([0.54, null]);
+    expect([hourly.swell_wave_height_marine_best_match![9], hourly.swell_wave_height_marine_best_match![6 * 24 + 9]]).toEqual([0.54, null]);
   });
 
   it('gives a list for several places and a single object for one, like the service', async () => {
@@ -40,7 +40,7 @@ describe('saved-forecast mode', () => {
       return (await fixtureFetch(ON, now)!(`https://marine-api.open-meteo.com/v1/marine?${query}`)).json();
     };
     const one = await answer('-36.34');
-    expect(one).toHaveProperty('hourly.swell_wave_height');
+    expect(one).toHaveProperty('hourly.swell_wave_height_marine_best_match');
     expect(await answer('-36.34,-36.84')).toEqual([one, one]);
   });
 
