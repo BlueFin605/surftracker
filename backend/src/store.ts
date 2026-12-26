@@ -11,6 +11,7 @@ import {
   ratingKey,
   spotKey,
   userPk,
+  type Condition,
   type Db,
   type Item,
   type Key,
@@ -47,10 +48,18 @@ function recordsOf<T extends { id: string }>(db: Db, pk: string, prefix: string,
     },
     list: async (): Promise<T[]> => (await db.queryItems(pk, prefix)).map((item) => toRecord<T>(item)),
     add: (record: T): Promise<void> => db.putItem({ ...keyFor(record.id), ...record }),
-    /** Saves an edit. A record deleted since it was read stays deleted and answers 404. */
-    replace: async (record: T): Promise<void> => {
+    /** Leaves one that is there already as it is. */
+    addIfNew: async (record: T): Promise<void> => {
       try {
-        await db.putItem({ ...keyFor(record.id), ...record }, { mustExist: true });
+        await db.putItem({ ...keyFor(record.id), ...record }, 'new');
+      } catch (err) {
+        if (!(err instanceof ConditionFailedError)) throw err;
+      }
+    },
+    /** Saves an edit. A record deleted since it was read stays deleted and answers 404, as does one without the values in `onlyIf`. */
+    replace: async (record: T, onlyIf: Condition = 'exists'): Promise<void> => {
+      try {
+        await db.putItem({ ...keyFor(record.id), ...record }, onlyIf);
       } catch (err) {
         if (err instanceof ConditionFailedError) throw notFound();
         throw err;
@@ -68,12 +77,14 @@ export function placeRecords(db: Db, pk: string) {
     location: locations.find,
     locations: locations.list,
     addLocation: locations.add,
+    addLocationIfNew: locations.addIfNew,
     replaceLocation: locations.replace,
     removeLocations: locations.remove,
 
     spot: spots.find,
     spots: spots.list,
     addSpot: spots.add,
+    addSpotIfNew: spots.addIfNew,
     replaceSpot: spots.replace,
     removeSpots: spots.remove,
   };

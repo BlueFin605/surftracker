@@ -66,6 +66,15 @@ describe('CrewPage', () => {
     expect(page.all('member')).toHaveLength(1);
   });
 
+  it('catches up when the person was removed while the page was open', async () => {
+    const crew = jest.fn().mockResolvedValueOnce(crewOf('Sam', 'Dean', 'Sam')).mockResolvedValue(null);
+    const page = await open(null, { crew, inviteToCrew: jest.fn().mockRejectedValue(failure(404)) });
+    await page.click('make-invite');
+    expect(page.alert()).toBe('You are not in this crew any more.');
+    expect(page.all('member')).toHaveLength(0);
+    expect(page.all('start-crew')).toHaveLength(1);
+  });
+
   it('shows a failed load, and no form to start a crew', async () => {
     const page = await open(null, { crew: jest.fn().mockRejectedValue(failure(0)) });
     expect(page.alert()).toContain('Could not reach surftracker');

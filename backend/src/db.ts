@@ -34,14 +34,17 @@ export class ConditionFailedError extends Error {
   }
 }
 
-/** One step of a transaction. `version` is the item's own `version` attribute as it was last read. */
-export type Write = { put: Item; onlyIf: 'new' | { version: number } } | { remove: Key; onlyIf: 'exists' | { version: number } };
+/** What must hold for a write to happen: there is no such item yet, there is one, or there is one with these values. */
+export type Condition = 'new' | 'exists' | Record<string, string | number>;
+
+/** One step of a transaction. */
+export type Write = ({ put: Item } | { remove: Key }) & { onlyIf: Condition };
 
 /** Reads see every write that finished before them, so someone who has left a crew sees nothing more of it. */
 export interface Db {
   getItem(pk: string, sk: string): Promise<Item | undefined>;
-  /** Create or replace an item. With `mustExist`, throws `ConditionFailedError` when there is nothing to replace. */
-  putItem(item: Item, options?: { mustExist?: boolean }): Promise<void>;
+  /** Create or replace an item. Throws `ConditionFailedError` when a condition is given and does not hold. */
+  putItem(item: Item, onlyIf?: Condition): Promise<void>;
   /** Remove an item (no error when it is already gone). */
   deleteItem(pk: string, sk: string): Promise<void>;
   /** Every item in a partition whose sk starts with `skPrefix`, in sk order. */
@@ -82,11 +85,18 @@ export const usageKey = (sub: string | undefined, utcDate: string): Key => ({
   sk: `USAGE#${utcDate}`,
 });
 
+function toExpression(onlyIf: Condition) {
+  if (typeof onlyIf === 'string') return { ConditionExpression: onlyIf === 'new' ? 'attribute_not_exists(pk)' : 'attribute_exists(pk)' };
+  const fields = Object.entries(onlyIf);
+  return {
+    ConditionExpression: fields.map(([name]) => `#${name} = :${name}`).join(' AND '),
+    ExpressionAttributeNames: Object.fromEntries(fields.map(([name]) => [`#${name}`, name])),
+    ExpressionAttributeValues: Object.fromEntries(fields.map(([name, value]) => [`:${name}`, value])),
+  };
+}
+
 function toTransactItem(tableName: string, write: Write) {
-  const condition =
-    typeof write.onlyIf === 'object'
-      ? { ConditionExpression: '#version = :version', ExpressionAttributeNames: { '#version': 'version' }, ExpressionAttributeValues: { ':version': write.onlyIf.version } }
-      : { ConditionExpression: write.onlyIf === 'new' ? 'attribute_not_exists(pk)' : 'attribute_exists(pk)' };
+  const condition = toExpression(write.onlyIf);
   return 'put' in write
     ? { Put: { TableName: tableName, Item: write.put, ...condition } }
     : { Delete: { TableName: tableName, Key: write.remove, ...condition } };
@@ -107,15 +117,9 @@ export function createDynamoDb(tableName = process.env.TABLE_NAME ?? '', client?
       const res = await doc.send(new GetCommand({ TableName: tableName, Key: { pk, sk }, ConsistentRead: true }));
       return res.Item as Item | undefined;
     },
-    async putItem(item, options) {
+    async putItem(item, onlyIf) {
       try {
-        await doc.send(
-          new PutCommand({
-            TableName: tableName,
-            Item: item,
-            ...(options?.mustExist ? { ConditionExpression: 'attribute_exists(pk)' } : {}),
-          }),
-        );
+        await doc.send(new PutCommand({ TableName: tableName, Item: item, ...(onlyIf && toExpression(onlyIf)) }));
       } catch (err) {
         if (err instanceof Error && err.name === 'ConditionalCheckFailedException') throw new ConditionFailedError();
         throw err;

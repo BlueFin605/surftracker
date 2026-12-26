@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MAX_CREW_NAME, parseCrewName, type Crew, type CrewMember } from '@surftracker/surf-core';
-import { ApiClient, errorText } from '../../core/api/api-client';
+import { ApiClient, errorText, isNotFound } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 
 /** The people who see each other's logs: starting a crew, inviting to it, and leaving it. */
@@ -178,9 +178,20 @@ export class CrewPage {
     try {
       await action();
     } catch (err: unknown) {
-      this.error.set(errorText(err));
+      this.error.set(isNotFound(err) ? await this.catchUp() : errorText(err));
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The crew has changed since it was shown. Shows it as it is now, and gives what to say. */
+  private async catchUp(): Promise<string> {
+    this.forgetLink();
+    try {
+      await this.load();
+    } catch (err: unknown) {
+      return errorText(err);
+    }
+    return this.crew() ? 'The crew has changed. This is how it is now.' : 'You are not in this crew any more.';
   }
 }

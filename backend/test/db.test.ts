@@ -52,7 +52,7 @@ describe('in-memory Db', () => {
 
   it('refuses to replace an item that has gone', async () => {
     const db = createMemoryDb();
-    await expect(db.putItem({ ...ratingKey('u1', 'r') }, { mustExist: true })).rejects.toBeInstanceOf(ConditionFailedError);
+    await expect(db.putItem({ ...ratingKey('u1', 'r') }, 'exists')).rejects.toBeInstanceOf(ConditionFailedError);
   });
 
   it('adds to a counter', async () => {
@@ -76,7 +76,7 @@ describe('DynamoDB Db', () => {
     const failed = Object.assign(new Error('x'), { name: 'ConditionalCheckFailedException' });
     const { client, sent } = fakeClient([failed, new Error('throttled')]);
     const db = createDynamoDb('t', client);
-    await expect(db.putItem({ pk: 'a', sk: 'b' }, { mustExist: true })).rejects.toBeInstanceOf(ConditionFailedError);
+    await expect(db.putItem({ pk: 'a', sk: 'b' }, 'exists')).rejects.toBeInstanceOf(ConditionFailedError);
     await expect(db.putItem({ pk: 'a', sk: 'b' })).rejects.toThrow('throttled');
     expect(sent[0]).toMatchObject({ name: PutCommand.name, input: { ConditionExpression: 'attribute_exists(pk)' } });
     expect(sent[1]!.input.ConditionExpression).toBeUndefined();
@@ -123,6 +123,21 @@ describe('transactions', () => {
     await expect(write()).rejects.toBeInstanceOf(ConditionFailedError);
     await expect(write()).rejects.toBeInstanceOf(ConditionFailedError);
     await expect(write()).rejects.toThrow('cancelled');
+  });
+
+  it('and single writes can depend on the values that are there', async () => {
+    const { client, sent } = fakeClient([]);
+    await createDynamoDb('t', client).putItem(crew, { spotId: 's', locationId: 'l' });
+    expect(sent[0]!.input).toMatchObject({
+      ConditionExpression: '#spotId = :spotId AND #locationId = :locationId',
+      ExpressionAttributeNames: { '#spotId': 'spotId', '#locationId': 'locationId' },
+      ExpressionAttributeValues: { ':spotId': 's', ':locationId': 'l' },
+    });
+    const db = createMemoryDb();
+    await db.putItem({ ...crew, spotId: 's' });
+    await expect(db.putItem(crew, { spotId: 'other' })).rejects.toBeInstanceOf(ConditionFailedError);
+    await db.putItem(crew, { spotId: 's' });
+    expect([...db.items.values()]).toEqual([crew]);
   });
 
   it('write nothing in memory either when one condition fails', async () => {

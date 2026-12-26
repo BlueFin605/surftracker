@@ -144,6 +144,7 @@ const REFUSALS: Partial<Record<string, string>> = {
   in_use: 'Someone else in your crew has logged surfs here, so it cannot be deleted.',
   already_in_crew: 'You are already in a crew. To join or start another, leave it first from the Crew page.',
   crew_full: 'This crew is full.',
+  too_many_invites: 'Your crew has made a lot of invite links this week. Send one again that still works, or wait until one runs out.',
   not_allowed: 'Only the longest-standing member can remove someone.',
   try_again: 'Someone else changed the crew at the same time. Please try again.',
 };

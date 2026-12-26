@@ -2,7 +2,7 @@
  * The crew a person shares their log with.
  *   GET    /crew                     {crew: {members: [{id, name, joinedAt, isYou}]}}, or {crew: null}
  *   POST   /crew                     {name} -> 201 as GET; 409 already_in_crew
- *   POST   /crew/invites             201 {invite, expiresAt}; anyone in the crew may
+ *   POST   /crew/invites             201 {invite, expiresAt}; anyone in the crew may; 409 too_many_invites
  *   GET    /crew/invites/{invite}    {members: [name], nearby: [{mine, crew: [location with spots]}]}
  *   POST   /crew/join                {invite, name, matches?: {locations, spots}} -> 201 as GET /crew
  *   DELETE /crew/members/{id}        204: leave, or remove someone; 403 unless the longest-standing member
@@ -37,7 +37,8 @@ export function crewRoutes({ db, now }: ApiDeps): Route[] {
       const theirs = withSpots(crew);
       const nearby = withSpots(mine)
         .map((location) => ({ mine: location, crew: placesWithin(location, theirs, NEARBY_KM) }))
-        .filter((n) => n.crew.length > 0);
+        // One that the crew has already, from when they were in it before, is the same place whatever they say.
+        .filter(({ mine: { id }, crew: near }) => near.length > 0 && !theirs.some((l) => l.id === id));
       const body: InviteDetails = { members, nearby };
       return { status: 200, body };
     }),

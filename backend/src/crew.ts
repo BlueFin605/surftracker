@@ -2,19 +2,21 @@
  * Crews: who is in one, and so whose records a person may read. `openStore` is the way the routes reach shared records.
  *
  * The crew item holds its members and invites, with a version. Every change to who is in it is one transaction over that
- * item and the person's membership, so the two never disagree. Places are copied before the switch, in both directions,
- * and keep their ids. If a copy fails part way the person is still where they were, and trying again is safe.
+ * item and the person's membership, so the two never disagree. Places are copied and keep their ids:
+ *   - Joining copies them after the transaction, so a crew never gets the places of someone who did not join. What is
+ *     still to be done is on the membership, and the next request from anyone in the crew does it.
+ *   - Leaving copies them before it, and deletes nothing until it has succeeded.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { isSameName, type CrewPerson, type CrewRating, type Invite, type PlaceMatches, type Rating } from '@surftracker/surf-core';
-import { placesToKeep, planJoin, type JoinPlan, type Moves, type Places } from './crew-places';
+import { isSameName, type CrewPerson, type CrewRating, type Invite, type Location, type PlaceMatches, type Rating, type Spot } from '@surftracker/surf-core';
+import { placesToKeep, planJoin, type JoinPlan, type Places } from './crew-places';
 import { ConditionFailedError, crewKey, crewPk, membershipKey, userPk, type Db } from './db';
 import { HttpError, notFound } from './router';
 import { inBatches, personRecords, placeRecords, toRecord } from './store';
 
 export const MAX_MEMBERS = 20;
 const INVITE_DAYS = 7;
-const MAX_INVITES = 20;
+export const MAX_INVITES = 20;
 const UUID_LENGTH = 36;
 const ATTEMPTS = 4;
 
@@ -37,8 +39,8 @@ interface StoredCrew {
 interface Membership {
   crewId: string;
   memberId: string;
-  /** Ratings still to be pointed at the crew's spots. Gone once that is done. */
-  moves?: Moves;
+  /** Places still to be copied to the crew, and ratings still to be pointed at its spots. Gone once that is done. */
+  toDo?: Pick<JoinPlan, 'added' | 'moves'>;
 }
 
 async function readMembership(db: Db, sub: string): Promise<Membership | undefined> {
@@ -83,8 +85,17 @@ async function retryOnClash<T>(attempt: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Points a person's ratings at the crew's spots. Safe to do again after stopping part way. */
-async function finishMoves(db: Db, sub: string, { moves = {}, ...membership }: Membership): Promise<void> {
+/**
+ * Copies a person's places to the crew, then points their ratings at the crew's spots. Safe to do again after stopping
+ * part way, and by several requests at once: nothing changed since is overwritten.
+ */
+async function finishJoining(db: Db, sub: string, { toDo, ...membership }: Membership): Promise<void> {
+  if (!toDo) return;
+  const { added, moves } = toDo;
+  const crewPlaces = placeRecords(db, crewPk(membership.crewId));
+  await inBatches(added.locations, crewPlaces.addLocationIfNew);
+  await inBatches(added.spots, crewPlaces.addSpotIfNew);
+
   const person = personRecords(db, sub);
   const toMove = (await person.ratings()).filter(({ spotId, locationId }) => {
     const to = moves[spotId];
@@ -96,13 +107,13 @@ async function finishMoves(db: Db, sub: string, { moves = {}, ...membership }: M
     const day = await person.ratingDay(rating);
     if (day) await person.saveRatingDay(moved, day);
     try {
-      await person.replaceRating(moved);
+      await person.replaceRating(moved, { spotId: rating.spotId, locationId: rating.locationId });
     } catch (err) {
-      if (!(err instanceof HttpError)) throw err; // Otherwise it was deleted meanwhile.
+      if (!(err instanceof HttpError)) throw err; // Otherwise it was moved or deleted meanwhile.
     }
   });
   try {
-    await db.putItem({ ...membershipKey(sub), ...membership }, { mustExist: true });
+    await db.putItem({ ...membershipKey(sub), ...membership }, { memberId: membership.memberId });
   } catch (err) {
     if (!(err instanceof ConditionFailedError)) throw err; // Otherwise they have left meanwhile.
   }
@@ -114,7 +125,7 @@ export async function crewOf(db: Db, sub: string): Promise<{ crew: StoredCrew; m
   return retryOnClash(async () => {
     const membership = await readMembership(db, sub);
     if (!membership) return undefined;
-    if (membership.moves) await finishMoves(db, sub, membership);
+    await finishJoining(db, sub, membership);
     const crew = await readCrew(db, membership.crewId);
     const me = crew?.members.find((m) => m.id === membership.memberId);
     if (!crew || !me) throw new ConditionFailedError();
@@ -122,12 +133,23 @@ export async function crewOf(db: Db, sub: string): Promise<{ crew: StoredCrew; m
   });
 }
 
+/** False when they have left since the crew was read. Otherwise their places and ratings are ready to be read. */
+async function isStillIn(db: Db, crewId: string, member: Member): Promise<boolean> {
+  const membership = await readMembership(db, member.sub);
+  if (membership?.crewId !== crewId || membership.memberId !== member.id) return false;
+  await finishJoining(db, member.sub, membership);
+  return true;
+}
+
 /** Everything a person may use: their own ratings, the places they own or share, and the rest of the crew's ratings. */
 export async function openStore(db: Db, sub: string) {
   const mine = await crewOf(db, sub);
-  const others = (mine?.crew.members ?? [])
-    .filter((m) => m.id !== mine?.me.id)
-    .map((m) => ({ by: { id: m.id, name: m.name }, records: personRecords(db, m.sub) }));
+  const others: { by: CrewPerson; records: ReturnType<typeof personRecords> }[] = [];
+  if (mine) {
+    const members = mine.crew.members.filter((m) => m.id !== mine.me.id);
+    const areIn = await Promise.all(members.map((m) => isStillIn(db, mine.crew.id, m)));
+    for (const { id, name, sub } of members.filter((_, i) => areIn[i])) others.push({ by: { id, name }, records: personRecords(db, sub) });
+  }
   return {
     ...personRecords(db, sub),
     ...placeRecords(db, mine ? crewPk(mine.crew.id) : userPk(sub)),
@@ -152,11 +174,10 @@ async function requireNoCrew(db: Db, sub: string): Promise<void> {
   if (await readMembership(db, sub)) throw new HttpError(409, 'already_in_crew');
 }
 
-/** Copies the person's places into the crew, then puts them in it. */
+/** Puts the person in the crew. `finishJoining` does the rest. */
 async function enter(db: Db, sub: string, crew: StoredCrew, person: Pick<Member, 'id' | 'name' | 'joinedAt'>, plan: JoinPlan): Promise<void> {
-  await addPlaces(db, crewPk(crew.id), plan.added);
   const members = [...crew.members, { ...person, sub, brought: plan.brought }];
-  const membership: Membership = { crewId: crew.id, memberId: person.id, moves: Object.keys(plan.moves).length > 0 ? plan.moves : undefined };
+  const membership: Membership = { crewId: crew.id, memberId: person.id, toDo: { added: plan.added, moves: plan.moves } };
   await db.transact([
     { put: { ...crewKey(crew.id), ...crew, members, version: crew.version + 1 }, onlyIf: crew.version === 0 ? 'new' : { version: crew.version } },
     { put: { ...membershipKey(sub), ...membership }, onlyIf: 'new' },
@@ -171,9 +192,7 @@ export async function startCrew(db: Db, sub: string, name: string, now: Date): P
   try {
     await enter(db, sub, crew, person, plan);
   } catch (err) {
-    if (!(err instanceof ConditionFailedError)) throw err;
-    await removePlaces(db, crewPk(crew.id), plan.added); // Nothing else knows this crew's id.
-    throw new HttpError(409, 'already_in_crew');
+    throw err instanceof ConditionFailedError ? new HttpError(409, 'already_in_crew') : err;
   }
 }
 
@@ -185,7 +204,8 @@ export async function createInvite(db: Db, sub: string, now: Date): Promise<Invi
     const mine = await crewOf(db, sub);
     if (!mine) throw notFound();
     const { crew } = mine;
-    const valid = crew.invites.filter((i) => i.expiresAt > now.toISOString()).slice(1 - MAX_INVITES);
+    const valid = crew.invites.filter((i) => i.expiresAt > now.toISOString());
+    if (valid.length >= MAX_INVITES) throw new HttpError(409, 'too_many_invites');
     const changed = { ...crewKey(crew.id), ...crew, invites: [...valid, { code, expiresAt }], version: crew.version + 1 };
     await db.transact([{ put: changed, onlyIf: { version: crew.version } }]);
     return { invite: `${crew.id}-${code}`, expiresAt };
@@ -218,7 +238,6 @@ export async function joinCrew(db: Db, sub: string, asked: { invite: string; nam
       throw new HttpError(400, 'validation', { field: 'name', message: 'Someone in this crew already has that name. Choose another.' });
     }
     const [mine, places] = await Promise.all([readPlaces(db, userPk(sub)), readPlaces(db, crewPk(crew.id))]);
-    // Places copied by an attempt that fails are left there: another attempt by the same person may be relying on them.
     await enter(db, sub, crew, person, planJoin(mine, places, asked.matches, person.id));
   });
 }
@@ -232,15 +251,15 @@ export async function leaveCrew(db: Db, sub: string, memberId: string): Promise<
     const { crew, me } = mine;
     const isRemoval = leaver.id !== me.id;
     if (isRemoval && crew.members[0]?.id !== me.id) throw new HttpError(403, 'not_allowed');
-    if (isRemoval) await crewOf(db, leaver.sub); // Finishes moving their ratings, which decide the places they keep.
+    if (isRemoval) await crewOf(db, leaver.sub); // Finishes their joining: their ratings decide the places they keep.
 
     const [places, ratings, old] = await Promise.all([
       readPlaces(db, crewPk(crew.id)),
       personRecords(db, leaver.sub).ratings(),
       readPlaces(db, userPk(leaver.sub)), // From before they joined, and out of date.
     ]);
-    await removePlaces(db, userPk(leaver.sub), old);
-    await addPlaces(db, userPk(leaver.sub), placesToKeep(places, ratings, leaver));
+    const kept = placesToKeep(places, ratings, leaver);
+    await addPlaces(db, userPk(leaver.sub), kept);
 
     const members = crew.members.filter((m) => m.id !== leaver.id);
     // Someone who was removed must not get back in with a link they still have.
@@ -250,6 +269,9 @@ export async function leaveCrew(db: Db, sub: string, memberId: string): Promise<
       members.length > 0 ? { put: { ...crewKey(crew.id), ...crew, members, invites, version: crew.version + 1 }, onlyIf } : { remove: crewKey(crew.id), onlyIf },
       { remove: membershipKey(leaver.sub), onlyIf: 'exists' },
     ]);
+    // One added from another tab while they were joining never reached the crew, so it is not out of date.
+    const isOutOfDate = (place: Location | Spot): boolean => place.createdAt < leaver.joinedAt && ![...kept.locations, ...kept.spots].some((k) => k.id === place.id);
+    await removePlaces(db, userPk(leaver.sub), { locations: old.locations.filter(isOutOfDate), spots: old.spots.filter(isOutOfDate) });
     if (members.length === 0) await removePlaces(db, crewPk(crew.id), places);
   });
 }

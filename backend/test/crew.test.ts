@@ -1,6 +1,6 @@
 import type { BestPlaces, Crew, ForecastDay, Invite, InviteDetails, Location, LocationForecast, LocationWithSpots, PlaceMatches, Spot, SurfLog } from '@surftracker/surf-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_MEMBERS } from '../src/crew';
+import { MAX_INVITES, MAX_MEMBERS } from '../src/crew';
 import { setupApi } from './support/api';
 
 afterEach(() => {
@@ -29,6 +29,21 @@ function setup() {
 async function place(api: Pick<Api, 'addLocation' | 'addSpot'>, as: string, name: string, spotName: string, over: object = {}): Promise<{ location: Location; spot: Spot }> {
   const location = await api.addLocation(name, as, over);
   return { location, spot: await api.addSpot(location.id, { name: spotName, ...over }, as) };
+}
+
+type Db = Api['db'];
+/** Runs `action` once, just before the first call of a database method that `isWhen` picks. */
+function justBefore<M extends 'getItem' | 'putItem' | 'queryItems' | 'transact'>(db: Db, method: M, isWhen: (...args: Parameters<Db[M]>) => boolean, action: () => Promise<unknown>): void {
+  const original = db[method].bind(db) as (...args: unknown[]) => Promise<unknown>;
+  let isDone = false;
+  const replacement = async (...args: unknown[]): Promise<unknown> => {
+    if (!isDone && isWhen(...(args as Parameters<Db[M]>))) {
+      isDone = true;
+      await action();
+    }
+    return original(...args);
+  };
+  db[method] = replacement as Db[M];
 }
 
 /** Dean and Sam both logged a surf at Omaha. Sam also has Piha, and joined saying that the two Omahas are the same. */
@@ -110,6 +125,15 @@ describe('invites', () => {
     expect(await api.join(link)).toEqual(NOT_FOUND);
   });
 
+  it('are refused when there are too many, so that none stops working early', async () => {
+    const api = setup();
+    await api.start();
+    const first = await api.invite();
+    for (let i = 1; i < MAX_INVITES; i++) await api.invite();
+    expect(await api.call('POST', '/crew/invites')).toEqual({ status: 409, body: { error: 'too_many_invites' } });
+    expect((await api.join(first)).status).toBe(201);
+  });
+
   it('are refused for a name that is taken, a person in a crew, and a full crew', async () => {
     const api = setup();
     await api.start();
@@ -122,6 +146,63 @@ describe('invites', () => {
 });
 
 describe('joining', () => {
+  /** Dean's crew has Omaha. Sam's own Omaha is the same, and Sam also has Piha. */
+  async function aboutToJoin() {
+    const api = setup();
+    const dean = await place(api, 'u1', 'Omaha', 'North end');
+    const sam = await place(api, 'u2', 'Omaha Beach', 'The bar');
+    const sams = await api.addRating(sam.spot.id, {}, 'u2');
+    await place(api, 'u2', 'Piha', 'Lion Rock');
+    await api.start();
+    const link = await api.invite();
+    const matches = { locations: { [sam.location.id]: dean.location.id }, spots: { [sam.spot.id]: dean.spot.id } };
+    return { ...api, dean, sams, link, joinAsSame: () => api.join(link, 'u2', 'Sam', matches) };
+  }
+
+  it('shows the crew nothing of someone who did not get in', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const api = await aboutToJoin();
+    vi.spyOn(api.db, 'transact').mockRejectedValueOnce(new Error('db'));
+    expect((await api.joinAsSame()).status).toBe(500);
+    expect(await api.names('u1')).toEqual([['Omaha', ['North end']]]);
+
+    // Two people choose the same name at the same moment.
+    await place(api, 'u3', 'Secret', 'Reef');
+    const replies = await Promise.all([api.joinAsSame(), api.join(api.link, 'u3', 'Sam')]);
+    expect(replies.map((r) => r.status)).toEqual([201, 400]);
+    expect((await api.names('u1')).map(([name]) => name)).toEqual(['Omaha', 'Piha']);
+  });
+
+  it.each(['LOC#', 'RATING#'])('is finished by whoever asks next when it stopped at %s, so a place in use is safe', async (stopAt) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const api = await aboutToJoin();
+    const putItem = api.db.putItem.bind(api.db);
+    const put = vi.spyOn(api.db, 'putItem').mockImplementation((item, ...rest) => (item.sk.startsWith(stopAt) ? Promise.reject(new Error('db')) : putItem(item, ...rest)));
+    expect((await api.joinAsSame()).status).toBe(500);
+    put.mockRestore();
+    expect(await api.call('DELETE', `/spots/${api.dean.spot.id}?confirm=true`)).toEqual({ status: 409, body: { error: 'in_use' } });
+    expect((await api.names('u1')).map(([name]) => name)).toEqual(['Omaha', 'Piha']);
+    expect((await api.log('u1')).crewRatings).toMatchObject([{ id: api.sams.id, spotId: api.dean.spot.id }]);
+  });
+
+  it('is finished by two requests at once without undoing a change made between them', async () => {
+    const api = await aboutToJoin();
+    // One request is about to move Sam's rating, when another moves it and changes it.
+    let isEdited = false;
+    justBefore(
+      api.db,
+      'putItem',
+      (item) => item.sk.startsWith('RATING#'),
+      async () => {
+        isEdited = true;
+        expect((await api.call('PATCH', `/ratings/${api.sams.id}`, { as: 'u2', body: { size: 1 } })).status).toBe(200);
+      },
+    );
+    expect((await api.joinAsSame()).status).toBe(201);
+    expect(isEdited).toBe(true);
+    expect((await api.log('u2')).ratings).toMatchObject([{ size: 1, spotId: api.dean.spot.id }]);
+  });
+
   it('merges the places that are the same, adds the rest, and moves the ratings', async () => {
     const api = await twoInACrew();
     const both = [
@@ -282,6 +363,40 @@ describe('sharing', () => {
 });
 
 describe('leaving', () => {
+  it('twice at once loses nothing', async () => {
+    const api = setup();
+    await place(api, 'u1', 'Omaha', 'North end');
+    await api.start();
+    const id = (await api.crewOf('u1'))!.members[0]!.id;
+    const leave = () => api.call('DELETE', `/crew/members/${id}`);
+    // The second request has read the crew, and the first then finishes before it reads the places.
+    justBefore(api.db, 'queryItems', (pk) => pk.startsWith('CREW#'), async () => expect((await leave()).status).toBe(204));
+    expect(await leave()).toEqual(NOT_FOUND);
+    expect(await api.names('u1')).toEqual([['Omaha', ['North end']]]);
+  });
+
+  it('keeps a place added in another tab while joining', async () => {
+    const api = setup();
+    await api.start();
+    const link = await api.invite();
+    justBefore(api.db, 'transact', () => true, () => place(api, 'u2', 'Piha', 'Lion Rock'));
+    expect((await api.join(link)).status).toBe(201);
+    await api.remove('Sam', 'u2');
+    expect(await api.names('u2')).toEqual([['Piha', ['Lion Rock']]]);
+  });
+
+  it('while a surf is being saved never leaves it without a place', async () => {
+    const api = await twoInACrew();
+    const { id: spotId } = await api.addSpot(api.dean.location.id, { name: 'South end' });
+    const at = '2025-01-14T20:00:00Z';
+    // Removed during the lookup, which is before the rating is there to say that Sam needs this spot.
+    justBefore(api.db, 'getItem', (pk) => pk.startsWith('COND#'), () => api.remove('Sam', 'u1'));
+    expect(await api.call('POST', '/ratings', { as: 'u2', body: { spotId, at, size: 5, breaking: 5 } })).toEqual(NOT_FOUND);
+    expect((await api.log('u2')).ratings).toHaveLength(1);
+    justBefore(api.db, 'getItem', (pk) => pk.startsWith('COND#'), () => api.call('DELETE', `/spots/${spotId}`));
+    expect(await api.call('POST', '/ratings', { body: { spotId, at, size: 5, breaking: 5 } })).toEqual(NOT_FOUND);
+  });
+
   it('takes the ratings out at once, and keeps them with the places for the person', async () => {
     const api = await twoInACrew();
     expect((await api.remove('Sam', 'u2')).status).toBe(204);
@@ -322,6 +437,8 @@ describe('leaving', () => {
   it('can be followed by joining again, with nothing doubled', async () => {
     const api = await twoInACrew();
     await api.remove('Sam', 'u2');
+    // The crew has these already, so there is nothing to ask.
+    expect((await api.call('GET', `/crew/invites/${api.link}`, { as: 'u2' })).body).toMatchObject({ nearby: [] });
     expect((await api.join(api.link)).status).toBe(201);
     expect(await api.names('u1')).toEqual([
       ['Omaha', ['North end']],

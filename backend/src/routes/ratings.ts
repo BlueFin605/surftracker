@@ -16,7 +16,6 @@ import type { ApiDeps } from '../api';
 import { openStore, type Store } from '../crew';
 import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
 
-
 /** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
 async function keepDay(store: Store, rating: Rating, day: ForecastDay): Promise<void> {
   try {
@@ -28,6 +27,12 @@ async function keepDay(store: Store, rating: Rating, day: ForecastDay): Promise<
 
 export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
   const storeFor = ({ sub }: RequestCtx) => openStore(db(), sub);
+  /** A lookup can take seconds. In that time the person can be removed from their crew, or the spot deleted: then it is not found. */
+  const storeAfterLookup = async (ctx: RequestCtx, spotId: string): Promise<Store> => {
+    const store = await storeFor(ctx);
+    await store.spot(spotId);
+    return store;
+  };
 
   return [
     route('GET', '/ratings', async (ctx) => {
@@ -54,8 +59,9 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         createdAt: at,
         updatedAt: at,
       };
-      await store.addRating(rating);
-      await keepDay(store, rating, lookup.day);
+      const latest = await storeAfterLookup(ctx, spot.id);
+      await latest.addRating(rating);
+      await keepDay(latest, rating, lookup.day);
       return { status: 201, body: rating };
     }),
 
@@ -79,6 +85,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         createdAt: current.createdAt,
         updatedAt: now().toISOString(),
       };
+      if (lookup) await storeAfterLookup(ctx, spot.id);
       await store.replaceRating(rating);
       if (lookup) await keepDay(store, rating, lookup.day);
       return { status: 200, body: rating };
