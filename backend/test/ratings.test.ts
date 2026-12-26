@@ -209,6 +209,31 @@ describe('the whole day kept with a rating', () => {
     expect((await dayOf(api, id)).date).toBe('2025-01-15');
   });
 
+  it('is replaced when the time or the location changes', async () => {
+    const api = await withSpot();
+    api.clock.now = new Date('2026-12-27T08:00:00Z');
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    await api.call('PATCH', `/ratings/${id}`, { body: { at: '2026-12-25T20:00:00Z' } });
+    expect(savedDays(api)).toMatchObject([{ at: '2026-12-25T20:00:00.000Z', day: { date: '2026-12-26' } }]);
+    const elsewhere = await api.addLocation();
+    const spot = await api.addSpot(elsewhere.id);
+    await api.call('PATCH', `/ratings/${id}`, { body: { spotId: spot.id } });
+    expect(savedDays(api)).toMatchObject([{ locationId: elsewhere.id, day: { date: '2026-12-26' } }]);
+  });
+
+  it('never stops a surf from being saved or changed when it cannot be kept', async () => {
+    const api = await withSpot();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const putItem = api.db.putItem.bind(api.db);
+    vi.spyOn(api.db, 'putItem').mockImplementation((item, ...rest) =>
+      item.sk.startsWith('RATINGDAY#') ? Promise.reject(new Error('db')) : putItem(item, ...rest),
+    );
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    expect((await api.call('PATCH', `/ratings/${id}`, { body: { at: '2025-01-14T21:00:00Z' } })).status).toBe(200);
+    expect(error).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+  });
+
   it('is still shown when it cannot be kept', async () => {
     const api = await withSpot();
     const { id } = await api.addRating(api.spot.id, { at: AT });

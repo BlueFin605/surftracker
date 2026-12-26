@@ -10,12 +10,21 @@
  * empty and never stops a rating from being saved.
  */
 import { randomUUID } from 'node:crypto';
-import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type Rating } from '@surftracker/surf-core';
+import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type ForecastDay, type Rating } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
 import { createStore } from '../store';
 
 export const newestFirst = (a: Rating, b: Rating): number => b.at.localeCompare(a.at) || b.createdAt.localeCompare(a.createdAt);
+
+/** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
+async function keepDay(store: ReturnType<typeof createStore>, rating: Rating, day: ForecastDay): Promise<void> {
+  try {
+    await store.saveRatingDay(rating, day);
+  } catch (err: unknown) {
+    console.error("A rating's day could not be kept", err);
+  }
+}
 
 export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
   const storeFor = ({ sub }: RequestCtx) => createStore(db(), sub);
@@ -43,8 +52,8 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         createdAt: at,
         updatedAt: at,
       };
-      await store.saveRatingDay(rating, lookup.day); // First, so a failure here cannot leave a rating that a retry would repeat.
       await store.addRating(rating);
+      await keepDay(store, rating, lookup.day);
       return { status: 201, body: rating };
     }),
 
@@ -69,7 +78,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         updatedAt: now().toISOString(),
       };
       await store.replaceRating(rating);
-      if (lookup) await store.saveRatingDay(rating, lookup.day);
+      if (lookup) await keepDay(store, rating, lookup.day);
       return { status: 200, body: rating };
     }),
 
@@ -86,11 +95,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       if (kept) return { status: 200, body: kept };
       // Saved during an outage, or before days were kept.
       const { day } = await conditions.at(ctx.sub, await store.location(rating.locationId), rating.at);
-      try {
-        await store.saveRatingDay(rating, day);
-      } catch (err: unknown) {
-        console.error("A rating's day could not be kept", err); // It can still be shown, and is tried again next time.
-      }
+      await keepDay(store, rating, day);
       return { status: 200, body: day };
     }),
 
