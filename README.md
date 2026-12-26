@@ -1,16 +1,24 @@
 # surftracker
 
-A private surf log for your phone. Pin the beaches and spots you surf, rate the size of each surf and how it was breaking, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
+A surf log for your phone, kept to yourself or shared with friends. Pin the beaches and spots you surf, rate the size of each surf and how it was breaking, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
 
 - **Places:** a location (a beach) holds one or more spots, each pinned on a map. Conditions are looked up at the location's pin and shared by its spots.
 - **Log:** two scores per surf, both from 1 to 9 with 5 as perfect: whether the size was right for you (too small to too big), and how it was breaking (too weak to too heavy). The worse of the two decides the surf's score out of 5. You also get the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it. Every hour of that day is kept too, for good, so you can open an old surf and see how the day looked with your surf marked on it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your spots ranked for a date, scored from your own ratings where the conditions are similar, otherwise from the forecast.
+- **Crew:** share logs with friends. Everyone in a crew has the same list of places and sees everyone's ratings and notes, each with a name. Tap a name to hide that person's. Scores still use only your own ratings, as what size is right differs between people.
 - **Preferences:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.
 
 You can install it from the browser's menu like any other app. When a new version is out, it asks before updating. The menu under your initial, at the top right, shows which version you have.
 
-Everything is private to the person who logged it.
+## Sharing
+
+Everything is private to the person who logged it, unless they join a crew. You can be in one crew at a time.
+
+- **Start or join:** open Crew in the menu to start one, and make an invite link. It works for 7 days, for anyone who has it. The person who opens it picks a name and chooses whether to share or just use the app. Email addresses are never shown.
+- **What is shared:** all your places, ratings and notes, with everyone in the crew, including people who are invited later. Anyone in the crew can add or change a place. Only you can change or delete your ratings.
+- **The same beach twice:** when you join, you say which of your places the crew already has. Your ratings move to those, and the rest are added.
+- **Leave:** at any time. Your ratings disappear from the crew. You keep them, with your own copy of the places you brought, added or rated. The person who has been in the crew longest can remove someone, which also stops every invite link made so far.
 
 ## How the forecast scores work
 

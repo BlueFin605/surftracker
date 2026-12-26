@@ -3,28 +3,55 @@ import { ports } from '../scripts/ports.mjs';
 
 const API = `http://127.0.0.1:${ports.backend}`;
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const headersOf = (sub: string) => ({ Authorization: `Bearer ${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub })}.dev` });
 /** The same local user the frontend signs in as when it is built without a login. */
-const headers = { Authorization: `Bearer ${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: 'local-dev-user' })}.dev` };
+const headers = headersOf('local-dev-user');
+/** Someone else, who is only ever seen through the API. */
+const friend = headersOf('local-friend');
 
-/** Removes the local user's places and ratings, puts their profile back to the default, and keeps the map from fetching real tiles. */
-export async function startClean(page: Page, request: APIRequestContext): Promise<void> {
-  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+async function clear(request: APIRequestContext, headers: Record<string, string>): Promise<void> {
+  const { crew } = (await (await request.get(`${API}/crew`, { headers })).json()) as { crew: { members: { id: string; isYou: boolean }[] } | null };
+  const you = crew?.members.find((m) => m.isYou);
+  if (you) expect((await request.delete(`${API}/crew/members/${you.id}`, { headers })).status()).toBe(204);
   const reply = await request.get(`${API}/locations`, { headers });
   expect(reply.ok()).toBe(true);
   const { locations } = (await reply.json()) as { locations: { id: string }[] };
   for (const { id } of locations) {
     expect((await request.delete(`${API}/locations/${id}?confirm=true`, { headers })).status()).toBe(204);
   }
+}
+
+/** Removes the local users' crew, places and ratings, puts the profile back to the default, and keeps the map from fetching real tiles. */
+export async function startClean(page: Page, request: APIRequestContext): Promise<void> {
+  await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+  await clear(request, headers);
+  await clear(request, friend);
   expect((await request.patch(`${API}/profile`, { headers, data: { minSwellM: 0.7, maxSwellM: 1.5 } })).ok()).toBe(true);
 }
 
-/** Adds a place through the API, for tests that are not about adding places. */
-export async function addPlace(request: APIRequestContext, name: string, spotName: string): Promise<void> {
-  const location = await request.post(`${API}/locations`, { headers, data: { name, lat: -36.34, lon: 174.8 } });
+/** Adds a place through the API, for tests that are not about adding places. Gives the spot's id. */
+export async function addPlace(request: APIRequestContext, name: string, spotName: string, as = headers): Promise<string> {
+  const location = await request.post(`${API}/locations`, { headers: as, data: { name, lat: -36.34, lon: 174.8 } });
   expect(location.status()).toBe(201);
   const { id } = (await location.json()) as { id: string };
-  const spot = await request.post(`${API}/locations/${id}/spots`, { headers, data: { name: spotName, lat: -36.35, lon: 174.78, facingDeg: 60 } });
+  const spot = await request.post(`${API}/locations/${id}/spots`, { headers: as, data: { name: spotName, lat: -36.35, lon: 174.78, facingDeg: 60 } });
   expect(spot.status()).toBe(201);
+  return ((await spot.json()) as { id: string }).id;
+}
+
+/** Rates a spot through the API, early yesterday in New Zealand: at 07:00, or 06:00 in winter. */
+export async function addRating(request: APIRequestContext, spotId: string, scores: { size: number; breaking: number; note: string }, as = headers): Promise<void> {
+  const at = `${dateIn(-2)}T18:00:00.000Z`;
+  expect((await request.post(`${API}/ratings`, { headers: as, data: { spotId, at, ...scores } })).status()).toBe(201);
+}
+
+/** A friend called Dean who has rated Omaha, and has a crew. Gives the invite. */
+export async function friendWithCrew(request: APIRequestContext): Promise<string> {
+  await addRating(request, await addPlace(request, 'Omaha', 'North end', friend), { size: 9, breaking: 8, note: 'Way too big' }, friend);
+  expect((await request.post(`${API}/crew`, { headers: friend, data: { name: 'Dean' } })).status()).toBe(201);
+  const reply = await request.post(`${API}/crew/invites`, { headers: friend });
+  expect(reply.status()).toBe(201);
+  return ((await reply.json()) as { invite: string }).invite;
 }
 
 /** The date in New Zealand, where the tests' browser is, some days from today: 2026-12-25. */

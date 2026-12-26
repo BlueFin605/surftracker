@@ -1,6 +1,6 @@
 # surftracker
 
-Purpose: a private surf log. People rate surfs at spots within a pinned location, conditions are looked up for the location, and the app shows its forecast and ranks spots by date, scored for the swell each person prefers.
+Purpose: a surf log, private or shared with a crew. People rate surfs at spots within a pinned location, conditions are looked up for the location, and the app shows its forecast and ranks spots by date, scored for the swell each person prefers.
 
 ## Tech stack
 
