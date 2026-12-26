@@ -61,6 +61,9 @@
       <h2>What the forecast sites said (optional)</h2>
     }
     <app-site-links [location]="location()" />
+    @if (loadedSites().problem; as problem) {
+      <p role="status" class="notice" data-testid="sites-problem">{{ problem }}</p>
+    }
     @for (site of siteBoxes(); track site) {
       <mat-form-field>
         <mat-label>{{ site }} rating</mat-label>

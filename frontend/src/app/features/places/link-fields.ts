@@ -1,10 +1,10 @@
-import { Component, inject, model, signal } from '@angular/core';
+import { Component, computed, inject, model, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MAX_LINKS, MAX_SITE_NAME, type ForecastLink, type Surfcam } from '@surftracker/surf-core';
+import { MAX_LINKS, MAX_SITE_NAME, isSameName, type ForecastLink, type Surfcam } from '@surftracker/surf-core';
 import { ApiClient } from '../../core/api/api-client';
-import { loadForecastSites } from '../../shared/forecast-sites';
+import { loadForecastSites, type LoadedSites } from '../../shared/forecast-sites';
 
 /** A place's links to forecast sites, each picked from the person's list, and to surfcams. Kept as typed: the form checks them. */
 @Component({
@@ -13,6 +13,9 @@ import { loadForecastSites } from '../../shared/forecast-sites';
   template: `
     <h3>Forecast sites (optional)</h3>
     <p class="muted">Link to this beach on the sites you look at. Choose which sites are offered here in Preferences.</p>
+    @if (loaded().problem; as problem) {
+      <p role="status" class="notice" data-testid="sites-problem">{{ problem }}</p>
+    }
     @for (link of forecastLinks(); track $index) {
       <div class="card" role="group" [attr.aria-label]="'Forecast site ' + ($index + 1)" data-testid="forecast-row">
         <mat-form-field subscriptSizing="dynamic">
@@ -72,20 +75,22 @@ export class LinkFields {
 
   protected readonly max = MAX_LINKS;
   protected readonly maxName = MAX_SITE_NAME;
-  protected readonly sites = signal<readonly string[]>([]);
+  protected readonly loaded = signal<LoadedSites>({ sites: [] });
+  protected readonly sites = computed(() => this.loaded().sites);
 
   constructor() {
-    void loadForecastSites(inject(ApiClient)).then((sites) => this.sites.set(sites));
+    void loadForecastSites(inject(ApiClient)).then((loaded) => this.loaded.set(loaded));
   }
 
-  /** The person's sites, and the link's own when that is not one of them. */
+  /** The person's sites, and the link's own when that is not one of them. One in both goes by its name in the link. */
   protected offered(current: string): readonly string[] {
-    return this.sites().includes(current) ? this.sites() : [current, ...this.sites()];
+    const isListed = this.sites().some((site) => isSameName(site, current));
+    return isListed ? this.sites().map((site) => (isSameName(site, current) ? current : site)) : [current, ...this.sites()];
   }
 
   protected addLink(): void {
     const linked = this.forecastLinks().map((link) => link.site);
-    const site = this.sites().find((s) => !linked.includes(s)) ?? this.sites()[0];
+    const site = this.sites().find((s) => !linked.some((name) => isSameName(name, s))) ?? this.sites()[0];
     this.forecastLinks.update((links) => [...links, { site, url: '' }]);
   }
   protected changeLink(index: number, change: Partial<ForecastLink>): void {

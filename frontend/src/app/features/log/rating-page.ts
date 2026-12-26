@@ -7,7 +7,7 @@ import { BREAKING_SCALE, SIZE_SCALE, isSameName, parseRating, type Conditions, t
 import { ApiClient, errorText, type ListedRating, type Patch } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DataCredit } from '../../shared/data-credit';
-import { loadForecastSites } from '../../shared/forecast-sites';
+import { loadForecastSites, type LoadedSites } from '../../shared/forecast-sites';
 import { fromLocalInput, toLocalInput } from '../../shared/local-time';
 import { SiteLinks } from '../../shared/site-links';
 import { ConditionsForm } from './conditions-form';
@@ -48,14 +48,14 @@ export class RatingPage {
   protected readonly breaking = signal<number | undefined>(undefined);
   protected readonly note = signal('');
 
-  private readonly sites = signal<readonly string[]>([]);
+  protected readonly loadedSites = signal<LoadedSites>({ sites: [] });
   /** The sites that the rating had something from when it was opened. */
   private readonly ratedSites = signal<readonly string[]>([]);
   /** What each forecast site said, by its name. */
   protected readonly said = signal<ReadonlyMap<string, string>>(new Map());
   /** The person's sites, then any others the rating has. One in both goes by its name in the rating. */
   protected readonly siteBoxes = computed(() => {
-    const [sites, rated] = [this.sites(), this.ratedSites()];
+    const [sites, rated] = [this.loadedSites().sites, this.ratedSites()];
     return [...sites.map((site) => rated.find((r) => isSameName(r, site)) ?? site), ...rated.filter((r) => !sites.some((site) => isSameName(r, site)))];
   });
 
@@ -98,8 +98,8 @@ export class RatingPage {
   private async load(id: string): Promise<void> {
     this.theirs.set(null);
     try {
-      const [locations, ratings, sites] = await Promise.all([this.api.locations(), id === 'new' ? [] : this.api.ratings(), loadForecastSites(this.api)]);
-      this.sites.set(sites);
+      const [locations, ratings, loadedSites] = await Promise.all([this.api.locations(), id === 'new' ? [] : this.api.ratings(), loadForecastSites(this.api)]);
+      this.loadedSites.set(loadedSites);
       if (id === 'new') {
         const start = locations.find((l) => l.id === this.locationId() && l.spots.length > 0);
         const only = locations.filter((l) => l.spots.length > 0);

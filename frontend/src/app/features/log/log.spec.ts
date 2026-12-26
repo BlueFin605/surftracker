@@ -118,6 +118,14 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     warn.mockRestore();
   });
 
+  it("says so when the person's forecast sites could not be loaded, and still offers the usual ones", async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const page = await open('/log/new', { profile: jest.fn().mockRejectedValue(new Error('x')) });
+    expect(page.get('sites-problem').textContent).toContain('could not be loaded');
+    expect(page.all('site-rating-1')).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it('names the places that have no spot to log at', async () => {
     const page = await open('/log/new', { locations: jest.fn().mockResolvedValue([aLocation(), aLocation({ id: 'l2', name: 'Piha', spots: [] })]) });
     expect(page.get('without-spots').textContent).toContain('no spots yet: Piha.');

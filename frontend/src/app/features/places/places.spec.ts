@@ -109,11 +109,24 @@ describe('Places (FR2.1)', () => {
     const page = await open('/places/new', { profile: jest.fn().mockRejectedValue(new Error('x')) });
     await page.click('add-forecast-link');
     expect([...page.get<HTMLSelectElement>('forecast-site-0').options].map((o) => o.value)).toEqual(['Surfline', 'SwellMap']);
+    expect(page.get('sites-problem').textContent).toContain('could not be loaded');
     TestBed.resetTestingModule();
     const none = await open('/places/new', { profile: jest.fn().mockResolvedValue({ forecastSites: [] }) });
     expect(none.all('add-forecast-link')).toHaveLength(0);
     expect(none.all('add-surfcam')).toHaveLength(1);
     warn.mockRestore();
+  });
+
+  it('takes a site spelled with other capitals as the same one', async () => {
+    const linked = aLocation({ forecastLinks: [{ site: 'surfline', url: 'https://example.com/a' }] });
+    const page = await openPage([{ path: 'places/:locationId', component: LocationPage }], '/places/l1', {
+      profile: jest.fn().mockResolvedValue({ forecastSites: ['Surfline', 'Windguru'] }),
+      locations: jest.fn().mockResolvedValue([linked]),
+    });
+    expect([...page.get<HTMLSelectElement>('forecast-site-0').options].map((o) => o.value)).toEqual(['surfline', 'Windguru']);
+    await page.click('add-forecast-link');
+    expect(page.get<HTMLSelectElement>('forecast-site-1').value).toBe('Windguru');
+    expect(page.all('sites-problem')).toHaveLength(0);
   });
 
   it('asks before adding a beach that the crew has close by', async () => {
