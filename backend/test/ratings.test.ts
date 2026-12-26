@@ -148,7 +148,7 @@ describe('the whole day kept with a rating', () => {
     expect(savedDays(api)).toEqual([before]);
     api.fetchImpl.mockImplementation(() => Promise.reject(new Error('down')));
     await api.call('PATCH', `/ratings/${id}`, { body: { at: '2024-06-01T00:00:00Z' } });
-    expect(savedDays(api)).toEqual([]); // Better none than the wrong day.
+    expect(await dayOf(api, id)).toEqual({ date: '2024-06-01', status: 'unavailable', hours: [] }); // Better none than the wrong day.
   });
 
   it('is found and kept on opening when the lookup had failed', async () => {
@@ -175,6 +175,25 @@ describe('the whole day kept with a rating', () => {
     api.clock.now = YEARS_LATER; // Nothing is left in the cache to look it up from.
     expect((await api.call('PATCH', `/ratings/${id}`, { body: { breaking: 1 } })).status).toBe(200);
     expect(savedDays(api)).toEqual([kept]);
+  });
+
+  it('is never the wrong day when the time changes while the day is being looked up', async () => {
+    const working = setupApi().fetchImpl;
+    const api = await withSpot(vi.fn<typeof fetch>(() => Promise.reject(new Error('down'))));
+    api.clock.now = new Date('2026-12-27T08:00:00Z');
+    const { id } = await api.addRating(api.spot.id, { at: AT });
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    api.fetchImpl.mockImplementation(async (...args) => {
+      if (String(args[0]).includes('2025-01-15')) await released;
+      return working(...args);
+    });
+    const slow = dayOf(api, id);
+    await vi.waitFor(() => expect(api.fetchImpl.mock.calls.some(([url]) => String(url).includes('2025-01-15'))).toBe(true));
+    await api.call('PATCH', `/ratings/${id}`, { body: { at: '2026-12-25T20:00:00Z' } });
+    release();
+    await slow;
+    expect(await dayOf(api, id)).toMatchObject({ date: '2026-12-26', status: 'ok' });
   });
 
   it('is never the wrong day when changing the time fails half way', async () => {

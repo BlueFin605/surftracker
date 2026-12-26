@@ -43,7 +43,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         createdAt: at,
         updatedAt: at,
       };
-      await store.saveRatingDay(id, lookup.day); // First, so a failure here cannot leave a rating that a retry would repeat.
+      await store.saveRatingDay(rating, lookup.day); // First, so a failure here cannot leave a rating that a retry would repeat.
       await store.addRating(rating);
       return { status: 201, body: rating };
     }),
@@ -68,10 +68,8 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         createdAt: current.createdAt,
         updatedAt: now().toISOString(),
       };
-      // In this order, a failure part way leaves no day rather than the wrong one, and GET finds it again.
-      if (!isSameMoment) await store.removeRatingDay(current.id);
       await store.replaceRating(rating);
-      if (lookup) await store.saveRatingDay(current.id, lookup.day);
+      if (lookup) await store.saveRatingDay(rating, lookup.day);
       return { status: 200, body: rating };
     }),
 
@@ -84,12 +82,12 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
     route('GET', '/ratings/{id}/day', async (ctx) => {
       const store = storeFor(ctx);
       const rating = await store.rating(ctx.params.id);
-      const kept = await store.ratingDay(rating.id);
+      const kept = await store.ratingDay(rating);
       if (kept) return { status: 200, body: kept };
       // Saved during an outage, or before days were kept.
       const { day } = await conditions.at(ctx.sub, await store.location(rating.locationId), rating.at);
       try {
-        await store.saveRatingDay(rating.id, day);
+        await store.saveRatingDay(rating, day);
       } catch (err: unknown) {
         console.error("A rating's day could not be kept", err); // It can still be shown, and is tried again next time.
       }

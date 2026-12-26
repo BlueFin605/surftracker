@@ -29,6 +29,9 @@ function toRecord<T>(item: Item): T {
   return record as T;
 }
 
+/** A rating's day, with the time and location it was looked up for. */
+type KeptDay = Pick<Rating, 'at' | 'locationId'> & { day: ForecastDay };
+
 export function createStore(db: Db, sub: string) {
   async function find<T>(keyFor: KeyFor, id: string | undefined): Promise<T> {
     if (!id || id.length > MAX_ID_LENGTH) throw notFound();
@@ -81,20 +84,18 @@ export function createStore(db: Db, sub: string) {
       await removeAll(ratingKey, records);
     },
 
-    /** The day kept with a rating, if there is one. */
-    async ratingDay(ratingId: string): Promise<ForecastDay | undefined> {
-      const { pk, sk } = ratingDayKey(sub, ratingId);
+    /** The day kept with a rating. Undefined when there is none, or it is from before the rating changed time or location. */
+    async ratingDay({ id, at, locationId }: Rating): Promise<ForecastDay | undefined> {
+      const { pk, sk } = ratingDayKey(sub, id);
       const item = await db.getItem(pk, sk);
-      return item && toRecord<ForecastDay>(item);
+      const kept = item && toRecord<KeptDay>(item);
+      return kept?.at === at && kept.locationId === locationId ? kept.day : undefined;
     },
     /** Keeps a day with a rating for good. One missing its swell or wind is not kept. */
-    async saveRatingDay(ratingId: string, day: ForecastDay): Promise<void> {
+    async saveRatingDay({ id, at, locationId }: Rating, day: ForecastDay): Promise<void> {
       const isWhole = (['swellHeightM', 'windSpeedKmh'] as const).every((field) => day.hours.some((h) => h.conditions[field] !== undefined));
-      if (isWhole) await db.putItem({ ...ratingDayKey(sub, ratingId), ...day });
-    },
-    async removeRatingDay(ratingId: string): Promise<void> {
-      const { pk, sk } = ratingDayKey(sub, ratingId);
-      await db.deleteItem(pk, sk);
+      const kept: KeptDay = { at, locationId, day };
+      if (isWhole) await db.putItem({ ...ratingDayKey(sub, id), ...kept });
     },
 
     async profile(): Promise<Profile> {
