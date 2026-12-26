@@ -54,6 +54,7 @@ export class ForecastChart {
   readonly selected = model.required<Moment>();
   /** With one day: an hour to point out with a line and a label, such as 8.5 for a surf at 08:30. */
   readonly marked = input<number>();
+  readonly markedLabel = input('Your surf');
   readonly dayOpened = output<string>();
 
   protected readonly gutter = GUTTER;
@@ -104,7 +105,7 @@ export class ForecastChart {
       ...[WIND, SWELL, TIDE].map(({ top, height }) => [this.plotsTop() + top, this.plotsTop() + top + height]),
     ];
     const line = pieces.map(([from, to]) => `M${x} ${from}V${to}`).join('');
-    return { line, left: Math.min(this.width() - 2 * MARK_HALF, Math.max(0, x - MARK_HALF)), width: 2 * MARK_HALF, label: `Your surf ${clock(hour)}` };
+    return { line, left: Math.min(this.width() - 2 * MARK_HALF, Math.max(0, x - MARK_HALF)), width: 2 * MARK_HALF, label: `${this.markedLabel()} ${clock(hour)}` };
   });
 
   protected readonly cells = computed(() =>

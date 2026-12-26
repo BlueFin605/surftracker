@@ -4,16 +4,18 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { compassPoint, parseSpot, type Spot } from '@surftracker/surf-core';
-import { ApiClient, errorText } from '../../core/api/api-client';
+import { ApiClient, errorText, type ListedRating } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
+import { HiddenPeople, PeopleFilter, isShared } from '../../shared/people-filter';
+import { RatingCard } from '../../shared/rating-card';
 import { typedNumber } from '../../shared/typed-number';
 import type { Point } from './map-picker';
 import { PinFields } from './pin-fields';
 
-/** Adds a spot (`spotId` is `new`) or changes one. */
+/** Adds a spot (`spotId` is `new`), or changes one and lists the surfs logged there. */
 @Component({
   selector: 'app-spot-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, PinFields],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, PeopleFilter, PinFields, RatingCard],
   template: `
     <p><a [routerLink]="['/places', locationId()]">Back to the location</a></p>
     <h1>{{ isNew() ? 'Add a spot' : 'Change spot' }}</h1>
@@ -38,6 +40,17 @@ import { PinFields } from './pin-fields';
           }
         </div>
       </form>
+      @if (ratings(); as all) {
+        <h2>Surfs here</h2>
+        <app-people-filter [ratings]="all" />
+        <ul class="plain-list">
+          @for (rating of shown(); track rating.id) {
+            <li class="card" data-testid="rating"><app-rating-card [rating]="rating" [named]="shared()" /></li>
+          } @empty {
+            <li class="notice">{{ all.length > 0 ? 'Everyone is hidden. Tap a name to show their surfs.' : 'Nothing logged here yet.' }}</li>
+          }
+        </ul>
+      }
     } @else if (!error()) {
       <p role="status">Loading...</p>
     }
@@ -58,11 +71,17 @@ export class SpotPage {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly confirm = inject(Confirm);
+  private readonly hidden = inject(HiddenPeople);
 
   protected readonly isNew = computed(() => this.spotId() === 'new');
   protected readonly ready = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** The surfs logged here. Null for a new spot. */
+  protected readonly ratings = signal<ListedRating[] | null>(null);
+  protected readonly shown = computed(() => this.hidden.shown(this.ratings() ?? []));
+  protected readonly shared = computed(() => isShared(this.ratings() ?? []));
 
   // Kept as typed, so a half-typed number is never rewritten under the person's fingers.
   protected readonly name = signal('');
@@ -92,8 +111,10 @@ export class SpotPage {
         return;
       }
       const spot = location?.spots.find((s) => s.id === id);
-      if (spot) this.show(spot);
-      else this.error.set(`This ${location ? 'spot' : 'location'} was not found. It may have been deleted.`);
+      if (spot) {
+        this.show(spot);
+        this.ratings.set((await this.api.ratings()).filter((r) => r.spotId === id));
+      } else this.error.set(`This ${location ? 'spot' : 'location'} was not found. It may have been deleted.`);
     } catch (err: unknown) {
       this.error.set(errorText(err));
     }

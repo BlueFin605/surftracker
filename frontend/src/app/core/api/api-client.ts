@@ -1,24 +1,34 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type {
-  BestPlaces,
-  ConditionsResult,
-  ForecastDay,
-  Location,
-  LocationForecast,
-  LocationInput,
-  LocationWithSpots,
-  Profile,
-  Rating,
-  RatingInput,
-  Spot,
-  SpotInput,
+import {
+  newestFirst,
+  type BestPlaces,
+  type ConditionsResult,
+  type Crew,
+  type CrewPerson,
+  type ForecastDay,
+  type Invite,
+  type InviteDetails,
+  type Location,
+  type LocationForecast,
+  type LocationInput,
+  type LocationWithSpots,
+  type PlaceMatches,
+  type Profile,
+  type Rating,
+  type RatingInput,
+  type Spot,
+  type SpotInput,
+  type SurfLog,
 } from '@surftracker/surf-core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 /** For a PATCH: null clears an optional field, and a field left out stays as it is. */
 export type Patch<T> = { [K in keyof T]?: T[K] | null };
+
+/** A rating in a list. `by` is whose it is, and is left out for the person's own. */
+export type ListedRating = Rating & { by?: CrewPerson };
 
 const url = (...parts: string[]): string => [environment.apiBaseUrl, ...parts.map(encodeURIComponent)].join('/');
 
@@ -61,8 +71,10 @@ export class ApiClient {
     await this.once(this.http.delete(url('spots', id), { params: confirm ? { confirm } : {} }));
   }
 
-  async ratings(): Promise<Rating[]> {
-    return (await this.once(this.http.get<{ ratings: Rating[] }>(url('ratings')))).ratings;
+  /** The person's own and the rest of their crew's, newest first. */
+  async ratings(): Promise<ListedRating[]> {
+    const { ratings, crewRatings } = await this.once(this.http.get<SurfLog>(url('ratings')));
+    return [...ratings, ...crewRatings].sort(newestFirst);
   }
   addRating(input: RatingInput): Promise<Rating> {
     return this.once(this.http.post<Rating>(url('ratings'), input));
@@ -77,6 +89,26 @@ export class ApiClient {
   /** Every hour of the day a surf was on, as kept with it. */
   ratingDay(id: string): Promise<ForecastDay> {
     return this.once(this.http.get<ForecastDay>(url('ratings', id, 'day')));
+  }
+
+  async crew(): Promise<Crew | null> {
+    return (await this.once(this.http.get<{ crew: Crew | null }>(url('crew')))).crew;
+  }
+  async startCrew(name: string): Promise<Crew> {
+    return (await this.once(this.http.post<{ crew: Crew }>(url('crew'), { name }))).crew;
+  }
+  inviteToCrew(): Promise<Invite> {
+    return this.once(this.http.post<Invite>(url('crew', 'invites'), {}));
+  }
+  crewInvite(invite: string): Promise<InviteDetails> {
+    return this.once(this.http.get<InviteDetails>(url('crew', 'invites', invite)));
+  }
+  async joinCrew(invite: string, name: string, matches: PlaceMatches): Promise<Crew> {
+    return (await this.once(this.http.post<{ crew: Crew }>(url('crew', 'join'), { invite, name, matches }))).crew;
+  }
+  /** Takes the person out, or someone else when the person is the longest-standing member. */
+  async leaveCrew(memberId: string): Promise<void> {
+    await this.once(this.http.delete(url('crew', 'members', memberId)));
   }
 
   conditions(locationId: string, at: string): Promise<ConditionsResult> {
@@ -105,6 +137,17 @@ export function ratingCountToConfirm(err: unknown): number | undefined {
   return error === 'confirm_required' ? ratingCount : undefined;
 }
 
+export const isNotFound = (err: unknown): boolean => err instanceof HttpErrorResponse && err.status === 404;
+
+/** Refusals that the person can do something about, by the server's code for them. */
+const REFUSALS: Partial<Record<string, string>> = {
+  in_use: 'Someone else in your crew has logged surfs here, so it cannot be deleted.',
+  already_in_crew: 'You are already in a crew. To join or start another, leave it first from the Crew page.',
+  crew_full: 'This crew is full.',
+  not_allowed: 'Only the longest-standing member can remove someone.',
+  try_again: 'Someone else changed the crew at the same time. Please try again.',
+};
+
 /** What to tell the person about a failure. Anything unexpected is also logged. */
 export function errorText(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
@@ -113,6 +156,8 @@ export function errorText(err: unknown): string {
     if (err.status === 404) return 'This was not found. It may have been deleted.';
     const { error, message } = bodyOf(err);
     if (error === 'validation' && message) return message;
+    const refusal = REFUSALS[error ?? ''];
+    if (refusal) return refusal;
   }
   console.error(err);
   return 'Something went wrong. Please try again.';

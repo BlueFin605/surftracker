@@ -8,12 +8,11 @@
  * Conditions belong to a location and its spots share them. All the locations are looked up together, in one swell and
  * one wind request, so 20 take about as long as one (NFR4).
  */
-import { parseDate, rankEntries, scoreSpot, type BestEntry, type BestPlaces, type LocationForecast } from '@surftracker/surf-core';
+import { newestFirst, parseDate, rankEntries, scoreSpot, type BestEntry, type BestPlaces, type LocationForecast } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { openStore } from '../crew';
 import { route, valueOf, type Route } from '../router';
 import { byCreated } from '../store';
-import { newestFirst } from './ratings';
 
 const FORECAST_DAYS = 7;
 

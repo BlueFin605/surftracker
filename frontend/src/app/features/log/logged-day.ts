@@ -12,7 +12,7 @@ import { clock, hourOfDay, hoursAround, nearestHour, shortDate, type Moment } fr
       <section data-testid="logged-day">
         <h3>{{ date(day().date) }}</h3>
         <p class="muted" data-testid="reading">Showing {{ time(selected().hour) }}. Slide across for other times.</p>
-        <app-forecast-chart [days]="[day()]" [spots]="[]" [profile]="profile" [hours]="hours()" [marked]="surfHour()" [(selected)]="selected" />
+        <app-forecast-chart [days]="[day()]" [spots]="[]" [profile]="profile" [hours]="hours()" [marked]="surfHour()" [markedLabel]="label()" [(selected)]="selected" />
       </section>
     }
   `,
@@ -30,6 +30,8 @@ export class LoggedDay {
   readonly day = input.required<ForecastDay>();
   /** When the surf was, as UTC ISO time. */
   readonly at = input.required<string>();
+  /** What the line is called. */
+  readonly label = input('Your surf');
 
   /** Undefined when nothing is known about the day, or the time is not in it. */
   protected readonly surfHour = computed(() => hourOfDay(this.day(), this.at()));

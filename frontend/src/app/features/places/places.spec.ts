@@ -3,7 +3,7 @@ import { getDebugNode } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import type * as L from 'leaflet';
-import { aLocation, aSpot, openPage } from '../../testing/page';
+import { aLocation, aRating, aSpot, openPage } from '../../testing/page';
 import { LocationPage } from './location-page';
 import { MapPicker } from './map-picker';
 import { NewLocation } from './new-location';
@@ -21,7 +21,7 @@ describe('Places (FR2.1)', () => {
         { path: 'places/new', component: NewLocation },
       ],
       url,
-      api,
+      { locations: jest.fn().mockResolvedValue([]), ...api },
     );
 
   it('lists locations with their spots, and shows a failed load', async () => {
@@ -46,6 +46,22 @@ describe('Places (FR2.1)', () => {
     await page.click('save-location');
     expect(addLocation).toHaveBeenCalledWith({ name: 'Piha', lat: -36.95, lon: 174.46 });
     expect(address()).toBe('/places/l2');
+  });
+
+  it('asks before adding a beach that the crew has close by', async () => {
+    const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
+    const locations = jest.fn().mockResolvedValue([aLocation({ addedBy: 'm2' })]);
+    const page = await open('/places/new', { addLocation, locations });
+    await page.fill('location-name', 'Omaha Beach');
+    await page.fill('pin-lat', '-36.341');
+    await page.fill('pin-lon', '174.801');
+    await page.click('save-location');
+    expect(document.querySelector('mat-dialog-container')?.textContent).toContain('Your crew already has Omaha close by');
+    await page.click('confirm-cancel');
+    expect(addLocation).not.toHaveBeenCalled();
+    await page.click('save-location');
+    await page.click('confirm-ok');
+    expect(addLocation).toHaveBeenCalled();
   });
 
   it('shows why a location could not be added', async () => {
@@ -114,7 +130,11 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
 
 describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
   const open = (url: string, api: object) =>
-    openPage([{ path: 'places/:locationId/spots/:spotId', component: SpotPage }], url, { locations: jest.fn().mockResolvedValue([aLocation()]), ...api });
+    openPage([{ path: 'places/:locationId/spots/:spotId', component: SpotPage }], url, {
+      locations: jest.fn().mockResolvedValue([aLocation()]),
+      ratings: jest.fn().mockResolvedValue([]),
+      ...api,
+    });
 
   it('adds a spot from typed coordinates and a facing direction', async () => {
     const addSpot = jest.fn().mockResolvedValue(aSpot());
@@ -170,6 +190,21 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     const map = (getDebugNode(document.querySelector('app-map-picker'))!.componentInstance as { map: L.Map }).map;
     expect(map.getCenter().lat).toBeCloseTo(-36.34, 2);
     expect(map.getZoom()).toBe(14);
+  });
+
+  it('lists the surfs logged there and nowhere else', async () => {
+    localStorage.clear();
+    const sams = { ...aRating({ id: 'r2' }), by: { id: 'm2', name: 'Sam' } };
+    const page = await open('/places/l1/spots/s1', { ratings: jest.fn().mockResolvedValue([sams, aRating(), aRating({ id: 'r3', spotId: 's2' })]) });
+    expect(page.all('who').map((el) => el.textContent)).toEqual(['Sam', 'You']);
+    expect(page.all('person')).toHaveLength(2);
+  });
+
+  it('says why a spot that others have rated is not deleted', async () => {
+    const page = await open('/places/l1/spots/s1', { deleteSpot: jest.fn().mockRejectedValue(new HttpErrorResponse({ status: 409, error: { error: 'in_use' } })) });
+    await page.click('delete-spot');
+    await page.click('confirm-ok');
+    expect(page.alert()).toContain('Someone else in your crew has logged surfs here');
   });
 
   it('moves an existing spot and clears its facing direction', async () => {

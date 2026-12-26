@@ -11,12 +11,11 @@
  * can change or delete it: to anyone else it is not found.
  */
 import { randomUUID } from 'node:crypto';
-import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type ForecastDay, type Rating, type SurfLog } from '@surftracker/surf-core';
+import { mergePatch, newestFirst, parseIsoTime, parseRating, RATING_FIELDS, type ForecastDay, type Rating, type SurfLog } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { openStore, type Store } from '../crew';
 import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
 
-export const newestFirst = (a: Rating, b: Rating): number => b.at.localeCompare(a.at) || b.createdAt.localeCompare(a.createdAt);
 
 /** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
 async function keepDay(store: Store, rating: Rating, day: ForecastDay): Promise<void> {
