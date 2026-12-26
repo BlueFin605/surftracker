@@ -1,9 +1,9 @@
 /**
  * Locations and spots.
  *   GET    /locations                 {locations: [location with its spots]}
- *   POST   /locations                 {name, lat, lon, surflineUrl?, swellmapUrl?, facingDeg?} -> 201 location with its first spot,
+ *   POST   /locations                 {name, lat, lon, forecastLinks?: [{site, url}], surfcams?: [{name?, url}], facingDeg?} -> 201 location with its first spot,
  *                                 which has the same name and pin, and the facing direction
- *   PATCH  /locations/{id}            any of those but the direction; null clears a link
+ *   PATCH  /locations/{id}            any of those but the direction; a list replaces the one before, and null clears it
  *   DELETE /locations/{id}            204, or 409 {ratingCount} until confirm=true when it has ratings
  *   POST   /locations/{id}/spots      {name, lat, lon, facingDeg?} -> 201 spot
  *   PATCH  /spots/{id}                any of those; null clears the facing direction

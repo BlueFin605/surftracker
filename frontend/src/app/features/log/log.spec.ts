@@ -10,10 +10,16 @@ const LOOKED_UP = { swellHeightM: 0.5, swellDirectionDeg: 45, windSpeedKmh: 12 }
 const WHEN = '2026-12-20T09:00';
 const at = fromLocalInput(WHEN)!;
 
+const LINKS = {
+  forecastLinks: [{ site: 'Windguru', url: 'https://example.com/omaha' }],
+  surfcams: [{ url: 'https://example.com/cam' }, { name: 'North end', url: 'https://example.com/cam2' }],
+};
+
 function open(url: string, over: object = {}) {
   const api = {
-    locations: jest.fn().mockResolvedValue([aLocation({ surflineUrl: 'https://example.com/omaha', spots: [aSpot(), aSpot({ id: 's2', name: 'South end' })] })]),
+    locations: jest.fn().mockResolvedValue([aLocation({ ...LINKS, spots: [aSpot(), aSpot({ id: 's2', name: 'South end' })] })]),
     ratings: jest.fn().mockResolvedValue([aRating({ at })]),
+    profile: jest.fn().mockResolvedValue({ forecastSites: ['Surfline', 'Windguru'] }),
     conditions: jest.fn().mockResolvedValue({ status: 'ok', conditions: LOOKED_UP, day: aDay() }),
     ratingDay: jest.fn().mockResolvedValue(aDay()),
     addRating: jest.fn((input: RatingInput) => Promise.resolve(aRating(input))),
@@ -46,7 +52,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     await page.click('size-2');
     await page.click('breaking-4');
     await page.fill('rating-note', 'Glassy');
-    await page.fill('surfline-rating', 'Fair');
+    await page.fill('site-rating-1', 'Fair');
     await page.click('save-rating');
     expect(page.api.addRating).toHaveBeenCalledWith({
       spotId: 's1',
@@ -54,7 +60,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
       size: 2,
       breaking: 4,
       note: 'Glassy',
-      surflineRating: 'Fair',
+      siteRatings: [{ site: 'Windguru', rating: 'Fair' }],
       corrections: { swellHeightM: 0.8, swellPeriodS: 9, tideStage: 'high', tideRising: false },
     });
     expect(address()).toBe('/log');
@@ -112,19 +118,52 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     warn.mockRestore();
   });
 
+  it("says so when the person's forecast sites could not be loaded, and still offers the usual ones", async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const page = await open('/log/new', { profile: jest.fn().mockRejectedValue(new Error('x')) });
+    expect(page.get('sites-problem').textContent).toContain('could not be loaded');
+    expect(page.all('site-rating-1')).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it('names the places that have no spot to log at', async () => {
     const page = await open('/log/new', { locations: jest.fn().mockResolvedValue([aLocation(), aLocation({ id: 'l2', name: 'Piha', spots: [] })]) });
     expect(page.get('without-spots').textContent).toContain('no spots yet: Piha.');
     expect(page.get<HTMLSelectElement>('rating-location').options).toHaveLength(2); // Omaha, and nothing chosen.
   });
 
-  it("links to the location's surf sites (FR5.2)", async () => {
+  it("links to the location's forecast sites and surfcams (FR5.2)", async () => {
     const page = await open('/log/new');
-    expect(page.get('surfline-link').getAttribute('href')).toBe('https://example.com/omaha');
+    const links = (id: string) => page.all(id).map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links('forecast-link')).toEqual([['Windguru', 'https://example.com/omaha']]);
+    expect(links('surfcam-link')).toEqual([
+      ['Surfcam', 'https://example.com/cam'],
+      ['Surfcam: North end', 'https://example.com/cam2'],
+    ]);
   });
 });
 
 describe('changing a rating (FR3.4, FR4.3)', () => {
+  it('keeps what a site said after it is off the list, and clears one emptied', async () => {
+    const siteRatings = [
+      { site: 'MetService', rating: '7' },
+      { site: 'windguru', rating: 'Good' },
+    ];
+    const page = await open('/log/r1', { ratings: jest.fn().mockResolvedValue([aRating({ at, siteRatings })]) });
+    const boxes = [0, 1, 2].map((i) => page.get<HTMLInputElement>(`site-rating-${i}`).value);
+    expect(boxes).toEqual(['', 'Good', '7']); // Surfline and Windguru from the list, then MetService.
+    await page.fill('site-rating-1', '');
+    await page.click('save-rating');
+    expect(page.api.changeRating).toHaveBeenLastCalledWith('r1', expect.objectContaining({ siteRatings: [{ site: 'MetService', rating: '7' }] }));
+  });
+
+  it('clears the site ratings when all are emptied', async () => {
+    const page = await open('/log/r1', { ratings: jest.fn().mockResolvedValue([aRating({ at, siteRatings: [{ site: 'Surfline', rating: 'Fair' }] })]) });
+    await page.fill('site-rating-0', '');
+    await page.click('save-rating');
+    expect(page.api.changeRating).toHaveBeenLastCalledWith('r1', expect.objectContaining({ siteRatings: null }));
+  });
+
   it('shows the stored values without looking them up again, and clears an emptied note', async () => {
     const page = await open('/log/r1', { ratings: jest.fn().mockResolvedValue([aRating({ at, note: 'Old', corrections: { swellHeightM: 1 } })]) });
     expect(page.api.conditions).not.toHaveBeenCalled();

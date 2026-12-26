@@ -1,25 +1,45 @@
 /**
- * What a person has said about themselves. The forecast scores use it.
- *   GET   /profile   {minSwellM, maxSwellM, isSaved}, the intermediate range until the person saves their own
- *   PATCH /profile   either or both ends -> 200 profile
+ * What a person has said about themselves: the swell they like, which the forecast scores use, and the forecast sites they look at.
+ *   GET   /profile   {minSwellM, maxSwellM, forecastSites, isSaved}, with the usual value of anything not saved yet
+ *   PATCH /profile   any of those but isSaved -> 200, the same reply. A list of sites replaces the one before.
  */
-import { DEFAULT_PROFILE, PROFILE_FIELDS, mergePatch, parseProfile, type ProfileReply } from '@surftracker/surf-core';
+import {
+  DEFAULT_FORECAST_SITES,
+  DEFAULT_PROFILE,
+  PROFILE_FIELDS,
+  mergePatch,
+  parseForecastSites,
+  parseProfile,
+  type Preferences,
+  type ProfileReply,
+} from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { patchBody, route, valueOf, type Route } from '../router';
 import { personRecords } from '../store';
 
+/** `isSaved` is about the swell only: without it a new person who has saved just their sites would never be asked. */
+const replyFor = (saved: Partial<Preferences>): ProfileReply => ({
+  ...DEFAULT_PROFILE,
+  forecastSites: [...DEFAULT_FORECAST_SITES],
+  ...saved,
+  isSaved: saved.minSwellM !== undefined,
+});
+
 export function profileRoutes({ db }: ApiDeps): Route[] {
   return [
-    route('GET', '/profile', async ({ sub }) => {
-      const saved = await personRecords(db(), sub).savedProfile();
-      return { status: 200, body: { ...(saved ?? DEFAULT_PROFILE), isSaved: saved !== undefined } satisfies ProfileReply };
-    }),
+    route('GET', '/profile', async ({ sub }) => ({ status: 200, body: replyFor(await personRecords(db(), sub).savedPreferences()) })),
 
     route('PATCH', '/profile', async ({ sub, body }) => {
       const store = personRecords(db(), sub);
-      const profile = valueOf(parseProfile(mergePatch(await store.profile(), patchBody(body), PROFILE_FIELDS)));
-      await store.saveProfile(profile);
-      return { status: 200, body: profile };
+      const patch = patchBody(body);
+      const saved = await store.savedPreferences();
+      const changed: Partial<Preferences> = { ...saved };
+      if (PROFILE_FIELDS.some((field) => Object.hasOwn(patch, field))) {
+        Object.assign(changed, valueOf(parseProfile(mergePatch({ ...DEFAULT_PROFILE, ...saved }, patch, PROFILE_FIELDS))));
+      }
+      if ('forecastSites' in patch) changed.forecastSites = valueOf(parseForecastSites(patch.forecastSites));
+      await store.savePreferences(changed);
+      return { status: 200, body: replyFor(changed) };
     }),
   ];
 }

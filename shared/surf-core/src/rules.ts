@@ -1,6 +1,6 @@
 import { MAX_SCALE } from './surf-scales';
-import type { PlaceMatches } from './crew';
-import type { Conditions, LocationInput, NewLocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
+import { isSameName, type PlaceMatches } from './crew';
+import type { Conditions, ForecastLink, LocationInput, NewLocationInput, Profile, RatingInput, SiteRating, SpotInput, Surfcam, TideStage } from './types';
 
 /** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; field: string; message: string };
@@ -8,7 +8,13 @@ export type Checked<T> = { ok: true; value: T } | { ok: false; field: string; me
 export const MAX_NAME = 80;
 export const MAX_CREW_NAME = 30;
 export const MAX_NOTE = 1000;
+export const MAX_SITE_NAME = 40;
 export const MAX_SITE_RATING = 40;
+export const MAX_FORECAST_SITES = 10;
+/** Links of each kind on one place. */
+export const MAX_LINKS = 10;
+/** More than the sites a person can list, as a surf keeps the ratings of sites since taken off it. */
+const MAX_SITE_RATINGS = 20;
 export const MAX_URL = 500;
 /** The scores the app gives, from a forecast or from past surfs. */
 export const MIN_SCORE = 1;
@@ -17,10 +23,13 @@ export const MAX_SCORE = 5;
 export const PREFERRED_SWELL = { min: 0.1, max: 10 } as const;
 export const TIDE_STAGES: readonly TideStage[] = ['low', 'mid', 'high'];
 
-export const LOCATION_FIELDS = ['name', 'lat', 'lon', 'surflineUrl', 'swellmapUrl'] as const;
+/** The forecast sites a person starts with. */
+export const DEFAULT_FORECAST_SITES: readonly string[] = ['Surfline', 'SwellMap'];
+
+export const LOCATION_FIELDS = ['name', 'lat', 'lon', 'forecastLinks', 'surfcams'] as const;
 export const SPOT_FIELDS = ['name', 'lat', 'lon', 'facingDeg'] as const;
 export const PROFILE_FIELDS = ['minSwellM', 'maxSwellM'] as const;
-export const RATING_FIELDS = ['spotId', 'at', 'size', 'breaking', 'note', 'corrections', 'surflineRating', 'swellmapRating'] as const;
+export const RATING_FIELDS = ['spotId', 'at', 'size', 'breaking', 'note', 'corrections', 'siteRatings'] as const;
 
 /** Allowed range of each number in {@link Conditions}. Generous: these stop nonsense, not unusual surf. */
 export const CONDITION_LIMITS = {
@@ -77,8 +86,7 @@ function optionalText(v: unknown, field: string, label: string, max: number): st
   return isBlank(v) ? undefined : text(v, field, label, max);
 }
 
-function optionalLink(v: unknown, field: string, label: string): string | undefined {
-  if (isBlank(v)) return undefined;
+function httpsLink(v: unknown, field: string, label: string): string {
   const link = text(v, field, label, MAX_URL);
   let secure = false;
   try {
@@ -88,6 +96,68 @@ function optionalLink(v: unknown, field: string, label: string): string | undefi
   }
   if (!secure) throw new Refused(field, `${label} must start with https://`);
   return link;
+}
+
+function listOf(v: unknown, field: string, label: string): unknown[] {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new Refused(field, `${label} must be a list.`);
+  return v;
+}
+
+function noMoreThan<T>(items: T[], max: number, field: string, label: string): T[] {
+  if (items.length > max) throw new Refused(field, `${label} can be no more than ${max}.`);
+  return items;
+}
+
+/** A list with nothing in it is left out, like any other optional field. */
+const orNone = <T>(items: T[]): T[] | undefined => (items.length > 0 ? items : undefined);
+
+const siteName = (v: unknown, field: string): string => text(v, field, "The forecast site's name", MAX_SITE_NAME);
+
+function refuseRepeats(sites: readonly string[], field: string): void {
+  const repeated = sites.find((site, i) => sites.slice(0, i).some((earlier) => isSameName(earlier, site)));
+  if (repeated !== undefined) throw new Refused(field, `${repeated} is there more than once.`);
+}
+
+/** One left without a link is dropped. */
+function forecastLinks(v: unknown): ForecastLink[] | undefined {
+  const field = 'forecastLinks';
+  const links = listOf(v, field, 'The forecast sites').flatMap((item) => {
+    const given = object(item, field, 'Each forecast site needs a name and a link.') as Partial<Record<keyof ForecastLink, unknown>>;
+    if (isBlank(given.url)) return [];
+    const site = siteName(given.site, field);
+    return [{ site, url: httpsLink(given.url, field, `The ${site} link`) }];
+  });
+  return orNone(noMoreThan(links, MAX_LINKS, field, 'Forecast sites on a place'));
+}
+
+/** One left without a name or a link is dropped. */
+function surfcams(v: unknown): Surfcam[] | undefined {
+  const field = 'surfcams';
+  const cams = listOf(v, field, 'The surfcams').flatMap((item) => {
+    const given = object(item, field, 'Each surfcam needs a link.') as Partial<Record<keyof Surfcam, unknown>>;
+    const name = optionalText(given.name, field, "The surfcam's name", MAX_SITE_NAME);
+    const label = name === undefined ? 'surfcam' : `${name} surfcam`;
+    if (isBlank(given.url)) {
+      if (name === undefined) return [];
+      throw new Refused(field, `The ${label} needs a link.`);
+    }
+    return [{ ...present('name', name), url: httpsLink(given.url, field, `The ${label} link`) }];
+  });
+  return orNone(noMoreThan(cams, MAX_LINKS, field, 'Surfcams on a place'));
+}
+
+/** One left without a rating is dropped. */
+function siteRatings(v: unknown): SiteRating[] | undefined {
+  const field = 'siteRatings';
+  const ratings = listOf(v, field, 'The site ratings').flatMap((item) => {
+    const given = object(item, field, 'Each site rating needs a site and a rating.') as Partial<Record<keyof SiteRating, unknown>>;
+    if (isBlank(given.rating)) return [];
+    const site = siteName(given.site, field);
+    return [{ site, rating: text(given.rating, field, `The ${site} rating`, MAX_SITE_RATING) }];
+  });
+  refuseRepeats(ratings.map((r) => r.site), field);
+  return orNone(noMoreThan(ratings, MAX_SITE_RATINGS, field, 'Site ratings'));
 }
 
 function numberBetween(v: unknown, field: string, label: string, min: number, max: number): number {
@@ -169,8 +239,8 @@ function location(o: Obj): LocationInput {
   return {
     name: text(o.name, 'name', 'Name', MAX_NAME),
     ...coordinates(o),
-    ...present('surflineUrl', optionalLink(o.surflineUrl, 'surflineUrl', 'The Surfline link')),
-    ...present('swellmapUrl', optionalLink(o.swellmapUrl, 'swellmapUrl', 'The SwellMap link')),
+    ...present('forecastLinks', forecastLinks(o.forecastLinks)),
+    ...present('surfcams', surfcams(o.surfcams)),
   };
 }
 
@@ -200,6 +270,16 @@ export const parseProfile = (input: unknown): Checked<Profile> =>
     const maxSwellM = numberBetween(o.maxSwellM, 'maxSwellM', 'The biggest swell', min, max);
     if (maxSwellM < minSwellM) throw new Refused('maxSwellM', 'The biggest swell cannot be less than the smallest.');
     return { minSwellM, maxSwellM };
+  });
+
+/** The names of the forecast sites a person looks at. The list may be empty. */
+export const parseForecastSites = (input: unknown): Checked<string[]> =>
+  check(() => {
+    const field = 'forecastSites';
+    if (!Array.isArray(input)) throw new Refused(field, 'The forecast sites must be a list.');
+    const sites = noMoreThan(input, MAX_FORECAST_SITES, field, 'Forecast sites').map((site) => siteName(site, field));
+    refuseRepeats(sites, field);
+    return sites;
   });
 
 /** The name the rest of the crew sees. */
@@ -233,8 +313,7 @@ export const parseRating = (input: unknown, now: Date): Checked<RatingInput> =>
       breaking: score(o.breaking, 'breaking', 'How it was breaking'),
       ...present('note', optionalText(o.note, 'note', 'Note', MAX_NOTE)),
       corrections: corrections(o.corrections),
-      ...present('surflineRating', optionalText(o.surflineRating, 'surflineRating', 'The Surfline rating', MAX_SITE_RATING)),
-      ...present('swellmapRating', optionalText(o.swellmapRating, 'swellmapRating', 'The SwellMap rating', MAX_SITE_RATING)),
+      ...present('siteRatings', siteRatings(o.siteRatings)),
     };
   });
 

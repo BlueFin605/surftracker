@@ -8,7 +8,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"name\":\"Omaha\",\"lat\":-36.34,\"lon\":174.8,\"facingDeg\":60,\"surflineUrl\":\"https://example.com/surf/omaha\"}"
+        "body": "{\"name\":\"Omaha\",\"lat\":-36.34,\"lon\":174.8,\"facingDeg\":60,\"forecastLinks\":[{\"site\":\"Windguru\",\"url\":\"https://example.com/surf/omaha\"}],\"surfcams\":[{\"name\":\"North end\",\"url\":\"https://example.com/cam\"},{\"url\":\"https://example.com/cam2\"}]}"
     },
     "authentication": {
         "authentication": "inherit",
@@ -35,7 +35,7 @@
         "body": "JsonSchema",
         "httpCode": 201,
         "jsonSchema": {
-            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"lat\",\"lon\",\"surflineUrl\",\"createdAt\",\"updatedAt\",\"spots\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"const\":\"Omaha\"},\"lat\":{\"const\":-36.34},\"lon\":{\"const\":174.8},\"spots\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"id\",\"locationId\",\"name\",\"lat\",\"lon\",\"facingDeg\"],\"properties\":{\"name\":{\"const\":\"Omaha\"},\"lat\":{\"const\":-36.34},\"lon\":{\"const\":174.8},\"facingDeg\":{\"const\":60}},\"not\":{\"required\":[\"pk\"]}}}},\"not\":{\"required\":[\"pk\"]}}"
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"lat\",\"lon\",\"createdAt\",\"updatedAt\",\"spots\",\"forecastLinks\",\"surfcams\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"const\":\"Omaha\"},\"lat\":{\"const\":-36.34},\"lon\":{\"const\":174.8},\"spots\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"id\",\"locationId\",\"name\",\"lat\",\"lon\",\"facingDeg\"],\"properties\":{\"name\":{\"const\":\"Omaha\"},\"lat\":{\"const\":-36.34},\"lon\":{\"const\":174.8},\"facingDeg\":{\"const\":60}},\"not\":{\"required\":[\"pk\"]}}},\"forecastLinks\":{\"const\":[{\"site\":\"Windguru\",\"url\":\"https://example.com/surf/omaha\"}]},\"surfcams\":{\"const\":[{\"name\":\"North end\",\"url\":\"https://example.com/cam\"},{\"url\":\"https://example.com/cam2\"}]}},\"not\":{\"required\":[\"pk\"]}}"
         }
     },
     "capture": [

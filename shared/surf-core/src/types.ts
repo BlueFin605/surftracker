@@ -21,10 +21,33 @@ export interface Profile {
   maxSwellM: number;
 }
 
-/** Reply of GET /profile. */
-export interface ProfileReply extends Profile {
+/** Everything a person can set in Preferences. */
+export interface Preferences extends Profile {
+  /** Names of the forecast sites they look at. Offered when they link a place or note what a site said. */
+  forecastSites: string[];
+}
+
+/** Reply of GET and PATCH /profile. */
+export interface ProfileReply extends Preferences {
   /** False while the range is only the usual one, as the person has not saved theirs yet. */
   isSaved: boolean;
+}
+
+/** A place's own page on a forecast site. It keeps the site's name, as the person's list can change and a crew's lists differ. */
+export interface ForecastLink {
+  site: string;
+  url: string;
+}
+
+export interface Surfcam {
+  name?: string;
+  url: string;
+}
+
+/** What a forecast site said about a surf, in its own words. */
+export interface SiteRating {
+  site: string;
+  rating: string;
 }
 
 /** The fields a person can write on a location. */
@@ -33,8 +56,8 @@ export interface LocationInput {
   /** Where conditions are looked up for the location and all its spots. */
   lat: number;
   lon: number;
-  surflineUrl?: string;
-  swellmapUrl?: string;
+  forecastLinks?: ForecastLink[];
+  surfcams?: Surfcam[];
 }
 
 /** A location to add. The direction is for the first spot, which is made with it. */
@@ -79,8 +102,7 @@ export interface RatingInput {
   breaking: number;
   note?: string;
   corrections: Conditions;
-  surflineRating?: string;
-  swellmapRating?: string;
+  siteRatings?: SiteRating[];
 }
 
 export interface Rating extends RatingInput {

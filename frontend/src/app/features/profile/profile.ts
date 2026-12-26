@@ -5,13 +5,14 @@ import { MatInputModule } from '@angular/material/input';
 import { LEVELS, levelOf, parseProfile, type Profile } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { AppVersion } from './app-version';
+import { ForecastSites } from './forecast-sites';
 import { SwellRange } from '../../shared/swell-range';
 import { typedNumber } from '../../shared/typed-number';
 
-/** The swell the person likes best. A level fills in the range, and either end can then be changed. */
+/** The swell the person likes best, and the forecast sites they look at. A level fills in the range, and either end can then be changed. */
 @Component({
   selector: 'app-profile',
-  imports: [AppVersion, MatButtonModule, MatFormFieldModule, MatInputModule, SwellRange],
+  imports: [AppVersion, ForecastSites, MatButtonModule, MatFormFieldModule, MatInputModule, SwellRange],
   template: `
     <h1>Preferences</h1>
     @if (ready()) {
@@ -44,6 +45,9 @@ import { typedNumber } from '../../shared/typed-number';
     @if (error(); as message) {
       <p role="alert" class="error">{{ message }}</p>
     }
+    @if (ready()) {
+      <app-forecast-sites [(sites)]="forecastSites" [(busy)]="busy" />
+    }
     <app-version />
   `,
 })
@@ -51,6 +55,7 @@ export class ProfilePage {
   private readonly api = inject(ApiClient);
   protected readonly levels = LEVELS;
   protected readonly ready = signal(false);
+  protected readonly forecastSites = signal<string[]>([]);
   protected readonly busy = signal(false);
   protected readonly saved = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -108,7 +113,9 @@ export class ProfilePage {
 
   private async load(): Promise<void> {
     try {
-      this.show(await this.api.profile());
+      const saved = await this.api.profile();
+      this.show(saved);
+      this.forecastSites.set(saved.forecastSites);
       this.ready.set(true);
     } catch (err: unknown) {
       this.error.set(errorText(err));

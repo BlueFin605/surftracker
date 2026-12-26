@@ -1,5 +1,5 @@
 /** The records in one partition: a person's own, or a crew's places. `crew.ts` decides whose may be used. */
-import { DEFAULT_PROFILE, type ForecastDay, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
+import { DEFAULT_PROFILE, type ForecastDay, type Location, type Preferences, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
 import {
   ConditionFailedError,
   LOCATION_PREFIX,
@@ -16,6 +16,7 @@ import {
   type Item,
   type Key,
 } from './db';
+import { currentLocation, currentRating } from './older-records';
 import { MAX_ID_LENGTH, notFound } from './router';
 
 /** How many writes run at once when there are many. */
@@ -32,12 +33,12 @@ export function toRecord<T>(item: Item): T {
   return record as T;
 }
 
-/** The operations on one kind of record in one partition. */
-function recordsOf<T extends { id: string }>(db: Db, pk: string, prefix: string, keyFor: (id: string) => Key) {
+/** The operations on one kind of record in one partition. `current` brings an older record up to date as it is read. */
+function recordsOf<T extends { id: string }>(db: Db, pk: string, prefix: string, keyFor: (id: string) => Key, current: (record: T) => T = (record) => record) {
   const get = async (id: string | undefined): Promise<T | undefined> => {
     if (!id || id.length > MAX_ID_LENGTH) return undefined;
     const item = await db.getItem(pk, keyFor(id).sk);
-    return item && toRecord<T>(item);
+    return item && current(toRecord<T>(item));
   };
   return {
     get,
@@ -46,7 +47,7 @@ function recordsOf<T extends { id: string }>(db: Db, pk: string, prefix: string,
       if (!record) throw notFound();
       return record;
     },
-    list: async (): Promise<T[]> => (await db.queryItems(pk, prefix)).map((item) => toRecord<T>(item)),
+    list: async (): Promise<T[]> => (await db.queryItems(pk, prefix)).map((item) => current(toRecord<T>(item))),
     add: (record: T): Promise<void> => db.putItem({ ...keyFor(record.id), ...record }),
     /** Leaves one that is there already as it is. */
     addIfNew: async (record: T): Promise<void> => {
@@ -71,7 +72,7 @@ function recordsOf<T extends { id: string }>(db: Db, pk: string, prefix: string,
 
 /** Locations and spots: a person's own (`userPk`) or a crew's (`crewPk`). */
 export function placeRecords(db: Db, pk: string) {
-  const locations = recordsOf<Location>(db, pk, LOCATION_PREFIX, (id) => locationKey(pk, id));
+  const locations = recordsOf<Location>(db, pk, LOCATION_PREFIX, (id) => locationKey(pk, id), currentLocation);
   const spots = recordsOf<Spot>(db, pk, SPOT_PREFIX, (id) => spotKey(pk, id));
   return {
     location: locations.find,
@@ -99,9 +100,9 @@ export function placeRecords(db: Db, pk: string) {
 /** A rating's day, with the time and location it was looked up for. */
 type KeptDay = Pick<Rating, 'at' | 'locationId'> & { day: ForecastDay };
 
-/** One person's ratings and profile. */
+/** One person's ratings and preferences. */
 export function personRecords(db: Db, sub: string) {
-  const ratings = recordsOf<Rating>(db, userPk(sub), RATING_PREFIX, (id) => ratingKey(sub, id));
+  const ratings = recordsOf<Rating>(db, userPk(sub), RATING_PREFIX, (id) => ratingKey(sub, id), currentRating);
   return {
     rating: ratings.find,
     ratingIfAny: ratings.get,
@@ -127,15 +128,18 @@ export function personRecords(db: Db, sub: string) {
       if (isWhole) await db.putItem({ ...ratingDayKey(sub, id), ...kept });
     },
 
-    async savedProfile(): Promise<Profile | undefined> {
+    /** Only what the person has saved themself. */
+    async savedPreferences(): Promise<Partial<Preferences>> {
       const { pk, sk } = profileKey(sub);
       const item = await db.getItem(pk, sk);
-      return item && toRecord<Profile>(item);
+      return item ? toRecord<Partial<Preferences>>(item) : {};
     },
+    /** What the forecast score needs. */
     async profile(): Promise<Profile> {
-      return (await this.savedProfile()) ?? DEFAULT_PROFILE;
+      const { minSwellM, maxSwellM } = { ...DEFAULT_PROFILE, ...(await this.savedPreferences()) };
+      return { minSwellM, maxSwellM };
     },
-    saveProfile: (profile: Profile) => db.putItem({ ...profileKey(sub), ...profile }),
+    savePreferences: (preferences: Partial<Preferences>) => db.putItem({ ...profileKey(sub), ...preferences }),
   };
 }
 

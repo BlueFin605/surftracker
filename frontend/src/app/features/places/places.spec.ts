@@ -21,7 +21,7 @@ describe('Places (FR2.1)', () => {
         { path: 'places/new', component: NewLocation },
       ],
       url,
-      { locations: jest.fn().mockResolvedValue([]), ...api },
+      { profile: jest.fn().mockResolvedValue({ forecastSites: ['Surfline', 'Windguru'] }), locations: jest.fn().mockResolvedValue([]), ...api },
     );
 
   it('lists locations with their spots, and shows a failed load', async () => {
@@ -75,6 +75,60 @@ describe('Places (FR2.1)', () => {
     expect(address()).toBe('/places/l2');
   });
 
+  it('adds forecast sites from the list, and surfcams with or without a name', async () => {
+    const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
+    const page = await open('/places/new', { addLocation });
+    await page.fill('location-name', 'Piha');
+    await page.fill('pin-lat', '-36.95');
+    await page.fill('pin-lon', '174.46');
+    for (const url of ['https://example.com/a', 'https://example.com/b']) {
+      await page.click('add-forecast-link');
+      await page.fill(`forecast-url-${page.all('forecast-row').length - 1}`, url);
+    }
+    await page.fill('forecast-site-0', 'Windguru');
+    await page.fill('forecast-site-1', 'Surfline');
+    for (let i = 0; i < 3; i++) await page.click('add-surfcam');
+    await page.fill('surfcam-url-0', 'https://example.com/cam');
+    await page.fill('surfcam-url-1', 'https://example.com/cam2');
+    await page.fill('surfcam-name-1', 'North end');
+    await page.click('save-location');
+    expect(addLocation).toHaveBeenCalledWith({
+      name: 'Piha',
+      lat: -36.95,
+      lon: 174.46,
+      forecastLinks: [
+        { site: 'Windguru', url: 'https://example.com/a' },
+        { site: 'Surfline', url: 'https://example.com/b' },
+      ],
+      surfcams: [{ url: 'https://example.com/cam' }, { name: 'North end', url: 'https://example.com/cam2' }],
+    });
+  });
+
+  it("offers the usual forecast sites when the person's cannot be loaded, and none when they have none", async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const page = await open('/places/new', { profile: jest.fn().mockRejectedValue(new Error('x')) });
+    await page.click('add-forecast-link');
+    expect([...page.get<HTMLSelectElement>('forecast-site-0').options].map((o) => o.value)).toEqual(['Surfline', 'SwellMap']);
+    expect(page.get('sites-problem').textContent).toContain('could not be loaded');
+    TestBed.resetTestingModule();
+    const none = await open('/places/new', { profile: jest.fn().mockResolvedValue({ forecastSites: [] }) });
+    expect(none.all('add-forecast-link')).toHaveLength(0);
+    expect(none.all('add-surfcam')).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('takes a site spelled with other capitals as the same one', async () => {
+    const linked = aLocation({ forecastLinks: [{ site: 'surfline', url: 'https://example.com/a' }] });
+    const page = await openPage([{ path: 'places/:locationId', component: LocationPage }], '/places/l1', {
+      profile: jest.fn().mockResolvedValue({ forecastSites: ['Surfline', 'Windguru'] }),
+      locations: jest.fn().mockResolvedValue([linked]),
+    });
+    expect([...page.get<HTMLSelectElement>('forecast-site-0').options].map((o) => o.value)).toEqual(['surfline', 'Windguru']);
+    await page.click('add-forecast-link');
+    expect(page.get<HTMLSelectElement>('forecast-site-1').value).toBe('Windguru');
+    expect(page.all('sites-problem')).toHaveLength(0);
+  });
+
   it('asks before adding a beach that the crew has close by', async () => {
     const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
     const locations = jest.fn().mockResolvedValue([aLocation({ addedBy: 'm2' })]);
@@ -104,19 +158,32 @@ describe('Places (FR2.1)', () => {
 describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
   const open = (api: object) =>
     openPage([{ path: 'places/:locationId', component: LocationPage }], '/places/l1', {
-      locations: jest.fn().mockResolvedValue([aLocation({ surflineUrl: 'https://example.com/a' })]),
+      locations: jest.fn().mockResolvedValue([
+        aLocation({
+          forecastLinks: [
+            { site: 'MetService', url: 'https://example.com/a' },
+            { site: 'Surfline', url: 'https://example.com/b' },
+          ],
+          surfcams: [{ name: 'North end', url: 'https://example.com/cam' }],
+        }),
+      ]),
+      profile: jest.fn().mockResolvedValue({ forecastSites: ['Surfline', 'Windguru'] }),
       ...api,
     });
 
-  it('renames it and changes its links, clearing the one left blank', async () => {
+  it('renames it and changes its links, dropping one removed and one left blank', async () => {
     const changeLocation = jest.fn().mockResolvedValue(aLocation({ name: 'Omaha Beach' }));
     const page = await open({ changeLocation });
     await page.fill('location-name', 'Omaha Beach');
     await page.fill('pin-lat', '-36.36');
-    await page.fill('surfline-url', '');
-    await page.fill('swellmap-url', 'https://example.com/b');
+    expect(page.get<HTMLSelectElement>('forecast-site-0').value).toBe('MetService'); // Not on the person's own list.
+    await page.click('remove-forecast-0');
+    expect(page.get<HTMLSelectElement>('forecast-site-0').value).toBe('Surfline');
+    expect(page.get<HTMLInputElement>('forecast-url-0').value).toBe('https://example.com/b');
+    await page.click('add-forecast-link');
+    await page.click('remove-surfcam-0');
     await page.click('save-location');
-    expect(changeLocation).toHaveBeenCalledWith('l1', { name: 'Omaha Beach', lat: -36.36, lon: 174.8, surflineUrl: null, swellmapUrl: 'https://example.com/b' });
+    expect(changeLocation).toHaveBeenCalledWith('l1', { name: 'Omaha Beach', lat: -36.36, lon: 174.8, forecastLinks: [{ site: 'Surfline', url: 'https://example.com/b' }], surfcams: null });
     expect(page.text()).toContain('Saved.');
     await page.fill('location-name', '');
     await page.click('save-location');
@@ -131,9 +198,9 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
   it('refuses a link that is not https', async () => {
     const changeLocation = jest.fn();
     const page = await open({ changeLocation });
-    await page.fill('swellmap-url', 'http://example.com');
+    await page.fill('forecast-url-1', 'http://example.com');
     await page.click('save-location');
-    expect(page.alert()).toBe('The SwellMap link must start with https://');
+    expect(page.alert()).toBe('The Surfline link must start with https://');
     expect(changeLocation).not.toHaveBeenCalled();
   });
 

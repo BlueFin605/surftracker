@@ -1,5 +1,6 @@
 import type { ForecastDay, Rating } from '@surftracker/surf-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ratingKey } from '../src/db';
 import { setupApi } from './support/api';
 
 beforeEach(() => {
@@ -22,12 +23,30 @@ async function withSpot(...args: Parameters<typeof setupApi>) {
 describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
   it('stores the scores, the note, the site ratings and the conditions the server looked up', async () => {
     const { call, spot, location } = await withSpot();
-    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, note: 'Glassy', surflineRating: 'Fair', swellmapRating: '7' };
+    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, note: 'Glassy', siteRatings: [{ site: 'Windguru', rating: 'Fair' }] };
     const saved = await call('POST', '/ratings', { body });
     expect(saved).toMatchObject({
       status: 201,
       body: { ...body, at: '2025-01-14T20:00:00.000Z', locationId: location.id, lookedUp: LOOKED_UP, corrections: {} },
     });
+  });
+
+  it('shows the site ratings of a surf from before they had names, and keeps them after a change', async () => {
+    const { call, db, spot, addRating } = await withSpot();
+    const { id } = await addRating(spot.id);
+    const { pk, sk } = ratingKey('u1', id);
+    await db.putItem({ ...(await db.getItem(pk, sk))!, surflineRating: 'Fair', swellmapRating: '7' });
+    const siteRatings = [
+      { site: 'Surfline', rating: 'Fair' },
+      { site: 'SwellMap', rating: '7' },
+    ];
+    const listed = async () => ((await call('GET', '/ratings')).body as { ratings: Rating[] }).ratings[0];
+    expect(await listed()).toMatchObject({ siteRatings });
+    expect(await listed()).not.toHaveProperty('surflineRating');
+    await call('PATCH', `/ratings/${id}`, { body: { note: 'Glassy' } });
+    expect(await listed()).toMatchObject({ note: 'Glassy', siteRatings });
+    await call('PATCH', `/ratings/${id}`, { body: { siteRatings: null } });
+    expect(await listed()).not.toHaveProperty('siteRatings');
   });
 
   it('never takes looked-up values, the owner or the location from the request (NFR1)', async () => {

@@ -36,7 +36,7 @@ export async function startClean(page: Page, request: APIRequestContext): Promis
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
   await clear(request, headers);
   await clear(request, friend);
-  expect((await request.patch(`${API}/profile`, { headers, data: { minSwellM: 0.7, maxSwellM: 1.5 } })).ok()).toBe(true);
+  expect((await request.patch(`${API}/profile`, { headers, data: { minSwellM: 0.7, maxSwellM: 1.5, forecastSites: ['Surfline', 'SwellMap'] } })).ok()).toBe(true);
 }
 
 /** Adds a place through the API, for tests that are not about adding places. Gives the spot's id. */

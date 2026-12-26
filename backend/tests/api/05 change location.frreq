@@ -8,7 +8,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"name\":\"Omaha Beach\",\"surflineUrl\":null}"
+        "body": "{\"name\":\"Omaha Beach\",\"forecastLinks\":null}"
     },
     "authentication": {
         "authentication": "inherit",
@@ -60,7 +60,7 @@
                 "body": "JsonSchema",
                 "httpCode": 200,
                 "jsonSchema": {
-                    "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\"],\"properties\":{\"id\":{\"const\":\"{{locationId}}\"},\"name\":{\"const\":\"Omaha Beach\"}},\"not\":{\"required\":[\"surflineUrl\"]}}"
+                    "schema": "{\"type\":\"object\",\"required\":[\"id\",\"name\",\"surfcams\"],\"properties\":{\"id\":{\"const\":\"{{locationId}}\"},\"name\":{\"const\":\"Omaha Beach\"},\"surfcams\":{\"const\":[{\"name\":\"North end\",\"url\":\"https://example.com/cam\"},{\"url\":\"https://example.com/cam2\"}]}},\"not\":{\"required\":[\"forecastLinks\"]}}"
                 }
             }
         },

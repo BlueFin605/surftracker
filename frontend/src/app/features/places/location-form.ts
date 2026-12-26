@@ -5,14 +5,15 @@ import { MatInputModule } from '@angular/material/input';
 import { parseLocation, parseNewLocation, type Location, type NewLocationInput } from '@surftracker/surf-core';
 import { typedNumber } from '../../shared/typed-number';
 import { FacingFields } from './facing-fields';
+import { LinkFields } from './link-fields';
 import { PinFields } from './pin-fields';
 
 /** The boxes for a location: name, pin and links. A new one also has the direction for its first spot. */
 @Component({
   selector: 'app-location-form',
-  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, FacingFields, PinFields],
+  imports: [MatButtonModule, MatFormFieldModule, MatInputModule, FacingFields, LinkFields, PinFields],
   template: `
-    <form novalidate (submit)="submit($event, name.value, surfline.value, swellmap.value)">
+    <form novalidate (submit)="submit($event, name.value)">
       <mat-form-field>
         <mat-label>Name</mat-label>
         <input matInput #name [value]="location()?.name ?? ''" maxlength="80" autocomplete="off" data-testid="location-name" />
@@ -22,14 +23,7 @@ import { PinFields } from './pin-fields';
       @if (!location()) {
         <app-facing-fields [(facing)]="facing" />
       }
-      <mat-form-field>
-        <mat-label>Surfline page (optional)</mat-label>
-        <input matInput #surfline type="url" [value]="location()?.surflineUrl ?? ''" placeholder="https://" data-testid="surfline-url" />
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>SwellMap page (optional)</mat-label>
-        <input matInput #swellmap type="url" [value]="location()?.swellmapUrl ?? ''" placeholder="https://" data-testid="swellmap-url" />
-      </mat-form-field>
+      <app-link-fields [(forecastLinks)]="forecastLinks" [(surfcams)]="surfcams" />
       <div class="actions">
         <button mat-flat-button type="submit" [disabled]="busy()" data-testid="save-location">{{ location() ? 'Save' : 'Add location' }}</button>
         <ng-content />
@@ -48,10 +42,12 @@ export class LocationForm {
   protected readonly lon = linkedSignal(() => String(this.location()?.lon ?? ''));
 
   protected readonly facing = signal('');
+  protected readonly forecastLinks = linkedSignal(() => this.location()?.forecastLinks ?? []);
+  protected readonly surfcams = linkedSignal(() => this.location()?.surfcams ?? []);
 
-  protected submit(event: Event, name: string, surflineUrl: string, swellmapUrl: string): void {
+  protected submit(event: Event, name: string): void {
     event.preventDefault();
-    const typed = { name, lat: typedNumber(this.lat()), lon: typedNumber(this.lon()), surflineUrl, swellmapUrl };
+    const typed = { name, lat: typedNumber(this.lat()), lon: typedNumber(this.lon()), forecastLinks: this.forecastLinks(), surfcams: this.surfcams() };
     const checked = this.location() ? parseLocation(typed) : parseNewLocation({ ...typed, facingDeg: typedNumber(this.facing()) });
     this.problem.emit(checked.ok ? null : checked.message);
     if (checked.ok) this.saved.emit(checked.value);
