@@ -64,6 +64,14 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await expect(ratings.last()).toContainText('Glassy');
   await expectNoSidewaysScroll(page);
 
+  // The first surf still shows its whole day, with the time marked.
+  await ratings.last().getByTestId('rating-link').click();
+  await expect(page.getByTestId('marked-time')).toHaveText('Your surf 07:00');
+  await page.getByTestId('forecast-chart').press('End');
+  await expect(page.getByTestId('reading')).toContainText('20:00');
+  await expect(page.getByTestId('marked-time')).toHaveText('Your surf 07:00');
+  await expectNoSidewaysScroll(page);
+
   await page.getByTestId('nav-check').click();
   await expect(page.getByTestId('open-day')).toHaveCount(7);
   await expect(page.getByTestId('open-day').nth(1)).toContainText('North end');

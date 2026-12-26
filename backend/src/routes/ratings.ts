@@ -4,17 +4,27 @@
  *   POST   /ratings                   {spotId, at, size, breaking, note?, corrections?, surflineRating?, swellmapRating?} -> 201 rating
  *   PATCH  /ratings/{id}              any of those; null clears an optional field, corrections are replaced as a whole
  *   DELETE /ratings/{id}              204
- *   GET    /conditions?locationId=&at= {status, conditions}
+ *   GET    /ratings/{id}/day          every hour of the rating's day at its location, as kept when it was saved
+ *   GET    /conditions?locationId=&at= {status, conditions, day}
  * `lookedUp` is always the server's own lookup: a value sent by the browser is ignored. A failed lookup leaves it
  * empty and never stops a rating from being saved.
  */
 import { randomUUID } from 'node:crypto';
-import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type Rating } from '@surftracker/surf-core';
+import { RATING_FIELDS, mergePatch, parseIsoTime, parseRating, type ForecastDay, type Rating } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
 import { createStore } from '../store';
 
 export const newestFirst = (a: Rating, b: Rating): number => b.at.localeCompare(a.at) || b.createdAt.localeCompare(a.createdAt);
+
+/** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
+async function keepDay(store: ReturnType<typeof createStore>, rating: Rating, day: ForecastDay): Promise<void> {
+  try {
+    await store.saveRatingDay(rating, day);
+  } catch (err: unknown) {
+    console.error("A rating's day could not be kept", err);
+  }
+}
 
 export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
   const storeFor = ({ sub }: RequestCtx) => createStore(db(), sub);
@@ -33,8 +43,9 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       const spot = await store.spot(input.spotId);
       const lookup = await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
       const at = now().toISOString();
+      const id = randomUUID();
       const rating: Rating = {
-        id: randomUUID(),
+        id,
         locationId: spot.locationId,
         ...input,
         lookedUp: lookup.conditions,
@@ -42,6 +53,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
         updatedAt: at,
       };
       await store.addRating(rating);
+      await keepDay(store, rating, lookup.day);
       return { status: 201, body: rating };
     }),
 
@@ -53,17 +65,20 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       const isSameMoment = spot.locationId === current.locationId && input.at === current.at;
       // A rating saved during an outage has nothing looked up yet, so an edit also gives it another chance.
       const hasLookedUp = Object.keys(current.lookedUp).length > 0;
-      const lookUp = async () => (await conditions.at(ctx.sub, await store.location(spot.locationId), input.at)).conditions;
-      const lookedUp = isSameMoment && hasLookedUp ? current.lookedUp : await lookUp();
+      const lookup =
+        isSameMoment && hasLookedUp
+          ? undefined
+          : await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
       const rating: Rating = {
         id: current.id,
         locationId: spot.locationId,
         ...input,
-        lookedUp,
+        lookedUp: lookup?.conditions ?? current.lookedUp,
         createdAt: current.createdAt,
         updatedAt: now().toISOString(),
       };
       await store.replaceRating(rating);
+      if (lookup) await keepDay(store, rating, lookup.day);
       return { status: 200, body: rating };
     }),
 
@@ -71,6 +86,17 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
       const store = storeFor(ctx);
       await store.removeRatings([await store.rating(ctx.params.id)]);
       return { status: 204 };
+    }),
+
+    route('GET', '/ratings/{id}/day', async (ctx) => {
+      const store = storeFor(ctx);
+      const rating = await store.rating(ctx.params.id);
+      const kept = await store.ratingDay(rating);
+      if (kept) return { status: 200, body: kept };
+      // Saved during an outage, or before days were kept.
+      const { day } = await conditions.at(ctx.sub, await store.location(rating.locationId), rating.at);
+      await keepDay(store, rating, day);
+      return { status: 200, body: day };
     }),
 
     route('GET', '/conditions', async (ctx) => {

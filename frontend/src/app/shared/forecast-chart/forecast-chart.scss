@@ -103,6 +103,20 @@ text {
   fill-opacity: 0.12;
 }
 
+.mark {
+  stroke: var(--mat-sys-primary);
+  stroke-width: 2;
+}
+
+.mark-label {
+  fill: var(--mat-sys-primary);
+}
+
+.mark-text {
+  fill: var(--mat-sys-on-primary);
+  font-weight: 600;
+}
+
 .grid {
   stroke: var(--mat-sys-outline-variant);
   stroke-opacity: 0.6;

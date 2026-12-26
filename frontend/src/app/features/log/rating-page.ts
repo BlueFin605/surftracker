@@ -3,19 +3,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { BREAKING_SCALE, SIZE_SCALE, parseRating, type Conditions, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
+import { BREAKING_SCALE, SIZE_SCALE, parseRating, type Conditions, type ConditionsResult, type ForecastDay, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
 import { ApiClient, errorText, type Patch } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DataCredit } from '../../shared/data-credit';
 import { fromLocalInput, toLocalInput } from '../../shared/local-time';
 import { SiteLinks } from '../../shared/site-links';
 import { ConditionsForm } from './conditions-form';
+import { LoggedDay } from './logged-day';
 import { ScalePicker } from './scale-picker';
 
 /** Logs a rating (`ratingId` is `new`) or changes one. */
 @Component({
   selector: 'app-rating-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, ScalePicker, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, LoggedDay, ScalePicker, SiteLinks],
   templateUrl: './rating-page.html',
 })
 export class RatingPage {
@@ -48,6 +49,9 @@ export class RatingPage {
   protected readonly lookedUp = signal<Conditions>({});
   protected readonly corrections = signal<Conditions>({});
   protected readonly lookup = signal<LookupStatus | 'waiting' | 'running'>('waiting');
+
+  /** The day around the surf, and the time it was found for. */
+  protected readonly surfDay = signal<{ day: ForecastDay; at: string } | null>(null);
 
   protected readonly location = computed(() => this.locations()?.find((l) => l.id === this.chosenLocation()));
   protected readonly spots = computed(() => this.location()?.spots ?? []);
@@ -111,12 +115,27 @@ export class RatingPage {
   }
 
   /** Uses the conditions stored with a rating, so opening it does not look them up again. */
-  private showStored({ locationId, lookedUp }: Rating): void {
-    if (Object.keys(lookedUp).length === 0) return; // Saved during an outage: worth another try.
+  private showStored({ id, at: savedAt, locationId, lookedUp }: Rating): void {
+    if (Object.keys(lookedUp).length === 0) {
+      // Saved during an outage: worth another try. The lookup shows the day, and asking for the rating's own has it kept.
+      this.api.ratingDay(id).catch((err: unknown) => console.warn("The surf's day could not be kept", err));
+      return;
+    }
     this.lookedUp.set(lookedUp);
     this.lookup.set('ok');
     const at = fromLocalInput(this.when());
     if (at) this.shownMoment = { locationId, at };
+    void this.showStoredDay(id, savedAt);
+  }
+
+  private async showStoredDay(id: string, at: string): Promise<void> {
+    const turn = this.lookups;
+    try {
+      const day = await this.api.ratingDay(id);
+      if (turn === this.lookups) this.surfDay.set({ day, at }); // Otherwise the time or location has changed since.
+    } catch (err: unknown) {
+      console.warn("The surf's day could not be loaded", err); // The rest of the page does not need it.
+    }
   }
 
   protected pickLocation(id: string): void {
@@ -133,7 +152,8 @@ export class RatingPage {
     const turn = ++this.lookups;
     this.shownMoment = { locationId, at };
     this.lookup.set('running');
-    let found: { status: LookupStatus; conditions: Conditions } = { status: 'unavailable', conditions: {} };
+    this.surfDay.set(null);
+    let found: Omit<ConditionsResult, 'day'> & { day?: ForecastDay } = { status: 'unavailable', conditions: {} };
     try {
       found = await this.api.conditions(locationId, at);
     } catch (err: unknown) {
@@ -142,6 +162,7 @@ export class RatingPage {
     if (turn !== this.lookups) return; // The person has chosen another location or time since.
     this.lookedUp.set(found.conditions);
     this.lookup.set(found.status);
+    this.surfDay.set(found.day ? { day: found.day, at } : null);
   }
 
   private input(): RatingInput | null {

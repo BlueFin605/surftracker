@@ -70,6 +70,7 @@ interface Stretch extends DateRange {
 type DayResult = Omit<ForecastDay, 'date'>;
 
 export interface ConditionsLookup {
+  /** The conditions at a moment, and the whole day around it. */
   at(sub: string, place: Place, at: string): Promise<ConditionsResult>;
   /** `count` days in a row at one place, in one lookup. */
   days(sub: string, place: Place, from: string, count: number): Promise<ForecastDay[]>;
@@ -166,10 +167,10 @@ function statusOf(day: ConditionsDay, isComing: boolean): LookupStatus {
   return isComing && day.values.swellHeightM.every((v) => v === null) ? 'beyond_forecast' : 'ok';
 }
 
-function resultAt({ status, day }: LoadedDay, atSeconds: number): ConditionsResult {
-  if (!day) return { status, conditions: {} };
+function conditionsAtTime({ day }: LoadedDay, atSeconds: number): Conditions {
+  if (!day) return {};
   const hour = Math.round((atSeconds - day.startsAt) / HOUR_S);
-  return { status, conditions: conditionsAtHour(day, Math.min(HOURS - 1, Math.max(0, hour))) };
+  return conditionsAtHour(day, Math.min(HOURS - 1, Math.max(0, hour)));
 }
 
 function resultForDay({ status, day }: LoadedDay): DayResult {
@@ -298,7 +299,7 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
   }
 
   /** The day at a place that holds this moment. Longitude gives a first guess at the date; the reply settles it. */
-  async function loadDayHolding(sub: string, place: Place, atSeconds: number): Promise<LoadedDay> {
+  async function loadDayHolding(sub: string, place: Place, atSeconds: number): Promise<PlaceDay & LoadedDay> {
     const guess = placeDay(place, isoDate(atSeconds + Math.round(place.lon / 15) * HOUR_S));
     const [first] = await loadDays(sub, [guess]);
     const offset = first.day ? Math.floor((atSeconds - first.day.startsAt) / DAY_S) : 0;
@@ -310,7 +311,8 @@ export function createConditionsLookup({ db, fetch, now, timeoutMs = 4000 }: Loo
   return {
     async at(sub, place, at) {
       const atSeconds = Date.parse(at) / 1000;
-      return resultAt(await loadDayHolding(sub, place, atSeconds), atSeconds);
+      const loaded = await loadDayHolding(sub, place, atSeconds);
+      return { status: loaded.status, conditions: conditionsAtTime(loaded, atSeconds), day: { date: loaded.date, ...resultForDay(loaded) } };
     },
     async days(sub, place, from, count) {
       const wanted = Array.from({ length: count }, (_, i) => placeDay(place, addDays(from, i)));

@@ -1,5 +1,5 @@
 /** One person's locations, spots, ratings and profile. Every read and write is inside their own partition. */
-import { DEFAULT_PROFILE, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
+import { DEFAULT_PROFILE, type ForecastDay, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
 import {
   ConditionFailedError,
   LOCATION_PREFIX,
@@ -7,6 +7,7 @@ import {
   SPOT_PREFIX,
   locationKey,
   profileKey,
+  ratingDayKey,
   ratingKey,
   spotKey,
   userPk,
@@ -27,6 +28,9 @@ function toRecord<T>(item: Item): T {
   delete record.sk;
   return record as T;
 }
+
+/** A rating's day, with the time and location it was looked up for. */
+type KeptDay = Pick<Rating, 'at' | 'locationId'> & { day: ForecastDay };
 
 export function createStore(db: Db, sub: string) {
   async function find<T>(keyFor: KeyFor, id: string | undefined): Promise<T> {
@@ -75,7 +79,24 @@ export function createStore(db: Db, sub: string) {
     ratings: () => list<Rating>(RATING_PREFIX),
     addRating: (record: Rating) => add(ratingKey, record),
     replaceRating: (record: Rating) => replace(ratingKey, record),
-    removeRatings: (records: readonly Rating[]) => removeAll(ratingKey, records),
+    async removeRatings(records: readonly Rating[]): Promise<void> {
+      await removeAll(ratingDayKey, records);
+      await removeAll(ratingKey, records);
+    },
+
+    /** The day kept with a rating. Undefined when there is none, or it is from before the rating changed time or location. */
+    async ratingDay({ id, at, locationId }: Rating): Promise<ForecastDay | undefined> {
+      const { pk, sk } = ratingDayKey(sub, id);
+      const item = await db.getItem(pk, sk);
+      const kept = item && toRecord<KeptDay>(item);
+      return kept?.at === at && kept.locationId === locationId ? kept.day : undefined;
+    },
+    /** Keeps a day with a rating for good. One missing its swell or wind is not kept. */
+    async saveRatingDay({ id, at, locationId }: Rating, day: ForecastDay): Promise<void> {
+      const isWhole = (['swellHeightM', 'windSpeedKmh'] as const).every((field) => day.hours.some((h) => h.conditions[field] !== undefined));
+      const kept: KeptDay = { at, locationId, day };
+      if (isWhole) await db.putItem({ ...ratingDayKey(sub, id), ...kept });
+    },
 
     async profile(): Promise<Profile> {
       const { pk, sk } = profileKey(sub);

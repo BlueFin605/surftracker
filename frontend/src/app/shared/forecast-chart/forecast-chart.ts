@@ -10,6 +10,9 @@ const COLUMN = { week: { min: 26, max: 40 }, day: { min: 18, max: 44 } };
 
 const ROWS_TOP = 22;
 const ROW = 26;
+/** Room above the times for the label of a marked time, and half its width. */
+const MARK_HEIGHT = 22;
+const MARK_HALF = 46;
 
 /** Where a plot sits, measured from the end of the spot rows. Its caption goes above it. */
 interface Plot {
@@ -49,6 +52,8 @@ export class ForecastChart {
   readonly hours = input.required<readonly number[]>();
   /** Changed here at once, so quick key presses each start from the last. */
   readonly selected = model.required<Moment>();
+  /** With one day: an hour to point out with a line and a label, such as 8.5 for a surf at 08:30. */
+  readonly marked = input<number>();
   readonly dayOpened = output<string>();
 
   protected readonly gutter = GUTTER;
@@ -72,7 +77,8 @@ export class ForecastChart {
   protected readonly dayBands = computed(() => this.days().map((_, d) => d * this.dayWidth()));
 
   protected readonly rows = computed(() => spotRows(this.spots(), this.days(), this.hours(), this.profile()));
-  private readonly plotsTop = computed(() => ROWS_TOP + this.rows().length * ROW);
+  protected readonly timesTop = computed(() => (this.marked() === undefined ? 0 : MARK_HEIGHT));
+  private readonly plotsTop = computed(() => this.timesTop() + ROWS_TOP + this.rows().length * ROW);
   protected readonly height = computed(() => this.plotsTop() + PLOTS_HEIGHT);
   protected readonly periodY = computed(() => this.plotsTop() + PERIOD_Y);
   protected readonly headings = computed(() => this.days().map((day) => ({ date: day.date, label: shortDate(day.date), best: bestOfDay(day, this.spots(), this.profile()) })));
@@ -87,6 +93,19 @@ export class ForecastChart {
   });
   private readonly current = computed(() => this.moments().at(this.selectedIndex()));
   protected readonly selectedX = computed(() => this.current()?.x ?? 0);
+
+  protected readonly mark = computed(() => {
+    const hour = this.marked();
+    if (hour === undefined) return undefined;
+    const x = Math.min(this.width() - 1, this.x(0, hour));
+    // In pieces, so it does not run through the captions.
+    const pieces = [
+      [MARK_HEIGHT - 4, this.plotsTop()],
+      ...[WIND, SWELL, TIDE].map(({ top, height }) => [this.plotsTop() + top, this.plotsTop() + top + height]),
+    ];
+    const line = pieces.map(([from, to]) => `M${x} ${from}V${to}`).join('');
+    return { line, left: Math.min(this.width() - 2 * MARK_HALF, Math.max(0, x - MARK_HALF)), width: 2 * MARK_HALF, label: `Your surf ${clock(hour)}` };
+  });
 
   protected readonly cells = computed(() =>
     this.rows().flatMap((row, r) =>
@@ -169,7 +188,8 @@ export class ForecastChart {
       const { text } = this.cells()[r * cellsInRow + this.selectedIndex()];
       return text === '' ? [] : [`${row.name} ${text} out of 5`];
     });
-    return [`${shortDate(moment.date)} ${clock(moment.hour)}`, ...scores, ...this.captions().map((c) => c.text)].join('. ');
+    const mark = this.mark();
+    return [`${shortDate(moment.date)} ${clock(moment.hour)}`, ...scores, ...this.captions().map((c) => c.text), ...(mark ? [mark.label] : [])].join('. ');
   });
 
   constructor() {
@@ -193,7 +213,7 @@ export class ForecastChart {
   }
 
   protected rowTop(row: number): number {
-    return ROWS_TOP + row * ROW;
+    return this.timesTop() + ROWS_TOP + row * ROW;
   }
 
   private valuesOf(field: 'windSpeedKmh' | 'swellHeightM' | 'tideHeightM'): number[] {

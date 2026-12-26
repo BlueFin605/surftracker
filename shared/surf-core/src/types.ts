@@ -86,6 +86,8 @@ export type LookupStatus = 'ok' | 'beyond_forecast' | 'unavailable';
 export interface ConditionsResult {
   status: LookupStatus;
   conditions: Conditions;
+  /** The whole day that holds the time. */
+  day: ForecastDay;
 }
 
 /** One day of a location's forecast, in the location's own time zone. `hours` is empty when nothing is known. */

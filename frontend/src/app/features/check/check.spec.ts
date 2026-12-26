@@ -5,7 +5,7 @@ import { DEFAULT_PROFILE, type Conditions, type ForecastDay, type LocationForeca
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { aLocation, aRating, aSpot, openPage } from '../../testing/page';
 import { Check } from './check';
-import { DAY_HOURS, WEEK_HOURS, bestOfDay, clock, daylightTides, spotRows, swellText, tideText, weekStart, windText } from './forecast-model';
+import { DAY_HOURS, WEEK_HOURS, bestOfDay, clock, daylightTides, spotRows, swellText, tideText, weekStart, windText } from '../../shared/forecast-chart/forecast-model';
 
 const today = toLocalDate(new Date().toISOString());
 

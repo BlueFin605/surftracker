@@ -14,8 +14,8 @@ import {
   type Profile,
   type SpotWithRatings,
 } from '@surftracker/surf-core';
-import { NOT_AVAILABLE } from '../../shared/conditions-text';
-import { addDays } from '../../shared/local-time';
+import { NOT_AVAILABLE } from '../conditions-text';
+import { addDays } from '../local-time';
 
 /** Hours shown for each day of the week view. Night is left out. */
 export const WEEK_HOURS: readonly number[] = [6, 9, 12, 15, 18];
@@ -46,6 +46,19 @@ export interface DayBest {
 }
 
 export const conditionsAt = (day: ForecastDay | undefined, hour: number): Conditions => day?.hours.find((h) => h.localHour === hour)?.conditions ?? {};
+
+/** A moment as an hour of the day at its place, such as 8.5 for 08:30. Undefined when the day does not hold it. */
+export function hourOfDay(day: ForecastDay, at: string): number | undefined {
+  const hoursInto = ({ at: start }: { at: string }): number => (Date.parse(at) - Date.parse(start)) / 3_600_000;
+  const hour = day.hours.find((h) => hoursInto(h) >= 0 && hoursInto(h) < 1);
+  return hour && hour.localHour + hoursInto(hour);
+}
+
+/** The day view's hours, with more at either end when needed to reach the one given. */
+export function hoursAround(hour: number): readonly number[] {
+  const [first, last] = [Math.min(FIRST_DAYLIGHT_HOUR, Math.floor(hour)), Math.max(LAST_DAYLIGHT_HOUR, Math.min(23, Math.ceil(hour)))];
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
 
 /** The shown hour closest to the one given. */
 export const nearestHour = (hours: readonly number[], hour: number): number =>
