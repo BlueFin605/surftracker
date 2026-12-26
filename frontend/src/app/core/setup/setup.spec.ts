@@ -1,15 +1,28 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { ApiClient } from '../api/api-client';
 import { Auth } from '../auth/auth';
-import { Setup } from './setup';
+import { Setup, setupGuard, welcomeGuard } from './setup';
+
+@Component({ template: '' })
+class Page {}
 
 const RANGE = { minSwellM: 0.7, maxSwellM: 1.5 };
 
 function start(profile: jest.Mock, user: { userId: string } | null = { userId: 'u1' }) {
   TestBed.resetTestingModule();
   const auth = { whenReady: () => Promise.resolve(), isAuthenticated: signal(user !== null), user: signal(user) };
-  TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: { profile } }, { provide: Auth, useValue: auth }] });
+  TestBed.configureTestingModule({ providers: [
+      provideRouter([
+        { path: 'welcome', canActivate: [welcomeGuard], component: Page },
+        { path: '**', canActivate: [setupGuard], component: Page },
+      ]),
+      { provide: ApiClient, useValue: { profile } },
+      { provide: Auth, useValue: auth },
+    ],
+  });
   return TestBed.inject(Setup);
 }
 
@@ -40,6 +53,17 @@ describe('Setup', () => {
     expect(await setup.isNeeded()).toBe(false);
     expect(await setup.isNeeded()).toBe(true);
     warn.mockRestore();
+  });
+
+  it.each([
+    [false, '/log', '/welcome'],
+    [false, '/welcome', '/welcome'],
+    [true, '/log', '/log'],
+    [true, '/welcome', '/best'],
+  ])('with preferences saved: %s, opening %s leads to %s', async (isSaved, from, to) => {
+    start(jest.fn().mockResolvedValue({ ...RANGE, isSaved }));
+    await RouterTestingHarness.create(from);
+    expect(TestBed.inject(Router).url).toBe(to);
   });
 
   it('leaves a signed-out visitor to the sign-in check', async () => {

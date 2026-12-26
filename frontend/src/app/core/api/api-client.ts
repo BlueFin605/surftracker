@@ -13,6 +13,7 @@ import {
   type LocationForecast,
   type LocationInput,
   type LocationWithSpots,
+  type NewLocationInput,
   type PlaceMatches,
   type Profile,
   type ProfileReply,
@@ -50,8 +51,9 @@ export class ApiClient {
   async locations(): Promise<LocationWithSpots[]> {
     return (await this.once(this.http.get<{ locations: LocationWithSpots[] }>(url('locations')))).locations;
   }
-  addLocation(input: LocationInput): Promise<Location> {
-    return this.once(this.http.post<Location>(url('locations'), input));
+  /** The reply has the first spot, which is made with it. */
+  addLocation(input: NewLocationInput): Promise<LocationWithSpots> {
+    return this.once(this.http.post<LocationWithSpots>(url('locations'), input));
   }
   changeLocation(id: string, patch: Patch<LocationInput>): Promise<Location> {
     return this.once(this.http.patch<Location>(url('locations', id), patch));
