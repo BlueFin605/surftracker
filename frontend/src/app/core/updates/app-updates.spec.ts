@@ -68,6 +68,19 @@ describe('AppUpdates', () => {
     expect(updates.offered()).toBe(true);
   });
 
+  it('says it is up to date only when the site was really reached', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { sw, updates } = setup();
+    // Angular answers false both for "nothing new" and for "could not reach the site"; only the first sends this event.
+    await expect(updates.check()).rejects.toThrow('could not be checked for');
+    sw.checkForUpdate.mockImplementation(() => {
+      sw.versionUpdates.next({ type: 'NO_NEW_VERSION_DETECTED' });
+      return Promise.resolve(false);
+    });
+    expect(await updates.check()).toBe(false);
+    warn.mockRestore();
+  });
+
   it('does nothing without a service worker', async () => {
     const { sw, updates } = setup({ isEnabled: false });
     expect(await updates.check()).toBe(false);

@@ -43,6 +43,7 @@ describe('scripts/build-env.mjs', () => {
 
   it('refuses half the settings, or a local or plain-http API', () => {
     expect(() => run({ NG_APP_API_BASE_URL: ALL.NG_APP_API_BASE_URL })).toThrow('missing required variables');
+    expect(() => run({ ...ALL, NG_APP_VERSION: '' })).toThrow('missing required variables: NG_APP_VERSION');
     expect(() => run({ ...ALL, NG_APP_API_BASE_URL: 'https://localhost:3020' })).toThrow('public https');
     expect(() => run({ ...ALL, NG_APP_API_BASE_URL: 'http://api.example.com' })).toThrow('public https');
   });

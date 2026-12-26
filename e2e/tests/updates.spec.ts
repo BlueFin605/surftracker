@@ -33,6 +33,8 @@ test('can be installed, and opens without a connection', async ({ page, request,
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByTestId('app-version')).toContainText('Version e2e');
+  await page.getByTestId('check-for-updates').click();
+  await expect(page.getByTestId('update-check')).toHaveText('Could not check. Are you online?');
   await context.setOffline(false);
 });
 

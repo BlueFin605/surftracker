@@ -48,9 +48,20 @@ export class AppUpdates {
     look();
   }
 
-  /** True when a newer version is waiting. Fails when the site cannot be reached. */
+  /**
+   * True when a newer version is waiting. Fails when the site cannot be reached or the new version cannot be downloaded:
+   * Angular answers false for those too, so "nothing new" counts only when its own event says so.
+   */
   async check(): Promise<boolean> {
-    if (this.sw?.isEnabled && (await this.sw.checkForUpdate())) this.offer();
+    if (!this.sw?.isEnabled) return this.ready();
+    let upToDate = false;
+    const events = this.sw.versionUpdates.subscribe(({ type }) => (upToDate ||= type === 'NO_NEW_VERSION_DETECTED'));
+    try {
+      if (await this.sw.checkForUpdate()) this.offer();
+    } finally {
+      events.unsubscribe();
+    }
+    if (!this.ready() && !upToDate) throw new Error('A new version could not be checked for or downloaded');
     return this.ready();
   }
 
