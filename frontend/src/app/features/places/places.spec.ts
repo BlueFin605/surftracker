@@ -297,6 +297,22 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     expect(map.getZoom()).toBe(14);
   });
 
+  it('opens the pin in Google Maps, following it as it moves', async () => {
+    const page = await open('/places/l1/spots/s1', { locations: jest.fn().mockResolvedValue([aLocation({ spots: [aSpot({ lat: -36.34123, lon: 174.78988 })] })]) });
+    const link = () => page.get<HTMLAnchorElement>('open-in-maps');
+    expect(link().href).toBe('https://www.google.com/maps/search/?api=1&query=-36.34123%2C174.78988');
+    expect([link().target, link().rel]).toEqual(['_blank', 'noopener']);
+    await page.fill('pin-lat', '-36.35');
+    expect(link().href).toContain('query=-36.35%2C174.78988');
+  });
+
+  it.each(['', '-', '91'])('has no Google Maps button while the latitude is %j', async (lat) => {
+    const page = await open('/places/l1/spots/s1', {});
+    expect(page.all('open-in-maps')).toHaveLength(1);
+    await page.fill('pin-lat', lat);
+    expect(page.all('open-in-maps')).toHaveLength(0);
+  });
+
   it('lists the surfs logged there and nowhere else', async () => {
     localStorage.clear();
     const sams = { ...aRating({ id: 'r2' }), by: { id: 'm2', name: 'Sam' } };
