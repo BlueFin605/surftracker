@@ -2,7 +2,7 @@
 
 A surf log for your phone, kept to yourself or shared with friends. Pin the beaches and spots you surf, rate the size of each surf and how it was breaking, and let the app fill in the swell, wind and tide. It then tells you what a beach is doing now or later this week, and which of your places should be best on a given day.
 
-- **Places:** a location (a beach) holds one or more spots, each pinned on a map. A new one starts with a spot of the same name, at the same pin. Conditions are looked up at the location's pin and shared by its spots.
+- **Places:** a location (a beach) holds one or more spots, each pinned on a map. A new one starts with a spot of the same name, at the same pin. Conditions are looked up at the location's pin and shared by its spots. Open a spot to see its pin in Google Maps, for directions.
 - **Log:** two scores per surf, both from 1 to 9 with 5 as perfect: whether the size was right for you (too small to too big), and how it was breaking (too weak to too heavy). The worse of the two decides the surf's score out of 5. You also get the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it. Every hour of that day is kept too, for good, so you can open an old surf and see how the day looked with your surf marked on it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your places ranked for a date by their best spot. For today it looks only at the hours still to come. Open a place to see its spots, scored from your own ratings where the conditions are similar, otherwise from the forecast.
@@ -45,7 +45,7 @@ You are asked which way the beach faces when you add a location, and can change 
 - The tide comes from modelled sea level on a coarse grid, and may be missing for older dates. **Do not use it for navigation.**
 - Location coordinates are sent rounded to two decimals (about 1 km), with nothing about who is asking.
 
-Map tiles come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Forecasting sites and surfcams are links only: the app never reads their pages.
+Map tiles come from [OpenStreetMap](https://www.openstreetmap.org/copyright). Forecasting sites and surfcams are links only: the app never reads their pages. Google Maps is a link too: it gets a spot's position only when you tap it.
 
 ## Run it
 

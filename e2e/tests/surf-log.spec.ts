@@ -35,6 +35,7 @@ test('adds a location that starts with a spot, then another, each placed on the 
   await expect(page.getByTestId('pin-lat')).toHaveValue(/^-?\d/); // The tap filled the coordinates in.
   await page.getByTestId('pin-lat').fill('-36.35');
   await page.getByTestId('pin-lon').fill('174.78');
+  await expect(page.getByTestId('open-in-maps')).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=-36.35%2C174.78');
   await page.getByTestId('spot-facing').fill('60');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-spot').click();
