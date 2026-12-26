@@ -90,7 +90,8 @@ describe('swell period', () => {
 
   it('is left out when there is no swell for the hour, though the peak period reaches further ahead', async () => {
     const { lookup } = setup();
-    const { conditions } = await lookup.at('u1', OMAHA, '2027-01-06T20:00:00.000Z');
+    const { status, conditions } = await lookup.at('u1', OMAHA, '2027-01-06T20:00:00.000Z');
+    expect(status).toBe('beyond_forecast');
     expect(conditions).not.toHaveProperty('swellPeriodS');
   });
 
