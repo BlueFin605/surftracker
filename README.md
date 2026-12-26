@@ -9,6 +9,8 @@ A surf log for your phone, kept to yourself or shared with friends. Pin the beac
 - **Crew:** share logs with friends. Everyone in a crew has the same list of places and sees everyone's ratings and notes, each with a name. Tap a name to hide that person's. Scores still use only your own ratings, as what size is right differs between people.
 - **Preferences:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.
 
+The first time you sign in, the app guides you through your level and your first place. You can skip either.
+
 You can install it from the browser's menu like any other app. When a new version is out, it asks before updating. The menu under your initial, at the top right, shows which version you have.
 
 ## Sharing

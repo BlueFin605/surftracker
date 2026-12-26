@@ -1,13 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoSidewaysScroll } from './support';
+import { expectNoSidewaysScroll, startClean } from './support';
 
 /** The list of the app's files that the service worker compares: a changed one is a new version. */
 const MANIFEST = fileURLToPath(new URL('../.dist/browser/ngsw.json', import.meta.url));
 const original = readFileSync(MANIFEST, 'utf8');
 
 test.use({ serviceWorkers: 'allow' });
+test.beforeEach(({ page, request }) => startClean(page, request));
 test.afterEach(() => writeFileSync(MANIFEST, original));
 
 function deployNewVersion(): void {

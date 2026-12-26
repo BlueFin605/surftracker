@@ -21,6 +21,12 @@ export interface Profile {
   maxSwellM: number;
 }
 
+/** Reply of GET /profile. */
+export interface ProfileReply extends Profile {
+  /** False while the range is only the usual one, as the person has not saved theirs yet. */
+  isSaved: boolean;
+}
+
 /** The fields a person can write on a location. */
 export interface LocationInput {
   name: string;

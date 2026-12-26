@@ -3,11 +3,13 @@
     <span class="app-name">surftracker</span>
     <app-account-menu (signOut)="signOut()" />
   </header>
-  <nav class="tabs" aria-label="Main">
-    @for (tab of tabs; track tab.link) {
-      <a class="tab" [routerLink]="tab.link" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-testid]="'nav-' + tab.label.toLowerCase()">{{ tab.label }}</a>
-    }
-  </nav>
+  @if (!isSettingUp()) {
+    <nav class="tabs" aria-label="Main">
+      @for (tab of tabs; track tab.link) {
+        <a class="tab" [routerLink]="tab.link" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-testid]="'nav-' + tab.label.toLowerCase()">{{ tab.label }}</a>
+      }
+    </nav>
+  }
 }
 
 <app-update-bar />
