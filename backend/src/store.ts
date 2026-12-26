@@ -127,10 +127,13 @@ export function personRecords(db: Db, sub: string) {
       if (isWhole) await db.putItem({ ...ratingDayKey(sub, id), ...kept });
     },
 
-    async profile(): Promise<Profile> {
+    async savedProfile(): Promise<Profile | undefined> {
       const { pk, sk } = profileKey(sub);
       const item = await db.getItem(pk, sk);
-      return item ? toRecord<Profile>(item) : DEFAULT_PROFILE;
+      return item && toRecord<Profile>(item);
+    },
+    async profile(): Promise<Profile> {
+      return (await this.savedProfile()) ?? DEFAULT_PROFILE;
     },
     saveProfile: (profile: Profile) => db.putItem({ ...profileKey(sub), ...profile }),
   };

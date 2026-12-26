@@ -59,7 +59,7 @@
                 "body": "JsonSchema",
                 "httpCode": 200,
                 "jsonSchema": {
-                    "schema": "{\"type\":\"object\",\"required\":[\"minSwellM\",\"maxSwellM\"],\"properties\":{\"minSwellM\":{\"const\":0.5},\"maxSwellM\":{\"const\":1}},\"additionalProperties\":false}"
+                    "schema": "{\"type\":\"object\",\"required\":[\"minSwellM\",\"maxSwellM\",\"isSaved\"],\"properties\":{\"minSwellM\":{\"const\":0.5},\"maxSwellM\":{\"const\":1},\"isSaved\":{\"const\":true}},\"additionalProperties\":false}"
                 }
             }
         },
@@ -101,7 +101,7 @@
                 "body": "JsonSchema",
                 "httpCode": 200,
                 "jsonSchema": {
-                    "schema": "{\"type\":\"object\",\"required\":[\"minSwellM\",\"maxSwellM\"],\"properties\":{\"minSwellM\":{\"const\":0.7},\"maxSwellM\":{\"const\":1.5}},\"additionalProperties\":false}"
+                    "schema": "{\"type\":\"object\",\"required\":[\"minSwellM\",\"maxSwellM\",\"isSaved\"],\"properties\":{\"minSwellM\":{\"const\":0.7},\"maxSwellM\":{\"const\":1.5},\"isSaved\":{\"const\":false}},\"additionalProperties\":false}"
                 }
             }
         }

@@ -8,11 +8,17 @@ const SMALL = { minSwellM: 0.3, maxSwellM: 0.6 };
 describe('GET and PATCH /profile', () => {
   it('gives the intermediate range until the person saves their own', async () => {
     const { call, db } = setupApi();
-    expect(await call('GET', '/profile')).toEqual({ status: 200, body: DEFAULT });
+    expect(await call('GET', '/profile')).toEqual({ status: 200, body: { ...DEFAULT, isSaved: false } });
     expect(db.items.size).toBe(0);
     expect(await call('PATCH', '/profile', { body: { ...SMALL, sub: 'u2', pk: 'x' } })).toEqual({ status: 200, body: SMALL });
-    expect(await call('GET', '/profile')).toEqual({ status: 200, body: SMALL });
-    expect(await call('GET', '/profile', { as: 'u2' })).toEqual({ status: 200, body: DEFAULT });
+    expect(await call('GET', '/profile')).toEqual({ status: 200, body: { ...SMALL, isSaved: true } });
+    expect(await call('GET', '/profile', { as: 'u2' })).toEqual({ status: 200, body: { ...DEFAULT, isSaved: false } });
+  });
+
+  it('counts the intermediate range as saved once the person has chosen it', async () => {
+    const { call } = setupApi();
+    await call('PATCH', '/profile', { body: DEFAULT });
+    expect(await call('GET', '/profile')).toEqual({ status: 200, body: { ...DEFAULT, isSaved: true } });
   });
 
   it('changes one end and keeps the other', async () => {
@@ -27,7 +33,7 @@ describe('GET and PATCH /profile', () => {
     expect(await call('PATCH', '/profile', { body: { minSwellM: 0 } })).toMatchObject({ status: 400, body: { field: 'minSwellM' } });
     expect(await call('PATCH', '/profile', { body: ['x'] })).toMatchObject({ status: 400, body: { field: 'body' } });
     expect((await call('GET', '/profile', { as: null })).status).toBe(401);
-    expect(await call('GET', '/profile')).toEqual({ status: 200, body: DEFAULT });
+    expect(await call('GET', '/profile')).toEqual({ status: 200, body: { ...DEFAULT, isSaved: false } });
   });
 
   it("scores the person's best places for their own range, and sends it with the forecast", async () => {

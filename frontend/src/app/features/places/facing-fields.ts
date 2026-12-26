@@ -29,7 +29,7 @@ const POINTS = ['North', 'North-east', 'East', 'South-east', 'South', 'South-wes
         </select>
       </mat-form-field>
       <mat-form-field>
-        <mat-label>In degrees (optional)</mat-label>
+        <mat-label>In degrees</mat-label>
         <input matInput #facingBox [value]="facing()" (input)="facing.set(facingBox.value)" inputmode="numeric" autocomplete="off" data-testid="spot-facing" />
         <mat-hint>{{ hint() }}</mat-hint>
       </mat-form-field>
