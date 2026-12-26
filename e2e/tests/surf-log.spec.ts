@@ -160,6 +160,7 @@ test('scores for the swell the person prefers, chosen by level or by number', as
   const entry = page.getByTestId('best-entry');
   const bestScore = async (): Promise<number> => {
     await page.getByTestId('nav-best').click();
+    await page.getByTestId('best-tomorrow').click(); // Late in the evening today has no score.
     await expect(entry).toContainText('/ 5');
     return Number(/(\d\.\d) \/ 5/.exec((await entry.textContent()) ?? '')?.[1]);
   };

@@ -152,6 +152,8 @@ export interface BestEntry extends SpotScore {
   locationId: string;
   locationName: string;
   status: LookupStatus;
+  /** Set when the date is today and no daylight is left, so there is nothing to score. */
+  daylightOver?: true;
 }
 
 /** A place on the Best page, with its spots best first. */

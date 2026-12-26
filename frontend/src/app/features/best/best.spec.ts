@@ -69,6 +69,12 @@ describe('Best (FR7)', () => {
     expect(page.get('best-place').textContent).not.toContain('/ 5');
   });
 
+  it("says so when today's daylight is over", async () => {
+    const page = await open('/best', { best: jest.fn().mockResolvedValue({ date: '', profile: DEFAULT_PROFILE, entries: [entry({ daylightOver: true })] }) });
+    expect(page.get('daylight-over').textContent).toContain('no daylight left today');
+    expect(page.get('best-source').textContent).toBe('No daylight left today');
+  });
+
   it('says when a date is beyond the forecast, and shows a failed request', async () => {
     const best = jest.fn().mockResolvedValueOnce({ date: '', profile: DEFAULT_PROFILE, entries: [entry({ status: 'beyond_forecast' })] }).mockRejectedValue(new Error('x'));
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);

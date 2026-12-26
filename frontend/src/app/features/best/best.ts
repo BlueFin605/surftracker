@@ -33,6 +33,9 @@ import { ScoreNote } from '../../shared/score-note';
       @if (beyondForecast()) {
         <p class="notice" data-testid="lookup-message">{{ textFor('beyond_forecast') }}</p>
       }
+      @if (daylightOver()) {
+        <p class="notice" data-testid="daylight-over">There is no daylight left today. Try tomorrow.</p>
+      }
       @if (best.entries.length > 0) {
         <app-score-note [profile]="best.profile" />
       }
@@ -141,6 +144,7 @@ export class Best {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly beyondForecast = computed(() => this.result()?.entries.some((e) => e.status === 'beyond_forecast') ?? false);
+  protected readonly daylightOver = computed(() => this.places().length > 0 && this.places().every((p) => p.spots[0].daylightOver));
   protected readonly textFor = lookupText;
   private requests = 0;
 
@@ -152,7 +156,7 @@ export class Best {
   }
 
   protected label(entry: BestEntry): string {
-    const text = sourceLabel(entry);
+    const text = entry.daylightOver ? 'no daylight left today' : sourceLabel(entry);
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 

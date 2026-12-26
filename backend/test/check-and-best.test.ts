@@ -79,6 +79,29 @@ describe('GET /best (FR7)', () => {
     expect(best.entries[1]!.best).toMatchObject({ localHour: 14, conditions: { swellHeightM: 0.58 } });
   });
 
+  it('leaves out the hours that have passed today, and says when the daylight is over', async () => {
+    // Midnight at Omaha is 11:00 UTC.
+    const bestAt = async (now: string, date = '2026-12-27') => {
+      const { call } = await withTwoSpots(undefined, new Date(now));
+      const { entries } = (await call('GET', `/best?date=${date}`)).body as BestPlaces;
+      return entries[0]!;
+    };
+    expect((await bestAt('2026-12-26T11:30:00Z')).best!.localHour).toBe(14); // 00:30, so the whole day is to come.
+    expect((await bestAt('2026-12-27T01:59:00Z')).best!.localHour).toBe(14); // 14:59: the hour is not over yet.
+    expect((await bestAt('2026-12-27T02:01:00Z')).best!.localHour).toBeGreaterThanOrEqual(15);
+    expect((await bestAt('2026-12-27T07:59:00Z')).best!.localHour).toBe(20);
+
+    const evening = await bestAt('2026-12-27T08:01:00Z'); // 21:01
+    expect(evening).toMatchObject({ status: 'ok', source: 'none', daylightOver: true });
+    expect(evening).not.toHaveProperty('score');
+
+    for (const other of ['2026-12-26', '2026-12-28']) {
+      const entry = await bestAt('2026-12-27T08:01:00Z', other);
+      expect(entry.source).toBe('forecast'); // Another day is scored whole, also one that is over.
+      expect(entry).not.toHaveProperty('daylightOver');
+    }
+  });
+
   it('lists spots without a forecast last, still in the list', async () => {
     const { call } = await withTwoSpots();
     const { status, body } = await call('GET', '/best?date=2027-01-07');

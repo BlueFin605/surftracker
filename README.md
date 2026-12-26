@@ -5,7 +5,7 @@ A surf log for your phone, kept to yourself or shared with friends. Pin the beac
 - **Places:** a location (a beach) holds one or more spots, each pinned on a map. Conditions are looked up at the location's pin and shared by its spots.
 - **Log:** two scores per surf, both from 1 to 9 with 5 as perfect: whether the size was right for you (too small to too big), and how it was breaking (too weak to too heavy). The worse of the two decides the surf's score out of 5. You also get the conditions looked up for that beach and time. Correct any value; the looked-up one is kept beside it. Every hour of that day is kept too, for good, so you can open an old surf and see how the day looked with your surf marked on it.
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
-- **Best:** your places ranked for a date by their best spot. Open a place to see its spots, scored from your own ratings where the conditions are similar, otherwise from the forecast.
+- **Best:** your places ranked for a date by their best spot. For today it looks only at the hours still to come. Open a place to see its spots, scored from your own ratings where the conditions are similar, otherwise from the forecast.
 - **Crew:** share logs with friends. Everyone in a crew has the same list of places and sees everyone's ratings and notes, each with a name. Tap a name to hide that person's. Scores still use only your own ratings, as what size is right differs between people.
 - **Preferences:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range.
 
