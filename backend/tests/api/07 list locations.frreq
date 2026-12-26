@@ -34,7 +34,7 @@
         "body": "JsonSchema",
         "httpCode": 200,
         "jsonSchema": {
-            "schema": "{\"type\":\"object\",\"required\":[\"locations\"],\"properties\":{\"locations\":{\"type\":\"array\",\"contains\":{\"type\":\"object\",\"required\":[\"id\",\"spots\"],\"properties\":{\"id\":{\"const\":\"{{locationId}}\"},\"spots\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"id\",\"facingDeg\"],\"properties\":{\"id\":{\"const\":\"{{spotId}}\"}}}}}}}}}"
+            "schema": "{\"type\":\"object\",\"required\":[\"locations\"],\"properties\":{\"locations\":{\"type\":\"array\",\"contains\":{\"type\":\"object\",\"required\":[\"id\",\"spots\"],\"properties\":{\"id\":{\"const\":\"{{locationId}}\"},\"spots\":{\"type\":\"array\",\"minItems\":2,\"contains\":{\"type\":\"object\",\"required\":[\"id\",\"facingDeg\"],\"properties\":{\"id\":{\"const\":\"{{spotId}}\"},\"facingDeg\":{\"const\":45}}}}}}}}}"
         }
     }
 }

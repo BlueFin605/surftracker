@@ -112,6 +112,12 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     warn.mockRestore();
   });
 
+  it('names the places that have no spot to log at', async () => {
+    const page = await open('/log/new', { locations: jest.fn().mockResolvedValue([aLocation(), aLocation({ id: 'l2', name: 'Piha', spots: [] })]) });
+    expect(page.get('without-spots').textContent).toContain('no spots yet: Piha.');
+    expect(page.get<HTMLSelectElement>('rating-location').options).toHaveLength(2); // Omaha, and nothing chosen.
+  });
+
   it("links to the location's surf sites (FR5.2)", async () => {
     const page = await open('/log/new');
     expect(page.get('surfline-link').getAttribute('href')).toBe('https://example.com/omaha');

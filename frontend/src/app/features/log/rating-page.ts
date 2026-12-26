@@ -59,6 +59,8 @@ export class RatingPage {
   protected readonly location = computed(() => this.locations()?.find((l) => l.id === this.chosenLocation()));
   protected readonly spots = computed(() => this.location()?.spots ?? []);
   protected readonly withSpots = computed(() => this.locations()?.filter((l) => l.spots.length > 0) ?? []);
+  /** Names of the places that cannot be chosen. */
+  protected readonly withoutSpots = computed(() => (this.locations() ?? []).filter((l) => l.spots.length === 0).map((l) => l.name).join(', '));
   protected readonly latest = toLocalInput(new Date().toISOString());
 
   private readonly moment = computed(

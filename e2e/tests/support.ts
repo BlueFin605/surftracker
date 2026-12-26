@@ -31,12 +31,11 @@ export async function startClean(page: Page, request: APIRequestContext): Promis
 
 /** Adds a place through the API, for tests that are not about adding places. Gives the spot's id. */
 export async function addPlace(request: APIRequestContext, name: string, spotName: string, as = headers): Promise<string> {
-  const location = await request.post(`${API}/locations`, { headers: as, data: { name, lat: -36.34, lon: 174.8 } });
+  const location = await request.post(`${API}/locations`, { headers: as, data: { name, lat: -36.34, lon: 174.8, facingDeg: 60 } });
   expect(location.status()).toBe(201);
-  const { id } = (await location.json()) as { id: string };
-  const spot = await request.post(`${API}/locations/${id}/spots`, { headers: as, data: { name: spotName, lat: -36.35, lon: 174.78, facingDeg: 60 } });
-  expect(spot.status()).toBe(201);
-  return ((await spot.json()) as { id: string }).id;
+  const [spot] = ((await location.json()) as { spots: [{ id: string }] }).spots;
+  expect((await request.patch(`${API}/spots/${spot.id}`, { headers: as, data: { name: spotName, lat: -36.35, lon: 174.78 } })).status()).toBe(200);
+  return spot.id;
 }
 
 /** Rates a spot through the API, early yesterday in New Zealand: at 07:00, or 06:00 in winter. */

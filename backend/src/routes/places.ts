@@ -1,8 +1,9 @@
 /**
  * Locations and spots.
  *   GET    /locations                 {locations: [location with its spots]}
- *   POST   /locations                 {name, lat, lon, surflineUrl?, swellmapUrl?} -> 201 location
- *   PATCH  /locations/{id}            any of those; null clears a link
+ *   POST   /locations                 {name, lat, lon, surflineUrl?, swellmapUrl?, facingDeg?} -> 201 location with its first spot,
+ *                                 which has the same name and pin, and the facing direction
+ *   PATCH  /locations/{id}            any of those but the direction; null clears a link
  *   DELETE /locations/{id}            204, or 409 {ratingCount} until confirm=true when it has ratings
  *   POST   /locations/{id}/spots      {name, lat, lon, facingDeg?} -> 201 spot
  *   PATCH  /spots/{id}                any of those; null clears the facing direction
@@ -11,7 +12,7 @@
  * be deleted: 409 in_use.
  */
 import { randomUUID } from 'node:crypto';
-import { LOCATION_FIELDS, SPOT_FIELDS, mergePatch, parseLocation, parseSpot, type Location, type LocationWithSpots, type Rating, type Spot } from '@surftracker/surf-core';
+import { LOCATION_FIELDS, SPOT_FIELDS, mergePatch, parseLocation, parseNewLocation, parseSpot, type Location, type LocationWithSpots, type Rating, type Spot } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { openStore, type Store } from '../crew';
 import type { Places } from '../crew-places';
@@ -48,11 +49,14 @@ export function placeRoutes({ db, now }: ApiDeps): Route[] {
 
     route('POST', '/locations', async (ctx) => {
       const at = now().toISOString();
-      const input = valueOf(parseLocation(ctx.body));
+      const { facingDeg, ...input } = valueOf(parseNewLocation(ctx.body));
       const store = await storeFor(ctx);
-      const location: Location = { id: randomUUID(), ...input, ...store.addedBy, createdAt: at, updatedAt: at };
-      await store.addLocation(location);
-      return { status: 201, body: location };
+      const added = { ...store.addedBy, createdAt: at, updatedAt: at };
+      const location: Location = { id: randomUUID(), ...input, ...added };
+      const { name, lat, lon } = input;
+      const spot: Spot = { id: randomUUID(), locationId: location.id, name, lat, lon, facingDeg, ...added };
+      await store.addLocationWithSpot(location, spot);
+      return { status: 201, body: { ...location, spots: [spot] } satisfies LocationWithSpots };
     }),
 
     route('PATCH', '/locations/{id}', async (ctx) => {

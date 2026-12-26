@@ -31,6 +31,11 @@ export interface LocationInput {
   swellmapUrl?: string;
 }
 
+/** A location to add. The direction is for the first spot, which is made with it. */
+export interface NewLocationInput extends LocationInput {
+  facingDeg?: number;
+}
+
 export interface Location extends LocationInput {
   id: string;
   /** The crew member who added it. Only on a crew's places. */

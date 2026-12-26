@@ -32,6 +32,33 @@ describe('Places (FR2.1)', () => {
     expect(failed.alert()).toContain('Could not reach surftracker');
   });
 
+  it('says what a location without a spot is missing, and leads to adding one', async () => {
+    const page = await open('/places', { locations: jest.fn().mockResolvedValue([aLocation({ spots: [] })]) });
+    expect(page.text()).toContain('Add one to log surfs here and to see this place in Best.');
+    expect(page.get('add-missing-spot').getAttribute('href')).toBe('/places/l1/spots/new');
+  });
+
+  it('adds a location with the direction its beach faces, by compass point or degrees', async () => {
+    const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
+    const page = await open('/places/new', { addLocation });
+    const chosen = () => page.get<HTMLSelectElement>('facing-point').selectedOptions[0].text;
+    expect(chosen()).toBe('Not sure');
+    await page.fill('location-name', 'Piha');
+    await page.fill('pin-lat', '-36.95');
+    await page.fill('pin-lon', '174.46');
+    await page.fill('facing-point', '225');
+    expect(page.get<HTMLInputElement>('spot-facing').value).toBe('225');
+    await page.fill('spot-facing', '250');
+    expect(chosen()).toBe('Custom');
+    await page.fill('spot-facing', '400');
+    await page.click('save-location');
+    expect(page.alert()).toBe('The facing direction must be a number between 0 and 359.');
+    await page.fill('facing-point', '270');
+    expect(chosen()).toBe('West');
+    await page.click('save-location');
+    expect(addLocation).toHaveBeenCalledWith({ name: 'Piha', lat: -36.95, lon: 174.46, facingDeg: 270 });
+  });
+
   it('adds a location with its pin, and refuses one without a name or a pin', async () => {
     const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
     const page = await open('/places/new', { addLocation });
@@ -95,6 +122,10 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
     await page.click('save-location');
     expect(page.alert()).toBe('Name must be 1 to 80 characters.');
     expect(page.text()).not.toContain('Saved.');
+  });
+
+  it('leaves the direction to its spots', async () => {
+    expect((await open({})).all('spot-facing')).toHaveLength(0);
   });
 
   it('refuses a link that is not https', async () => {
@@ -163,6 +194,13 @@ describe('SpotPage (FR2.2, FR2.3, FR2.5)', () => {
     await page.click('save-spot');
     expect(page.alert()).toBe(message);
     expect(addSpot).not.toHaveBeenCalled();
+  });
+
+  it("starts a further spot with the first one's direction", async () => {
+    const spots = [aSpot({ facingDeg: 90 }), aSpot({ id: 's2', facingDeg: 10 })];
+    const page = await open('/places/l1/spots/new', { locations: jest.fn().mockResolvedValue([aLocation({ spots })]) });
+    expect(page.get<HTMLInputElement>('spot-facing').value).toBe('90');
+    expect(page.get<HTMLSelectElement>('facing-point').selectedOptions[0].text).toBe('East');
   });
 
   it("uses the device's position, or says why it cannot", async () => {

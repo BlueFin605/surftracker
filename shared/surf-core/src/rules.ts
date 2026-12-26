@@ -1,6 +1,6 @@
 import { MAX_SCALE } from './surf-scales';
 import type { PlaceMatches } from './crew';
-import type { Conditions, LocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
+import type { Conditions, LocationInput, NewLocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
 
 /** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; field: string; message: string };
@@ -162,15 +162,24 @@ export const parseDate = (date: unknown, field = 'date'): Checked<string> =>
     return match[0];
   });
 
-export const parseLocation = (input: unknown): Checked<LocationInput> =>
+const facing = (o: Obj): { facingDeg?: number } =>
+  present('facingDeg', isBlank(o.facingDeg) ? undefined : numberBetween(o.facingDeg, 'facingDeg', 'The facing direction', 0, 359));
+
+function location(o: Obj): LocationInput {
+  return {
+    name: text(o.name, 'name', 'Name', MAX_NAME),
+    ...coordinates(o),
+    ...present('surflineUrl', optionalLink(o.surflineUrl, 'surflineUrl', 'The Surfline link')),
+    ...present('swellmapUrl', optionalLink(o.swellmapUrl, 'swellmapUrl', 'The SwellMap link')),
+  };
+}
+
+export const parseLocation = (input: unknown): Checked<LocationInput> => check(() => location(body(input)));
+
+export const parseNewLocation = (input: unknown): Checked<NewLocationInput> =>
   check(() => {
     const o = body(input);
-    return {
-      name: text(o.name, 'name', 'Name', MAX_NAME),
-      ...coordinates(o),
-      ...present('surflineUrl', optionalLink(o.surflineUrl, 'surflineUrl', 'The Surfline link')),
-      ...present('swellmapUrl', optionalLink(o.swellmapUrl, 'swellmapUrl', 'The SwellMap link')),
-    };
+    return { ...location(o), ...facing(o) };
   });
 
 export const parseSpot = (input: unknown): Checked<SpotInput> =>
@@ -179,7 +188,7 @@ export const parseSpot = (input: unknown): Checked<SpotInput> =>
     return {
       name: text(o.name, 'name', 'Name', MAX_NAME),
       ...coordinates(o),
-      ...present('facingDeg', isBlank(o.facingDeg) ? undefined : numberBetween(o.facingDeg, 'facingDeg', 'The facing direction', 0, 359)),
+      ...facing(o),
     };
   });
 

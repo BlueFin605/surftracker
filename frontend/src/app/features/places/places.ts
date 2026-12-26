@@ -15,10 +15,15 @@ import { ApiClient, errorText } from '../../core/api/api-client';
         @for (location of list; track location.id) {
           <li class="card" data-testid="location">
             <a [routerLink]="['/places', location.id]" data-testid="location-link">{{ location.name }}</a>
-            <div class="muted">{{ spotNames(location) }}</div>
+            @if (location.spots.length > 0) {
+              <div class="muted">{{ spotNames(location) }}</div>
+            } @else {
+              <p>No spots yet. Add one to log surfs here and to see this place in Best.</p>
+              <a mat-stroked-button [routerLink]="['/places', location.id, 'spots', 'new']" data-testid="add-missing-spot">Add a spot</a>
+            }
           </li>
         } @empty {
-          <li class="notice">No places yet. Add a location, such as a beach, then pin the spots you surf there.</li>
+          <li class="notice">No places yet. Add a location, such as a beach. It starts with one spot, and you can add more.</li>
         }
       </ul>
 
@@ -49,6 +54,6 @@ export class Places {
   }
 
   protected spotNames(location: LocationWithSpots): string {
-    return location.spots.length === 0 ? 'No spots yet' : location.spots.map((s) => s.name).join(', ');
+    return location.spots.map((s) => s.name).join(', ');
   }
 }

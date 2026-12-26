@@ -4,7 +4,7 @@
 @if (theirs(); as shown) {
   <app-shared-rating [rating]="shown.rating" [place]="shown.place" />
 } @else if (locations() && withSpots().length === 0) {
-  <p class="notice">Add a location and a spot first. <a routerLink="/places">Go to Places</a></p>
+  <p class="notice">Surfs are logged at a spot. Add a place, or a spot to one you have. <a routerLink="/places">Go to Places</a></p>
 } @else if (locations()) {
   <form novalidate (submit)="save($event, false)">
     <mat-form-field floatLabel="always">
@@ -16,6 +16,9 @@
         }
       </select>
     </mat-form-field>
+    @if (withoutSpots(); as names) {
+      <p class="muted" data-testid="without-spots">Not listed, as they have no spots yet: {{ names }}. <a routerLink="/places">Add one in Places</a></p>
+    }
     <mat-form-field floatLabel="always">
       <mat-label>Spot</mat-label>
       <select matNativeControl #spotBox data-testid="rating-spot" (change)="spotId.set(spotBox.value)">

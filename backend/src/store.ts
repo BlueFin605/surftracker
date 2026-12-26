@@ -77,6 +77,12 @@ export function placeRecords(db: Db, pk: string) {
     location: locations.find,
     locations: locations.list,
     addLocation: locations.add,
+    /** Both or neither, as a location without a spot is of little use. */
+    addLocationWithSpot: (location: Location, spot: Spot): Promise<void> =>
+      db.transact([
+        { put: { ...locationKey(pk, location.id), ...location }, onlyIf: 'new' },
+        { put: { ...spotKey(pk, spot.id), ...spot }, onlyIf: 'new' },
+      ]),
     addLocationIfNew: locations.addIfNew,
     replaceLocation: locations.replace,
     removeLocations: locations.remove,
