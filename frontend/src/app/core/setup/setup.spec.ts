@@ -66,6 +66,16 @@ describe('Setup', () => {
     warn.mockRestore();
   });
 
+  it('carries on when the device cannot remember it', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const write = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    expect(() => start(jest.fn()).finish()).not.toThrow();
+    write.mockRestore();
+    warn.mockRestore();
+  });
+
   it.each([
     [false, '/log', '/welcome'],
     [false, '/welcome', '/welcome'],

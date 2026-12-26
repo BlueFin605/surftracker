@@ -28,7 +28,11 @@ export class Setup {
 
   /** Call once the preferences are saved. */
   finish(): void {
-    localStorage.setItem(STORAGE_KEY, this.userId());
+    try {
+      localStorage.setItem(STORAGE_KEY, this.userId());
+    } catch (err: unknown) {
+      console.warn('Could not remember that the person has set up', err); // The server is asked again next time.
+    }
   }
 
   private userId(): string {
