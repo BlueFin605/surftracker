@@ -1,0 +1,153 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.hero {
+  display: grid;
+  gap: 32px;
+  justify-items: center;
+  padding: 40px 24px 0;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  text-align: center;
+
+  /* Its foot is cut off by the edge of the panel. */
+  img {
+    width: min(100%, 280px);
+    height: 380px;
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
+
+h2 {
+  margin: 0 0 16px;
+  font-size: 1.5rem;
+}
+
+h3 {
+  margin: 0 0 4px;
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0;
+}
+
+.pitch {
+  margin-bottom: 24px;
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+img {
+  display: block;
+  box-sizing: border-box;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.features {
+  display: grid;
+  gap: 40px;
+
+  li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  img {
+    width: min(100%, 300px);
+    height: auto;
+    margin: 16px auto 0;
+    border-radius: 16px;
+  }
+}
+
+.steps {
+  display: grid;
+  gap: 12px;
+
+  li {
+    margin: 0;
+    padding: 20px;
+  }
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font-weight: 600;
+}
+
+.notice {
+  margin: 0;
+  padding: 24px;
+
+  h2 {
+    margin-bottom: 8px;
+  }
+}
+
+.closing {
+  text-align: center;
+}
+
+@media (min-width: 720px) {
+  .hero {
+    grid-template-columns: 1fr 300px;
+    align-items: center;
+    padding: 48px 64px 0;
+    text-align: left;
+
+    img {
+      width: 300px;
+      height: 440px;
+    }
+  }
+
+  h1 {
+    font-size: 3.5rem;
+  }
+
+  .features {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 40px 24px;
+
+    /* Pictures line up however long the text is. */
+    img {
+      margin-top: auto;
+    }
+
+    p {
+      margin-bottom: 16px;
+    }
+  }
+
+  .steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  .features {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

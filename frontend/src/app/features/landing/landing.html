@@ -1,0 +1,54 @@
+<section class="hero">
+  <div>
+    <h1>surftracker</h1>
+    <p class="pitch">Keep a log of your surfs, and use it to choose where to go next.</p>
+    <a mat-flat-button routerLink="/signin" data-testid="landing-sign-in">Sign in or sign up</a>
+  </div>
+  <img src="screens/best.png" width="750" height="1624" alt="Four surf places ranked for tomorrow, each with a score and its best hour" fetchpriority="high" />
+</section>
+
+<section aria-labelledby="features">
+  <h2 id="features">What it does</h2>
+  <ul class="plain-list features">
+    @for (feature of features; track feature.shot) {
+      <li data-testid="landing-feature">
+        <h3>{{ feature.title }}</h3>
+        <p>{{ feature.text }}</p>
+        <img [src]="'screens/' + feature.shot" width="750" height="1280" [alt]="feature.alt" loading="lazy" />
+      </li>
+    }
+  </ul>
+</section>
+
+<section aria-labelledby="steps">
+  <h2 id="steps">How it works</h2>
+  <ol class="plain-list steps">
+    @for (step of steps; track step.title) {
+      <li class="card" data-testid="landing-step">
+        <span class="number" aria-hidden="true">{{ $index + 1 }}</span>
+        <h3>{{ step.title }}</h3>
+        <p>{{ step.text }}</p>
+      </li>
+    }
+  </ol>
+</section>
+
+<section class="notice" aria-labelledby="private" data-testid="landing-privacy">
+  <h2 id="private">Your surfs are yours</h2>
+  <p>Only you can see what you log, unless you share it with a crew: a group of friends who see each other's surfs. You can leave at any time and take yours with you.</p>
+</section>
+
+<section aria-labelledby="questions">
+  <h2 id="questions">Questions</h2>
+  <app-faq-list [entries]="questions" />
+  <a mat-button routerLink="/faq" data-testid="landing-faq">All questions</a>
+</section>
+
+<section class="closing">
+  <h2>Start with your next surf</h2>
+  <a mat-flat-button routerLink="/signin" data-testid="landing-sign-in-again">Sign in or sign up</a>
+</section>
+
+<footer>
+  <app-data-credit />
+</footer>

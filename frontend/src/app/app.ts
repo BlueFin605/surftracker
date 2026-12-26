@@ -27,6 +27,8 @@ export class App {
   /** The tabs would only lead back to the setup. */
   protected readonly isSettingUp = computed(() => this.url() === WELCOME_URL);
 
+  protected readonly isLanding = computed(() => this.url()?.split(/[?#]/)[0] === '/');
+
   protected readonly tabs = [
     { link: '/best', label: 'Best' },
     { link: '/check', label: 'Check' },
