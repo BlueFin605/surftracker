@@ -1,15 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { mergePatch, parseCoordinates, parseIsoTime, parseLocation, parseNewLocation, parseProfile, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
+import { mergePatch, parseCoordinates, parseForecastSites, parseIsoTime, parseLocation, parseNewLocation, parseProfile, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
 
 const NOW = new Date('2026-12-25T10:00:00.000Z');
 const rating = { spotId: 'spot-1', at: '2026-12-25T09:00:00Z', size: 3, breaking: 4 };
 
 describe('location rules (FR2.1, FR5.2)', () => {
-  it('accepts a trimmed name with https site links', () => {
-    expect(parseLocation({ name: '  Omaha ', lat: -36.34, lon: 174.79, surflineUrl: 'https://example.com/surf', swellmapUrl: '' })).toEqual({
+  const omaha = { name: 'Omaha', lat: -36.34, lon: 174.79 };
+
+  it('accepts a trimmed name with https links to forecast sites and surfcams', () => {
+    const forecastLinks = [{ site: ' Windguru ', url: ' https://example.com/surf ' }];
+    const surfcams = [{ name: ' North end ', url: 'https://example.com/cam' }, { name: '', url: 'https://example.com/cam2' }];
+    expect(parseLocation({ ...omaha, name: '  Omaha ', forecastLinks, surfcams })).toEqual({
       ok: true,
-      value: { name: 'Omaha', lat: -36.34, lon: 174.79, surflineUrl: 'https://example.com/surf' },
+      value: {
+        ...omaha,
+        forecastLinks: [{ site: 'Windguru', url: 'https://example.com/surf' }],
+        surfcams: [{ name: 'North end', url: 'https://example.com/cam' }, { url: 'https://example.com/cam2' }],
+      },
     });
+  });
+
+  it('drops links left blank, and leaves out a list with nothing in it', () => {
+    expect(parseLocation({ ...omaha, forecastLinks: [{ site: 'Windguru', url: ' ' }], surfcams: [{ url: '' }] })).toEqual({ ok: true, value: omaha });
+    expect(parseLocation({ ...omaha, forecastLinks: null, surfcams: [] })).toEqual({ ok: true, value: omaha });
+  });
+
+  it('takes 10 links of a kind and no more', () => {
+    const cams = (count: number) => Array.from({ length: count }, () => ({ url: 'https://example.com/cam' }));
+    expect(parseLocation({ ...omaha, surfcams: cams(10) }).ok).toBe(true);
+    expect(parseLocation({ ...omaha, surfcams: cams(11) })).toMatchObject({ ok: false, field: 'surfcams' });
+  });
+
+  it('names the site or surfcam in the message about its link', () => {
+    expect(parseLocation({ ...omaha, forecastLinks: [{ site: 'Windguru', url: 'example.com' }] })).toMatchObject({ message: 'The Windguru link must start with https://' });
+    expect(parseLocation({ ...omaha, surfcams: [{ name: 'North end', url: '' }] })).toMatchObject({ message: 'The North end surfcam needs a link.' });
   });
 
   it.each([
@@ -18,16 +42,19 @@ describe('location rules (FR2.1, FR5.2)', () => {
     [{ name: 5 }, 'name'],
     [{ name: 'Omaha' }, 'lat'],
     [{ name: 'Omaha', lat: 0, lon: 181 }, 'lon'],
-    [{ name: 'Omaha', lat: 0, lon: 0, surflineUrl: 'http://example.com' }, 'surflineUrl'],
-    [{ name: 'Omaha', lat: 0, lon: 0, swellmapUrl: 'javascript:alert(1)' }, 'swellmapUrl'],
-    [{ name: 'Omaha', lat: 0, lon: 0, swellmapUrl: 'not a link' }, 'swellmapUrl'],
+    [{ name: 'Omaha', lat: 0, lon: 0, forecastLinks: [{ site: 'Windguru', url: 'http://example.com' }] }, 'forecastLinks'],
+    [{ name: 'Omaha', lat: 0, lon: 0, forecastLinks: [{ url: 'https://example.com' }] }, 'forecastLinks'],
+    [{ name: 'Omaha', lat: 0, lon: 0, forecastLinks: 'https://example.com' }, 'forecastLinks'],
+    [{ name: 'Omaha', lat: 0, lon: 0, forecastLinks: ['https://example.com'] }, 'forecastLinks'],
+    [{ name: 'Omaha', lat: 0, lon: 0, surfcams: [{ url: 'javascript:alert(1)' }] }, 'surfcams'],
+    [{ name: 'Omaha', lat: 0, lon: 0, surfcams: [{ url: 'not a link' }] }, 'surfcams'],
     [null, 'body'],
   ])('refuses %j and names the field', (input, field) => {
     expect(parseLocation(input)).toMatchObject({ ok: false, field });
   });
 
   it('merges a patch: null clears an optional field, unknown fields are dropped', () => {
-    const merged = mergePatch({ name: 'Omaha', surflineUrl: 'https://example.com/a' }, { surflineUrl: null, id: 'evil' }, LOCATION_FIELDS);
+    const merged = mergePatch({ name: 'Omaha', surfcams: [{ url: 'https://example.com/a' }] }, { surfcams: null, id: 'evil' }, LOCATION_FIELDS);
     expect(merged).toEqual({ name: 'Omaha' });
   });
 });
@@ -80,8 +107,7 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
         ...rating,
         at: '2026-12-25T22:00:00+13:00',
         note: ' Clean ',
-        surflineRating: 'Fair',
-        swellmapRating: '6/10',
+        siteRatings: [{ site: 'Windguru', rating: ' Fair ' }, { site: 'MetService', rating: '' }],
         corrections: { swellHeightM: 1.4, tideStage: 'mid', tideRising: false, windSpeedKmh: null },
       },
       NOW,
@@ -94,11 +120,17 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
         size: 3,
         breaking: 4,
         note: 'Clean',
-        surflineRating: 'Fair',
-        swellmapRating: '6/10',
+        siteRatings: [{ site: 'Windguru', rating: 'Fair' }],
         corrections: { swellHeightM: 1.4, tideStage: 'mid', tideRising: false },
       },
     });
+  });
+
+  it('refuses a site rating that is too long, has no site, or is given twice', () => {
+    const withRatings = (...siteRatings: unknown[]) => parseRating({ ...rating, siteRatings }, NOW);
+    expect(withRatings({ site: 'Windguru', rating: 'x'.repeat(41) })).toMatchObject({ field: 'siteRatings', message: 'The Windguru rating must be 1 to 40 characters.' });
+    expect(withRatings({ rating: 'Fair' })).toMatchObject({ ok: false, field: 'siteRatings' });
+    expect(withRatings({ site: 'Windguru', rating: '1' }, { site: 'windguru', rating: '2' })).toMatchObject({ ok: false, field: 'siteRatings' });
   });
 
   it('accepts now and refuses any later time', () => {
@@ -137,6 +169,25 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
 describe('parseIsoTime', () => {
   it.each(['2026-02-30T10:00:00Z', '2026-12-25', '2026-12-25T10:00:00', 'yesterday', 12])('refuses %j', (at) => {
     expect(parseIsoTime(at)).toMatchObject({ ok: false, field: 'at' });
+  });
+});
+
+describe('forecast site rules', () => {
+  it('accepts names, trimmed, and an empty list', () => {
+    expect(parseForecastSites([' Windguru ', 'Surfline'])).toEqual({ ok: true, value: ['Windguru', 'Surfline'] });
+    expect(parseForecastSites([])).toEqual({ ok: true, value: [] });
+  });
+
+  it.each([
+    { given: undefined },
+    { given: 'Windguru' },
+    { given: [''] },
+    { given: [5] },
+    { given: ['x'.repeat(41)] },
+    { given: ['Windguru', ' windguru'] },
+    { given: Array.from({ length: 11 }, (_, i) => `Site ${i}`) },
+  ])('refuses $given', ({ given }) => {
+    expect(parseForecastSites(given)).toMatchObject({ ok: false, field: 'forecastSites' });
   });
 });
 

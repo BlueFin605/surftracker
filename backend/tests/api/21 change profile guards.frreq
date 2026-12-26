@@ -105,6 +105,45 @@
                 "contentType": "application/json",
                 "body": "{\"minSwellM\":0,\"maxSwellM\":1}"
             }
+        },
+        {
+            "id": "629da2b9-3207-48a3-abce-3eddda8ee6df",
+            "name": "the same forecast site twice",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\",\"message\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"forecastSites\"}}}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"forecastSites\":[\"Windguru\",\"windguru\"]}"
+            }
         }
     ],
     "validation": {

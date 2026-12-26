@@ -1,6 +1,6 @@
 import type { LocationWithSpots } from '@surftracker/surf-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ratingKey } from '../src/db';
+import { locationKey, ratingKey, userPk } from '../src/db';
 import { setupApi } from './support/api';
 
 afterEach(() => {
@@ -38,11 +38,11 @@ describe('locations (FR2.1, FR5.2)', () => {
     expect(created).toMatchObject({ name: 'Omaha', id: expect.any(String) as string });
     expect(created).not.toHaveProperty('pk');
 
-    const patch = { name: 'Omaha Beach', surflineUrl: 'https://example.com/omaha' };
+    const patch = { name: 'Omaha Beach', forecastLinks: [{ site: 'Windguru', url: 'https://example.com/omaha' }], surfcams: [{ name: 'North end', url: 'https://example.com/cam' }] };
     expect(await call('PATCH', `/locations/${created.id}`, { body: patch })).toMatchObject({ status: 200, body: patch });
-    const cleared = await call('PATCH', `/locations/${created.id}`, { body: { surflineUrl: null } });
-    expect(cleared.body).toMatchObject({ name: 'Omaha Beach' });
-    expect(cleared.body).not.toHaveProperty('surflineUrl');
+    const cleared = await call('PATCH', `/locations/${created.id}`, { body: { forecastLinks: null } });
+    expect(cleared.body).toMatchObject({ name: 'Omaha Beach', surfcams: patch.surfcams });
+    expect(cleared.body).not.toHaveProperty('forecastLinks');
 
     expect((await call('DELETE', `/locations/${created.id}`)).status).toBe(204);
     expect(await call('GET', '/locations')).toEqual({ status: 200, body: { locations: [] } });
@@ -53,16 +53,38 @@ describe('locations (FR2.1, FR5.2)', () => {
     expect(await call('POST', '/locations', { body: { name: '' } })).toMatchObject({ status: 400, body: { error: 'validation', field: 'name' } });
     expect(await call('POST', '/locations', { body: { name: 'Omaha' } })).toMatchObject({ status: 400, body: { error: 'validation', field: 'lat' } });
     const { id } = await addLocation();
-    expect(await call('PATCH', `/locations/${id}`, { body: { swellmapUrl: 'http://example.com' } })).toMatchObject({
+    expect(await call('PATCH', `/locations/${id}`, { body: { surfcams: [{ url: 'http://example.com' }] } })).toMatchObject({
       status: 400,
-      body: { field: 'swellmapUrl' },
+      body: { field: 'surfcams' },
     });
     expect((await call('PATCH', `/locations/${id}`, { body: ['x'] })).status).toBe(400);
   });
 });
 
+describe('a location from before links had names', () => {
+  it('has its links as forecast sites, and keeps them in a crew and after a change', async () => {
+    const { call, db, addLocation } = setupApi();
+    const { id } = await addLocation();
+    const [pk, sk] = [userPk('u1'), locationKey(userPk('u1'), id).sk];
+    await db.putItem({ ...(await db.getItem(pk, sk))!, surflineUrl: 'https://example.com/a', swellmapUrl: 'https://example.com/b' });
+    const forecastLinks = [
+      { site: 'Surfline', url: 'https://example.com/a' },
+      { site: 'SwellMap', url: 'https://example.com/b' },
+    ];
+    const listed = async () => ((await call('GET', '/locations')).body as { locations: LocationWithSpots[] }).locations[0];
+    expect(await listed()).toMatchObject({ forecastLinks });
+    expect(await listed()).not.toHaveProperty('surflineUrl');
+
+    await call('POST', '/crew', { body: { name: 'Sam' } });
+    expect(await listed()).toMatchObject({ forecastLinks });
+    expect((await call('PATCH', `/locations/${id}`, { body: { name: 'Omaha Beach' } })).body).toMatchObject({ name: 'Omaha Beach', forecastLinks });
+    expect((await call('PATCH', `/locations/${id}`, { body: { forecastLinks: [] } })).body).not.toHaveProperty('forecastLinks');
+    expect(await listed()).not.toHaveProperty('forecastLinks');
+  });
+});
+
 describe("a new location's first spot", () => {
-  const OMAHA_BEACH = { name: ' Omaha ', lat: -36.34, lon: 174.8, surflineUrl: 'https://example.com/omaha' };
+  const OMAHA_BEACH = { name: ' Omaha ', lat: -36.34, lon: 174.8, forecastLinks: [{ site: 'Windguru', url: 'https://example.com/omaha' }] };
 
   it('has the name and pin of the location, and the direction given', async () => {
     const { call } = setupApi();

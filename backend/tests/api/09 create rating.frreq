@@ -8,7 +8,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"breaking\":4,\"note\":\"Glassy\",\"surflineRating\":\"Fair\",\"lookedUp\":{\"swellHeightM\":9}}"
+        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"breaking\":4,\"note\":\"Glassy\",\"lookedUp\":{\"swellHeightM\":9},\"siteRatings\":[{\"site\":\"Windguru\",\"rating\":\"Fair\"}]}"
     },
     "authentication": {
         "authentication": "inherit",
@@ -35,7 +35,7 @@
         "body": "JsonSchema",
         "httpCode": 201,
         "jsonSchema": {
-            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"spotId\",\"locationId\",\"at\",\"size\",\"breaking\",\"note\",\"surflineRating\",\"lookedUp\",\"corrections\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"locationId\":{\"const\":\"{{locationId}}\"},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}}}}"
+            "schema": "{\"type\":\"object\",\"required\":[\"id\",\"spotId\",\"locationId\",\"at\",\"size\",\"breaking\",\"note\",\"siteRatings\",\"lookedUp\",\"corrections\"],\"properties\":{\"spotId\":{\"const\":\"{{spotId}}\"},\"locationId\":{\"const\":\"{{locationId}}\"},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}},\"siteRatings\":{\"const\":[{\"site\":\"Windguru\",\"rating\":\"Fair\"}]}}}"
         }
     },
     "capture": [
