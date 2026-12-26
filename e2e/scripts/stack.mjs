@@ -76,6 +76,9 @@ function launch(name, args, options) {
 function buildFrontend() {
   const environment = {
     production: false,
+    version: 'e2e',
+    builtOn: '2026-12-26',
+    serviceWorker: true,
     apiBaseUrl: `http://127.0.0.1:${ports.backend}`,
     cognito: {
       region: 'us-east-1',

@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { AppUpdates } from '../../core/updates/app-updates';
 import { openPage } from '../../testing/page';
 import { ProfilePage } from './profile';
 
@@ -58,6 +60,25 @@ describe('Profile', () => {
     await page.click('save-profile');
     expect(page.alert()).toContain('The smallest swell must be a number');
     expect(saveProfile).not.toHaveBeenCalled();
+  });
+
+  it('shows the version, and looks for a newer one', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const ready = signal(false);
+    const updates = { canCheck: true, ready, check: jest.fn().mockResolvedValue(false), update: jest.fn() };
+    TestBed.overrideProvider(AppUpdates, { useValue: updates });
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1 }) });
+    expect(page.get('app-version').textContent).toBe('Version dev, built just now');
+    await page.click('check-for-updates');
+    expect(page.get('update-check').textContent).toBe('You have the latest version.');
+    updates.check.mockRejectedValue(new Error('offline'));
+    await page.click('check-for-updates');
+    expect(page.get('update-check').textContent).toContain('Could not check');
+    ready.set(true);
+    await page.settle();
+    await page.click('update-from-profile');
+    expect(updates.update).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('shows a failed save, and a failed load', async () => {

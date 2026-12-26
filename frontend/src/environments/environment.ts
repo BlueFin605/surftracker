@@ -2,6 +2,9 @@ import type { Environment } from './environment.types';
 
 export const environment: Environment = {
   production: false,
+  version: 'dev',
+  builtOn: 'just now',
+  serviceWorker: false,
   apiBaseUrl: 'http://localhost:3020',
   cognito: {
     region: 'us-east-1',

@@ -8,4 +8,4 @@ Built with: Playwright, and LocalStack in Docker for DynamoDB.
 
 - `scripts/stack.mjs`: starts and stops the stack. `scripts/ports.mjs` holds its ports and names, and `scripts/static-server.mjs` serves the built app.
 - `playwright.config.ts`: browser size, time zone and address.
-- `tests/surf-log.spec.ts`: the flows. `tests/support.ts` clears the test user's data and checks for sideways scrolling.
+- `tests/surf-log.spec.ts`: the flows. `tests/updates.spec.ts`: installing, and moving to a new version. `tests/support.ts` clears the test user's data and checks for sideways scrolling.

@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 
 const script = resolve(__dirname, '../../scripts/build-env.mjs');
 const ALL = {
+  NG_APP_VERSION: '12 (20779a4)',
   NG_APP_API_BASE_URL: 'https://api.surftracker.example.com/',
   NG_APP_COGNITO_REGION: 'us-east-1',
   NG_APP_COGNITO_USER_POOL_ID: 'us-east-1_abc',
@@ -28,6 +29,12 @@ describe('scripts/build-env.mjs', () => {
     const written = run(ALL);
     expect(written).toContain('"apiBaseUrl": "https://api.surftracker.example.com"');
     expect(written).toContain('"disableAuth": false');
+  });
+
+  it('writes the version and the day it was built', () => {
+    const written = run(ALL);
+    expect(written).toContain('"version": "12 (20779a4)"');
+    expect(written).toMatch(/"builtOn": "\d{4}-\d\d-\d\d"/);
   });
 
   it('writes placeholders when nothing is set, so a build still works', () => {

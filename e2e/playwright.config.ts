@@ -12,6 +12,8 @@ export default defineConfig({
     timezoneId: 'Pacific/Auckland',
     // Not "localhost": the local API answers this origin only.
     baseURL: `http://127.0.0.1:${ports.frontend}`,
+    // A service worker would answer requests the tests mean to block. The updates test turns it on.
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
   // The flows must work on both (NFR2).

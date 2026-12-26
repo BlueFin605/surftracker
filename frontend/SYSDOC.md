@@ -2,13 +2,14 @@
 
 What this is: the web app, laid out for a phone first.
 
-Built with: Angular (standalone components, signals, no zone.js), Angular Material, Leaflet with OpenStreetMap tiles, `amazon-cognito-identity-js`, Jest.
+Built with: Angular (standalone components, signals, no zone.js), Angular Material, Angular service worker, Leaflet with OpenStreetMap tiles, `amazon-cognito-identity-js`, Jest.
 
 ## Where things are
 
-- `src/app/app.routes.ts`: every page and its address. `src/app/app.ts` is the frame with the four tabs, and Profile and Sign out at the top.
+- `src/app/app.routes.ts`: every page and its address. `src/app/app.ts` is the frame with the four tabs. `src/app/core/account-menu.ts` is the menu at the top right.
 - `src/app/core/auth/`: sign-in through the Cognito login page, the route guards, and the token added to API calls.
 - `src/app/core/api/api-client.ts`: every API call.
+- `src/app/core/updates/`: notices a new version and offers it. `ngsw-config.json` lists the files kept on the device; `public/` has the manifest and icons.
 - `src/app/features/`: one folder per area: `landing`, `signin`, `places` (with the map), `log` (the rating form and list, and the day around a surf), `check` (the forecast), `best`, `profile`.
 - `src/app/shared/`: pieces used by more than one area, such as the conditions and rating displays. In `forecast-chart/`, `forecast-model.ts` works out what `forecast-chart.ts` draws.
 - `src/app/testing/page.ts`: helper for the specs, which sit beside the code they test.
