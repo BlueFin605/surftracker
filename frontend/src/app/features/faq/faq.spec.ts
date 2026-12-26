@@ -37,7 +37,7 @@ describe('FAQ page', () => {
     expect(scrolledTo).toEqual(['safety']);
   });
 
-  it('still opens when the address names a question that is not there', async () => {
+  it('shows every question, closed, when the address names one that is not there', async () => {
     const page = await open('/faq#gone');
     expect(page.all('faq-entry')).toHaveLength(FAQ.length);
     expect(openIds()).toEqual([]);

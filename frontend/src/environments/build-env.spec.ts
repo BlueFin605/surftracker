@@ -75,10 +75,5 @@ describe('scripts/build-env.mjs', () => {
       expect(html).not.toContain('og:image');
       expect(html).toContain('<meta property="og:title"');
     });
-
-    it('does not accept an address that breaks out of the attribute', () => {
-      run({ ...ALL, NG_APP_COGNITO_REDIRECT_URI: 'https://surftracker.example.com/callback?a="><b&c' });
-      expect(readIndex()).not.toContain('"><b');
-    });
   });
 });

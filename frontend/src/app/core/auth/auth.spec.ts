@@ -52,6 +52,14 @@ describe('sign-in (FR1.1)', () => {
     expect(url.searchParams.get('code_challenge')).toBe(createHash('sha256').update(verifier).digest('base64url'));
   });
 
+  it('signs a local build in by itself, except after a sign-out', () => {
+    environment.disableAuth = true;
+    expect(signedOutAuth().auth.isAuthenticated()).toBe(true);
+    TestBed.resetTestingModule();
+    sessionStorage.setItem('surftracker.signedOut', '1');
+    expect(signedOutAuth().auth.isAuthenticated()).toBe(false);
+  });
+
   it('refuses a callback this tab did not start', async () => {
     await expect(exchangeCode('code', 'state')).rejects.toThrow('out of date');
     sessionStorage.setItem('oauth_state', 'mine');

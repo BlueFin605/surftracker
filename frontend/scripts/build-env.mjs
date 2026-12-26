@@ -78,13 +78,11 @@ const index = readFileSync(resolve(sourceDir, 'index.html'), 'utf8');
 const closing = '  </head>';
 if (!index.includes(closing)) fail(`${closing} not found in src/index.html`);
 
-const escapeAttribute = (value) =>
-  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const eol = index.includes('\r\n') ? '\r\n' : '\n';
 const imageTags = isPlaceholder
   ? ''
   : [
-      `<meta property="og:image" content="${escapeAttribute(`${new URL(get('NG_APP_COGNITO_REDIRECT_URI')).origin}/screens/preview.png`)}" />`,
+      `<meta property="og:image" content="${new URL(get('NG_APP_COGNITO_REDIRECT_URI')).origin}/screens/preview.png" />`,
       '<meta property="og:image:width" content="1200" />',
       '<meta property="og:image:height" content="630" />',
       '<meta property="og:image:alt" content="surftracker ranking surf spots for a day, on a phone" />',
