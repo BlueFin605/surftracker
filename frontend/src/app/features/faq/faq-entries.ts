@@ -24,10 +24,16 @@ export const FAQ: readonly FaqEntry[] = [
   },
   {
     id: 'other-sites',
-    question: 'Why is the score different from Surfline or SwellMap?',
+    question: 'Why is the score different from other surf forecasting sites?',
     answer:
-      "Each site has its own forecast and its own way of scoring. surftracker's score is for you: it uses the swell you like and your own past surfs. It never reads their pages. You can keep a link to their page on each place, and note what they said when you log a surf.",
+      "Each site has its own forecast and its own way of scoring. surftracker's score is for you: it uses the swell you like and your own past surfs. It never reads their pages. You can note what they said when you log a surf.",
     onLanding: true,
+  },
+  {
+    id: 'links',
+    question: 'Can I add links to other sites and surfcams?',
+    answer:
+      'Yes. Add links to your favourite surf forecasting sites on each place, and to any surfcams there. They then show when you check the place or log a surf. Choose which forecasting sites you use in Preferences.',
   },
   {
     id: 'safety',
