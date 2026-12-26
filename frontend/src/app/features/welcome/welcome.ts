@@ -161,9 +161,19 @@ export class Welcome {
     await this.run(async () => {
       await this.api.saveProfile(profile);
       this.setup.finish();
-      this.hasPlace.set((await this.api.locations()).length > 0); // Theirs from before, or their crew's.
+      this.hasPlace.set(await this.findsPlaces());
       this.show(this.hasPlace() ? 'ready' : 'place');
     });
+  }
+
+  /** Theirs from before, or their crew's. A failure must not keep them on the level step, where Skip would replace the level just saved. */
+  private async findsPlaces(): Promise<boolean> {
+    try {
+      return (await this.api.locations()).length > 0;
+    } catch (err: unknown) {
+      console.warn('Could not check for places', err);
+      return false;
+    }
   }
 
   protected async addPlace(input: NewLocationInput): Promise<void> {

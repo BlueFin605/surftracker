@@ -63,6 +63,18 @@ describe('Welcome', () => {
     expect(page.text()).toContain('You are ready');
   });
 
+  it('goes on to the place when it cannot tell whether there is one, keeping the level', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const saveProfile = jest.fn().mockResolvedValue({});
+    const page = await open({ saveProfile, locations: jest.fn().mockRejectedValue(new Error('x')) });
+    await page.click('level-expert');
+    await page.click('save-level');
+    expect(page.text()).toContain('Add your first place');
+    expect(page.alert()).toBeUndefined();
+    expect(saveProfile.mock.calls).toEqual([[{ minSwellM: 1.5, maxSwellM: 3 }]]);
+    warn.mockRestore();
+  });
+
   it('stays on a step that could not be saved, and says so', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const page = await open({ saveProfile: jest.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue({}), addLocation: jest.fn().mockRejectedValue(new Error('x')) });
