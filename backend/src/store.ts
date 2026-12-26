@@ -1,4 +1,4 @@
-/** One person's locations, spots, ratings and profile. Every read and write is inside their own partition. */
+/** The records in one partition: a person's own, or a crew's places. `crew.ts` decides whose may be used. */
 import { DEFAULT_PROFILE, type ForecastDay, type Location, type Profile, type Rating, type Spot } from '@surftracker/surf-core';
 import {
   ConditionFailedError,
@@ -11,77 +11,100 @@ import {
   ratingKey,
   spotKey,
   userPk,
+  type Condition,
   type Db,
   type Item,
   type Key,
 } from './db';
 import { MAX_ID_LENGTH, notFound } from './router';
 
-type KeyFor = (sub: string, id: string) => Key;
+/** How many writes run at once when there are many. */
+const BATCH = 25;
 
-/** How many deletes run at once when a location or spot takes its ratings with it. */
-const DELETE_BATCH = 25;
+export async function inBatches<T>(records: readonly T[], action: (record: T) => Promise<void>): Promise<void> {
+  for (let i = 0; i < records.length; i += BATCH) await Promise.all(records.slice(i, i + BATCH).map(action));
+}
 
-function toRecord<T>(item: Item): T {
+export function toRecord<T>(item: Item): T {
   const record: Record<string, unknown> = { ...item };
   delete record.pk;
   delete record.sk;
   return record as T;
 }
 
+/** The operations on one kind of record in one partition. */
+function recordsOf<T extends { id: string }>(db: Db, pk: string, prefix: string, keyFor: (id: string) => Key) {
+  const get = async (id: string | undefined): Promise<T | undefined> => {
+    if (!id || id.length > MAX_ID_LENGTH) return undefined;
+    const item = await db.getItem(pk, keyFor(id).sk);
+    return item && toRecord<T>(item);
+  };
+  return {
+    get,
+    find: async (id: string | undefined): Promise<T> => {
+      const record = await get(id);
+      if (!record) throw notFound();
+      return record;
+    },
+    list: async (): Promise<T[]> => (await db.queryItems(pk, prefix)).map((item) => toRecord<T>(item)),
+    add: (record: T): Promise<void> => db.putItem({ ...keyFor(record.id), ...record }),
+    /** Leaves one that is there already as it is. */
+    addIfNew: async (record: T): Promise<void> => {
+      try {
+        await db.putItem({ ...keyFor(record.id), ...record }, 'new');
+      } catch (err) {
+        if (!(err instanceof ConditionFailedError)) throw err;
+      }
+    },
+    /** Saves an edit. A record deleted since it was read stays deleted and answers 404, as does one without the values in `onlyIf`. */
+    replace: async (record: T, onlyIf: Condition = 'exists'): Promise<void> => {
+      try {
+        await db.putItem({ ...keyFor(record.id), ...record }, onlyIf);
+      } catch (err) {
+        if (err instanceof ConditionFailedError) throw notFound();
+        throw err;
+      }
+    },
+    remove: (gone: readonly T[]): Promise<void> => inBatches(gone, ({ id }) => db.deleteItem(pk, keyFor(id).sk)),
+  };
+}
+
+/** Locations and spots: a person's own (`userPk`) or a crew's (`crewPk`). */
+export function placeRecords(db: Db, pk: string) {
+  const locations = recordsOf<Location>(db, pk, LOCATION_PREFIX, (id) => locationKey(pk, id));
+  const spots = recordsOf<Spot>(db, pk, SPOT_PREFIX, (id) => spotKey(pk, id));
+  return {
+    location: locations.find,
+    locations: locations.list,
+    addLocation: locations.add,
+    addLocationIfNew: locations.addIfNew,
+    replaceLocation: locations.replace,
+    removeLocations: locations.remove,
+
+    spot: spots.find,
+    spots: spots.list,
+    addSpot: spots.add,
+    addSpotIfNew: spots.addIfNew,
+    replaceSpot: spots.replace,
+    removeSpots: spots.remove,
+  };
+}
+
 /** A rating's day, with the time and location it was looked up for. */
 type KeptDay = Pick<Rating, 'at' | 'locationId'> & { day: ForecastDay };
 
-export function createStore(db: Db, sub: string) {
-  async function find<T>(keyFor: KeyFor, id: string | undefined): Promise<T> {
-    if (!id || id.length > MAX_ID_LENGTH) throw notFound();
-    const { pk, sk } = keyFor(sub, id);
-    const item = await db.getItem(pk, sk);
-    if (!item) throw notFound();
-    return toRecord<T>(item);
-  }
-
-  const list = async <T>(prefix: string): Promise<T[]> => (await db.queryItems(userPk(sub), prefix)).map((item) => toRecord<T>(item));
-
-  const add = <T extends { id: string }>(keyFor: KeyFor, record: T): Promise<void> => db.putItem({ ...keyFor(sub, record.id), ...record });
-
-  /** Saves an edit. A record deleted since it was read stays deleted and answers 404. */
-  async function replace<T extends { id: string }>(keyFor: KeyFor, record: T): Promise<void> {
-    try {
-      await db.putItem({ ...keyFor(sub, record.id), ...record }, { mustExist: true });
-    } catch (err) {
-      if (err instanceof ConditionFailedError) throw notFound();
-      throw err;
-    }
-  }
-
-  async function removeAll(keyFor: KeyFor, records: readonly { id: string }[]): Promise<void> {
-    for (let i = 0; i < records.length; i += DELETE_BATCH) {
-      const keys = records.slice(i, i + DELETE_BATCH).map((r) => keyFor(sub, r.id));
-      await Promise.all(keys.map(({ pk, sk }) => db.deleteItem(pk, sk)));
-    }
-  }
-
+/** One person's ratings and profile. */
+export function personRecords(db: Db, sub: string) {
+  const ratings = recordsOf<Rating>(db, userPk(sub), RATING_PREFIX, (id) => ratingKey(sub, id));
   return {
-    location: (id: string | undefined) => find<Location>(locationKey, id),
-    locations: () => list<Location>(LOCATION_PREFIX),
-    addLocation: (record: Location) => add(locationKey, record),
-    replaceLocation: (record: Location) => replace(locationKey, record),
-    removeLocations: (records: readonly Location[]) => removeAll(locationKey, records),
-
-    spot: (id: string | undefined) => find<Spot>(spotKey, id),
-    spots: () => list<Spot>(SPOT_PREFIX),
-    addSpot: (record: Spot) => add(spotKey, record),
-    replaceSpot: (record: Spot) => replace(spotKey, record),
-    removeSpots: (records: readonly Spot[]) => removeAll(spotKey, records),
-
-    rating: (id: string | undefined) => find<Rating>(ratingKey, id),
-    ratings: () => list<Rating>(RATING_PREFIX),
-    addRating: (record: Rating) => add(ratingKey, record),
-    replaceRating: (record: Rating) => replace(ratingKey, record),
-    async removeRatings(records: readonly Rating[]): Promise<void> {
-      await removeAll(ratingDayKey, records);
-      await removeAll(ratingKey, records);
+    rating: ratings.find,
+    ratingIfAny: ratings.get,
+    ratings: ratings.list,
+    addRating: ratings.add,
+    replaceRating: ratings.replace,
+    async removeRatings(gone: readonly Rating[]): Promise<void> {
+      await inBatches(gone, ({ id }) => db.deleteItem(userPk(sub), ratingDayKey(sub, id).sk));
+      await ratings.remove(gone);
     },
 
     /** The day kept with a rating. Undefined when there is none, or it is from before the rating changed time or location. */

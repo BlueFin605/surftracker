@@ -1,0 +1,49 @@
+{
+    "id": "1ba6db8e-4548-4825-8ead-dd255ddf14bd",
+    "name": "26 start crew",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"Dean\"}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"crew\"],\"properties\":{\"crew\":{\"type\":\"object\",\"required\":[\"members\"],\"properties\":{\"members\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"id\",\"name\",\"joinedAt\",\"isYou\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1},\"name\":{\"type\":\"string\"},\"joinedAt\":{\"type\":\"string\"},\"isYou\":{\"type\":\"boolean\"}},\"additionalProperties\":false}}}}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "memberId",
+            "from": "body",
+            "path": "$.crew.members[0].id",
+            "id": "ffa6b230-5cad-44db-b223-077ed311d749"
+        }
+    ]
+}

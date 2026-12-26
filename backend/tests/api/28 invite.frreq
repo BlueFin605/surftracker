@@ -1,0 +1,49 @@
+{
+    "id": "5b96e06c-9fca-4705-b1ae-583d5bb39fdb",
+    "name": "28 invite",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew/invites",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"invite\",\"expiresAt\"],\"properties\":{\"invite\":{\"type\":\"string\",\"pattern\":\"^[0-9a-f-]{69}$\"},\"expiresAt\":{\"type\":\"string\"}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "invite",
+            "from": "body",
+            "path": "$.invite",
+            "id": "c218a40f-3477-4991-9505-e35669c359aa"
+        }
+    ]
+}

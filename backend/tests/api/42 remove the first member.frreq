@@ -1,0 +1,47 @@
+{
+    "id": "941ad264-8b16-48d1-bdf0-b2b9a616ca51",
+    "name": "42 remove the first member",
+    "verb": "delete",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew/members/{{memberId}}",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "43e667b1-761f-483f-8147-4783ee6180a8"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 403,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"error\"],\"properties\":{\"error\":{\"const\":\"not_allowed\"}}}"
+        }
+    }
+}

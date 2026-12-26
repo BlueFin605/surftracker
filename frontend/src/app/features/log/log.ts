@@ -1,24 +1,25 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import type { Rating } from '@surftracker/surf-core';
-import { ApiClient, errorText } from '../../core/api/api-client';
+import { ApiClient, errorText, type ListedRating } from '../../core/api/api-client';
 import { DataCredit } from '../../shared/data-credit';
+import { HiddenPeople, PeopleFilter, isShared } from '../../shared/people-filter';
 import { RatingCard } from '../../shared/rating-card';
 
-/** Every rating, newest first. */
+/** Every rating, the person's own and their crew's, newest first. */
 @Component({
   selector: 'app-log',
-  imports: [RouterLink, MatButtonModule, DataCredit, RatingCard],
+  imports: [RouterLink, MatButtonModule, DataCredit, PeopleFilter, RatingCard],
   template: `
     <h1>Surf log</h1>
     <p><a mat-flat-button routerLink="/log/new" data-testid="add-rating">Log a surf</a></p>
-    @if (entries(); as list) {
+    @if (ratings(); as all) {
+      <app-people-filter [ratings]="all" />
       <ul class="plain-list">
-        @for (entry of list; track entry.rating.id) {
-          <li class="card" data-testid="rating"><app-rating-card [rating]="entry.rating" [place]="entry.place" /></li>
+        @for (rating of shown(); track rating.id) {
+          <li class="card" data-testid="rating"><app-rating-card [rating]="rating" [place]="places().get(rating.spotId) ?? ''" [named]="shared()" /></li>
         } @empty {
-          <li class="notice">Nothing logged yet.</li>
+          <li class="notice">{{ all.length > 0 ? 'Everyone is hidden. Tap a name to show their surfs.' : 'Nothing logged yet.' }}</li>
         }
       </ul>
       <app-data-credit />
@@ -32,7 +33,12 @@ import { RatingCard } from '../../shared/rating-card';
 })
 export class Log {
   private readonly api = inject(ApiClient);
-  protected readonly entries = signal<{ rating: Rating; place: string }[] | null>(null);
+  private readonly hidden = inject(HiddenPeople);
+  protected readonly ratings = signal<ListedRating[] | null>(null);
+  /** Names of the places by the id of the spot. */
+  protected readonly places = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly shown = computed(() => this.hidden.shown(this.ratings() ?? []));
+  protected readonly shared = computed(() => isShared(this.ratings() ?? []));
   protected readonly error = signal<string | null>(null);
 
   constructor() {
@@ -42,8 +48,8 @@ export class Log {
   private async load(): Promise<void> {
     try {
       const [locations, ratings] = await Promise.all([this.api.locations(), this.api.ratings()]);
-      const places = new Map(locations.flatMap((l) => l.spots.map((s) => [s.id, `${s.name}, ${l.name}`] as const)));
-      this.entries.set(ratings.map((rating) => ({ rating, place: places.get(rating.spotId) ?? '' })));
+      this.places.set(new Map(locations.flatMap((l) => l.spots.map((s) => [s.id, `${s.name}, ${l.name}`] as const))));
+      this.ratings.set(ratings);
     } catch (err: unknown) {
       this.error.set(errorText(err));
     }

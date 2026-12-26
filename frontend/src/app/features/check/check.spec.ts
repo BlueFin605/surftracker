@@ -39,7 +39,7 @@ describe('forecast model', () => {
   });
 
   it('scores each hour shown for each spot, from ratings where there are similar ones', () => {
-    const [north, south] = spotRows([{ ...aSpot(), ratings: [rated] }, { ...aSpot({ id: 's2', name: 'South end' }), ratings: [] }], [aDay(today)], DAY_HOURS, DEFAULT_PROFILE);
+    const [north, south] = spotRows([{ ...aSpot(), ratings: [rated], crewRatings: [] }, { ...aSpot({ id: 's2', name: 'South end' }), ratings: [], crewRatings: [] }], [aDay(today)], DAY_HOURS, DEFAULT_PROFILE);
     expect(north.days[0][0]).toEqual({ source: 'ratings', score: 5, best: true });
     expect(north.days[0][7]).toMatchObject({ source: 'forecast', best: false });
     expect(south.days[0].findIndex((c) => c.best)).toBe(7); // 13:00, when the swell is up.
@@ -47,12 +47,12 @@ describe('forecast model', () => {
 
   it("finds the day's best in any daylight hour, not only those in the week view", () => {
     expect(WEEK_HOURS).not.toContain(13);
-    const found = bestOfDay(aDay(today), [{ ...aSpot(), ratings: [] }], DEFAULT_PROFILE);
+    const found = bestOfDay(aDay(today), [{ ...aSpot(), ratings: [], crewRatings: [] }], DEFAULT_PROFILE);
     expect(found).toMatchObject({ spotName: 'North end', hour: 13 });
     expect(found?.score).toBeGreaterThan(4);
     // Half a metre suits a learner better than the bigger swell at 13:00.
-    expect(bestOfDay(aDay(today), [{ ...aSpot(), ratings: [] }], { minSwellM: 0.5, maxSwellM: 1 })?.hour).toBe(6);
-    expect(bestOfDay(aDay(today, { hours: [] }), [{ ...aSpot(), ratings: [] }], DEFAULT_PROFILE)).toBeUndefined();
+    expect(bestOfDay(aDay(today), [{ ...aSpot(), ratings: [], crewRatings: [] }], { minSwellM: 0.5, maxSwellM: 1 })?.hour).toBe(6);
+    expect(bestOfDay(aDay(today, { hours: [] }), [{ ...aSpot(), ratings: [], crewRatings: [] }], DEFAULT_PROFILE)).toBeUndefined();
     expect(bestOfDay(aDay(today), [], DEFAULT_PROFILE)).toBeUndefined();
   });
 
@@ -79,7 +79,7 @@ describe('Check (FR6)', () => {
       Promise.resolve({
         location: aLocation(),
         days: Array.from({ length: 7 }, (_, i) => day(addDays(from, i))),
-        spots: [{ ...aSpot(), ratings: [bigDay, rated] }],
+        spots: [{ ...aSpot(), ratings: [bigDay, rated], crewRatings: [] }],
         profile: DEFAULT_PROFILE,
         ...over,
       }),
@@ -103,7 +103,7 @@ describe('Check (FR6)', () => {
   });
 
   it('scores for the swell the person prefers, and says so', async () => {
-    const spots = [{ ...aSpot(), ratings: [] }];
+    const spots = [{ ...aSpot(), ratings: [], crewRatings: [] }];
     const page = await open(`/check?locationId=l1&date=${today}&view=day`, forecastOf({ spots, profile: { minSwellM: 0.5, maxSwellM: 0.9 } }));
     expect(page.all('score')[0].textContent).toBe('5');
     expect(page.all('score')[7].textContent).not.toBe('5'); // 13:00, when the swell is up.
@@ -191,6 +191,27 @@ describe('Check (FR6)', () => {
     expect(page.get('lookup-message').textContent).toContain('further ahead than the swell forecast reaches');
     expect(page.all('past-rating')).toHaveLength(2);
     expect(page.get('wind-caption').textContent).toContain('not available');
+  });
+
+  it("adds the crew's ratings by name, which never count in the scores, and hides a person when asked", async () => {
+    localStorage.clear();
+    const sams = { ...aRating({ id: 'r3', at: '2026-12-22T00:00:00.000Z', lookedUp: { swellHeightM: 0.5 }, breaking: 1 }), by: { id: 'm2', name: 'Sam' } };
+    const url = `/check?locationId=l1&date=${today}&hour=12&view=day`;
+    const scores = async (crewRatings: (typeof sams)[]) => {
+      const page = await open(url, forecastOf({ spots: [{ ...aSpot(), ratings: [bigDay, rated], crewRatings }] }));
+      return { page, shown: page.all('score').map((s) => s.textContent) };
+    };
+    const alone = await scores([]);
+    expect(alone.page.all('who')).toHaveLength(0);
+    expect(alone.page.all('person')).toHaveLength(0);
+    TestBed.resetTestingModule();
+    const { page, shown } = await scores([sams]);
+    expect(shown).toEqual(alone.shown);
+    const people = () => page.all('past-rating').map((r) => r.querySelector('[data-testid="who"]')?.textContent);
+    expect(people()).toEqual(['Sam', 'You', 'You']);
+    page.all('person')[1].click();
+    await page.settle();
+    expect(people()).toEqual(['You', 'You']);
   });
 
   it('says when the date is cleared, and stays where it was', async () => {

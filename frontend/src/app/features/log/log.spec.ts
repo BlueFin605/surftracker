@@ -190,6 +190,36 @@ describe("the surf's day", () => {
   });
 });
 
+describe("a crew member's rating", () => {
+  const sams = { ...aRating({ id: 'r2', at: '2026-12-20T20:30:00.000Z', size: 9, note: 'Too big' }), by: { id: 'm2', name: 'Sam' } };
+  const both = () => jest.fn().mockResolvedValue([sams, aRating({ at })]);
+  beforeEach(() => localStorage.clear());
+
+  it('is named in the log, and can be hidden', async () => {
+    const page = await open('/log', { ratings: both() });
+    expect(page.all('who').map((el) => el.textContent)).toEqual(['Sam', 'You']);
+    const [you, sam] = page.all('person');
+    expect([you.textContent, sam.textContent, sam.getAttribute('aria-pressed')]).toEqual(['You', 'Sam', 'true']);
+    sam.click();
+    await page.settle();
+    expect(page.all('who').map((el) => el.textContent)).toEqual(['You']);
+    expect(sam.getAttribute('aria-pressed')).toBe('false');
+    you.click();
+    await page.settle();
+    expect(page.text()).toContain('Everyone is hidden');
+  });
+
+  it('can be read with its day, and not changed', async () => {
+    const page = await open('/log/r2', { ratings: both() });
+    for (const text of ['Sam', 'North end, Omaha', 'Size 9', 'Too big']) expect(page.get('shared-rating').textContent).toContain(text);
+    expect(page.api.ratingDay).toHaveBeenCalledWith('r2');
+    expect(page.get('marked-time').textContent).toBe('Surf 09:30');
+    expect(page.all('save-rating')).toHaveLength(0);
+    expect(page.all('delete-rating')).toHaveLength(0);
+    expect(page.api.conditions).not.toHaveBeenCalled();
+  });
+});
+
 describe('the log', () => {
   it('shows each rating with its place, scores and corrected conditions', async () => {
     const page = await open('/log', { ratings: jest.fn().mockResolvedValue([aRating({ corrections: { swellHeightM: 1.2 }, note: 'Glassy' })]) });

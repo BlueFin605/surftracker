@@ -1,0 +1,37 @@
+{
+    "id": "f3baf774-1f85-4d9d-b496-c7984eaf6a52",
+    "name": "46 end the crew",
+    "verb": "delete",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew/members/{{memberId}}",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "None",
+        "httpCode": 204
+    }
+}

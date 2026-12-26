@@ -8,12 +8,17 @@
  *   rating            pk=USER#{sub}         sk=RATING#{ratingId}
  *   rating's day      pk=USER#{sub}         sk=RATINGDAY#{ratingId}
  *   profile           pk=USER#{sub}         sk=PROFILE
+ *   membership        pk=USER#{sub}         sk=CREW                (which crew they are in)
+ *   crew              pk=CREW#{crewId}      sk=CREW                (members, invites, version)
+ *   crew's location   pk=CREW#{crewId}      sk=LOC#{locationId}
+ *   crew's spot       pk=CREW#{crewId}      sk=SPOT#{spotId}
  *   conditions cache  pk=COND#{lat},{lon}   sk=DAY#{yyyy-mm-dd}    (ttl)
  *   lookup counter    pk=GLOBAL|USER#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl)
  * The key builders put every personal record in its owner's partition, so another person's id is simply not found.
+ * Which other partitions a person may read is decided in `crew.ts`, from their membership only.
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
 export interface Key {
   pk: string;
@@ -29,16 +34,25 @@ export class ConditionFailedError extends Error {
   }
 }
 
+/** What must hold for a write to happen: there is no such item yet, there is one, or there is one with these values. */
+export type Condition = 'new' | 'exists' | Record<string, string | number>;
+
+/** One step of a transaction. */
+export type Write = ({ put: Item } | { remove: Key }) & { onlyIf: Condition };
+
+/** Reads see every write that finished before them, so someone who has left a crew sees nothing more of it. */
 export interface Db {
   getItem(pk: string, sk: string): Promise<Item | undefined>;
-  /** Create or replace an item. With `mustExist`, throws `ConditionFailedError` when there is nothing to replace. */
-  putItem(item: Item, options?: { mustExist?: boolean }): Promise<void>;
+  /** Create or replace an item. Throws `ConditionFailedError` when a condition is given and does not hold. */
+  putItem(item: Item, onlyIf?: Condition): Promise<void>;
   /** Remove an item (no error when it is already gone). */
   deleteItem(pk: string, sk: string): Promise<void>;
   /** Every item in a partition whose sk starts with `skPrefix`, in sk order. */
   queryItems(pk: string, skPrefix: string): Promise<Item[]>;
   /** Atomically add `by` to the item's `count` (creating it), set `ttl` (epoch seconds) and return the new count. */
   addToCounter(pk: string, sk: string, by: number, ttl: number): Promise<number>;
+  /** All of the writes or none of them. Throws `ConditionFailedError` when one of the conditions does not hold. */
+  transact(writes: readonly Write[]): Promise<void>;
 }
 
 export const LOCATION_PREFIX = 'LOC#';
@@ -46,8 +60,12 @@ export const SPOT_PREFIX = 'SPOT#';
 export const RATING_PREFIX = 'RATING#';
 
 export const userPk = (sub: string): string => `USER#${sub}`;
-export const locationKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${LOCATION_PREFIX}${id}` });
-export const spotKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${SPOT_PREFIX}${id}` });
+export const crewPk = (crewId: string): string => `CREW#${crewId}`;
+/** Places belong to a person or to a crew, so their keys take the partition. */
+export const locationKey = (pk: string, id: string): Key => ({ pk, sk: `${LOCATION_PREFIX}${id}` });
+export const spotKey = (pk: string, id: string): Key => ({ pk, sk: `${SPOT_PREFIX}${id}` });
+export const crewKey = (crewId: string): Key => ({ pk: crewPk(crewId), sk: 'CREW' });
+export const membershipKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'CREW' });
 export const ratingKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${RATING_PREFIX}${id}` });
 /** Outside RATING_PREFIX, so listing ratings does not read their days. */
 export const ratingDayKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `RATINGDAY#${id}` });
@@ -67,23 +85,41 @@ export const usageKey = (sub: string | undefined, utcDate: string): Key => ({
   sk: `USAGE#${utcDate}`,
 });
 
+function toExpression(onlyIf: Condition) {
+  if (typeof onlyIf === 'string') return { ConditionExpression: onlyIf === 'new' ? 'attribute_not_exists(pk)' : 'attribute_exists(pk)' };
+  const fields = Object.entries(onlyIf);
+  return {
+    ConditionExpression: fields.map(([name]) => `#${name} = :${name}`).join(' AND '),
+    ExpressionAttributeNames: Object.fromEntries(fields.map(([name]) => [`#${name}`, name])),
+    ExpressionAttributeValues: Object.fromEntries(fields.map(([name, value]) => [`:${name}`, value])),
+  };
+}
+
+function toTransactItem(tableName: string, write: Write) {
+  const condition = toExpression(write.onlyIf);
+  return 'put' in write
+    ? { Put: { TableName: tableName, Item: write.put, ...condition } }
+    : { Delete: { TableName: tableName, Key: write.remove, ...condition } };
+}
+
+/** True when a condition did not hold, or another write to the same item was under way. */
+function isClash(err: unknown): boolean {
+  if (!(err instanceof Error) || err.name !== 'TransactionCanceledException') return false;
+  const reasons = (err as { CancellationReasons?: { Code?: string }[] }).CancellationReasons ?? [];
+  return reasons.some((r) => r.Code === 'ConditionalCheckFailed' || r.Code === 'TransactionConflict');
+}
+
 /** DynamoDB-backed `Db`. The SDK itself honours `AWS_ENDPOINT_URL` for local development. */
 export function createDynamoDb(tableName = process.env.TABLE_NAME ?? '', client?: DynamoDBDocumentClient): Db {
   const doc = client ?? DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
   return {
     async getItem(pk, sk) {
-      const res = await doc.send(new GetCommand({ TableName: tableName, Key: { pk, sk } }));
+      const res = await doc.send(new GetCommand({ TableName: tableName, Key: { pk, sk }, ConsistentRead: true }));
       return res.Item as Item | undefined;
     },
-    async putItem(item, options) {
+    async putItem(item, onlyIf) {
       try {
-        await doc.send(
-          new PutCommand({
-            TableName: tableName,
-            Item: item,
-            ...(options?.mustExist ? { ConditionExpression: 'attribute_exists(pk)' } : {}),
-          }),
-        );
+        await doc.send(new PutCommand({ TableName: tableName, Item: item, ...(onlyIf && toExpression(onlyIf)) }));
       } catch (err) {
         if (err instanceof Error && err.name === 'ConditionalCheckFailedException') throw new ConditionFailedError();
         throw err;
@@ -102,6 +138,7 @@ export function createDynamoDb(tableName = process.env.TABLE_NAME ?? '', client?
             KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
             ExpressionAttributeValues: { ':pk': pk, ':prefix': skPrefix },
             ExclusiveStartKey: start,
+            ConsistentRead: true,
           }),
         );
         items.push(...((res.Items ?? []) as Item[]));
@@ -123,6 +160,14 @@ export function createDynamoDb(tableName = process.env.TABLE_NAME ?? '', client?
       const count: unknown = res.Attributes?.count;
       if (typeof count !== 'number') throw new Error('counter update returned no count');
       return count;
+    },
+    async transact(writes) {
+      try {
+        await doc.send(new TransactWriteCommand({ TransactItems: writes.map((write) => toTransactItem(tableName, write)) }));
+      } catch (err) {
+        if (isClash(err)) throw new ConditionFailedError();
+        throw err;
+      }
     },
   };
 }

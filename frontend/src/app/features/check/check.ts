@@ -3,22 +3,26 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { parseDate, similarFirst, type LocationForecast, type LocationWithSpots } from '@surftracker/surf-core';
-import { ApiClient, errorText } from '../../core/api/api-client';
+import { newestFirst, parseDate, similarFirst, type LocationForecast, type LocationWithSpots } from '@surftracker/surf-core';
+import { ApiClient, errorText, type ListedRating } from '../../core/api/api-client';
 import { ConditionsView } from '../../shared/conditions-view';
 import { DataCredit } from '../../shared/data-credit';
 import { ForecastChart } from '../../shared/forecast-chart/forecast-chart';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
+import { HiddenPeople, PeopleFilter, isShared } from '../../shared/people-filter';
 import { RatingCard } from '../../shared/rating-card';
 import { ScoreNote } from '../../shared/score-note';
 import { SiteLinks } from '../../shared/site-links';
 import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour, shortDate, weekStart, type Moment } from '../../shared/forecast-chart/forecast-model';
 
-/** A location's forecast through a week, or through one day with past ratings from similar conditions first (FR6). */
+/**
+ * A location's forecast through a week, or through one day with past ratings from similar conditions first (FR6).
+ * In a crew those are everyone's, but the scores come only from the person's own.
+ */
 @Component({
   selector: 'app-check',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ForecastChart, RatingCard, ScoreNote, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ForecastChart, PeopleFilter, RatingCard, ScoreNote, SiteLinks],
   template: `
     <h1>Check a location</h1>
     @if (locations(); as list) {
@@ -83,26 +87,27 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
           <h2>At {{ time(shown().hour) }}</h2>
           <app-conditions [conditions]="conditions()" />
         }
+        <app-people-filter [ratings]="pastRatings()" />
         @for (spot of ratedSpots(); track spot.id) {
           <section class="card" data-testid="spot-ratings">
             <h2>{{ spot.name }}</h2>
-            <h3>Your past ratings</h3>
+            <h3>Past ratings</h3>
             <ul class="plain-list">
-              @for (rating of spot.ratings; track rating.id) {
+              @for (rating of spot.past; track rating.id) {
                 <li class="past" data-testid="past-rating">
                   @if (rating.similar) {
                     <strong class="similar">Similar conditions</strong>
                   }
-                  <app-rating-card [rating]="rating" />
+                  <app-rating-card [rating]="rating" [named]="shared()" />
                 </li>
               } @empty {
-                <li class="muted">None yet for this spot.</li>
+                <li class="muted">None to show for this spot.</li>
               }
             </ul>
           </section>
         }
       } @else {
-        <p class="muted">Tap a day's heading for every hour and your past ratings.</p>
+        <p class="muted">Tap a day's heading for every hour and past ratings.</p>
       }
     }
     @if (error(); as message) {
@@ -158,6 +163,7 @@ export class Check {
 
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
+  private readonly hidden = inject(HiddenPeople);
   protected readonly locations = signal<LocationWithSpots[] | null>(null);
   protected readonly forecast = signal<LocationForecast | null>(null);
   protected readonly loading = signal(false);
@@ -202,7 +208,13 @@ export class Check {
   });
   protected readonly conditions = computed(() => conditionsAt(this.day(), this.shown().hour));
   protected readonly hasConditions = computed(() => Object.keys(this.conditions()).length > 0);
-  protected readonly ratedSpots = computed(() => (this.forecast()?.spots ?? []).map((s) => ({ ...s, ratings: similarFirst(s.ratings, this.conditions()) })));
+  /** Everyone's at this location, newest first. */
+  protected readonly pastRatings = computed<ListedRating[]>(() => (this.forecast()?.spots ?? []).flatMap((s) => [...s.ratings, ...s.crewRatings]).sort(newestFirst));
+  protected readonly shared = computed(() => isShared(this.pastRatings()));
+  protected readonly ratedSpots = computed(() => {
+    const shown = this.hidden.shown(this.pastRatings());
+    return (this.forecast()?.spots ?? []).map(({ id, name }) => ({ id, name, past: similarFirst(shown.filter((r) => r.spotId === id), this.conditions()) }));
+  });
 
   /** Why some or all of the days shown have no swell. */
   protected readonly message = computed(() => {

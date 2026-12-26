@@ -15,7 +15,7 @@ import { DataCredit } from '../../shared/data-credit';
       <li>Rate the size of each surf and how it was breaking. The swell, wind and tide are filled in for you, and you can correct them.</li>
       <li>Pick a date and see which of your spots look best, based on how you rated them in similar conditions.</li>
     </ul>
-    <p>Only you can see what you log.</p>
+    <p>Only you can see what you log, unless you share it with a crew: a group of friends who see each other's surfs.</p>
     <a mat-flat-button routerLink="/signin" data-testid="landing-sign-in">Sign in or sign up</a>
     <app-data-credit />
   `,

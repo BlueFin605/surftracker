@@ -6,14 +6,14 @@
 import { PROFILE_FIELDS, mergePatch, parseProfile } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { patchBody, route, valueOf, type Route } from '../router';
-import { createStore } from '../store';
+import { personRecords } from '../store';
 
 export function profileRoutes({ db }: ApiDeps): Route[] {
   return [
-    route('GET', '/profile', async ({ sub }) => ({ status: 200, body: await createStore(db(), sub).profile() })),
+    route('GET', '/profile', async ({ sub }) => ({ status: 200, body: await personRecords(db(), sub).profile() })),
 
     route('PATCH', '/profile', async ({ sub, body }) => {
-      const store = createStore(db(), sub);
+      const store = personRecords(db(), sub);
       const profile = valueOf(parseProfile(mergePatch(await store.profile(), patchBody(body), PROFILE_FIELDS)));
       await store.saveProfile(profile);
       return { status: 200, body: profile };

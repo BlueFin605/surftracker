@@ -18,8 +18,8 @@ function fakeClient(replies: unknown[]) {
 
 describe('key builders', () => {
   it('put every record under its owner (FR1.2)', () => {
-    expect(locationKey('u1', 'a')).toEqual({ pk: 'USER#u1', sk: 'LOC#a' });
-    expect(spotKey('u1', 'b')).toEqual({ pk: 'USER#u1', sk: 'SPOT#b' });
+    expect(locationKey(userPk('u1'), 'a')).toEqual({ pk: 'USER#u1', sk: 'LOC#a' });
+    expect(spotKey(userPk('u1'), 'b')).toEqual({ pk: 'USER#u1', sk: 'SPOT#b' });
     expect(ratingKey('u1', 'c')).toEqual({ pk: 'USER#u1', sk: 'RATING#c' });
   });
 
@@ -37,10 +37,10 @@ describe('key builders', () => {
 describe('in-memory Db', () => {
   it('returns only the asked-for partition and prefix, as copies', async () => {
     const db: Db = createMemoryDb();
-    await db.putItem({ ...locationKey('u1', 'b'), name: 'B' });
-    await db.putItem({ ...locationKey('u1', 'a'), name: 'A', note: undefined });
-    await db.putItem({ ...spotKey('u1', 's'), name: 'S' });
-    await db.putItem({ ...locationKey('u2', 'z'), name: 'Z' });
+    await db.putItem({ ...locationKey(userPk('u1'), 'b'), name: 'B' });
+    await db.putItem({ ...locationKey(userPk('u1'), 'a'), name: 'A', note: undefined });
+    await db.putItem({ ...spotKey(userPk('u1'), 's'), name: 'S' });
+    await db.putItem({ ...locationKey(userPk('u2'), 'z'), name: 'Z' });
     const found = await db.queryItems(userPk('u1'), 'LOC#');
     expect(found).toEqual([
       { pk: 'USER#u1', sk: 'LOC#a', name: 'A' },
@@ -52,7 +52,7 @@ describe('in-memory Db', () => {
 
   it('refuses to replace an item that has gone', async () => {
     const db = createMemoryDb();
-    await expect(db.putItem({ ...ratingKey('u1', 'r') }, { mustExist: true })).rejects.toBeInstanceOf(ConditionFailedError);
+    await expect(db.putItem({ ...ratingKey('u1', 'r') }, 'exists')).rejects.toBeInstanceOf(ConditionFailedError);
   });
 
   it('adds to a counter', async () => {
@@ -76,7 +76,7 @@ describe('DynamoDB Db', () => {
     const failed = Object.assign(new Error('x'), { name: 'ConditionalCheckFailedException' });
     const { client, sent } = fakeClient([failed, new Error('throttled')]);
     const db = createDynamoDb('t', client);
-    await expect(db.putItem({ pk: 'a', sk: 'b' }, { mustExist: true })).rejects.toBeInstanceOf(ConditionFailedError);
+    await expect(db.putItem({ pk: 'a', sk: 'b' }, 'exists')).rejects.toBeInstanceOf(ConditionFailedError);
     await expect(db.putItem({ pk: 'a', sk: 'b' })).rejects.toThrow('throttled');
     expect(sent[0]).toMatchObject({ name: PutCommand.name, input: { ConditionExpression: 'attribute_exists(pk)' } });
     expect(sent[1]!.input.ConditionExpression).toBeUndefined();
@@ -89,5 +89,68 @@ describe('DynamoDB Db', () => {
     expect(sent[0]).toMatchObject({ name: UpdateCommand.name, input: { ExpressionAttributeValues: { ':by': 2, ':ttl': 99 } } });
     expect(await db.getItem('a', 'b')).toEqual({ pk: 'a', sk: 'b' });
     expect(sent[1]!.name).toBe(GetCommand.name);
+  });
+});
+
+describe('transactions', () => {
+  const cancelled = (...codes: string[]) =>
+    Object.assign(new Error('cancelled'), { name: 'TransactionCanceledException', CancellationReasons: codes.map((Code) => ({ Code })) });
+  const crew = { pk: 'CREW#c', sk: 'CREW', version: 2 };
+  const membership = { pk: 'USER#u1', sk: 'CREW' };
+
+  it('ask DynamoDB to write everything only if every condition holds', async () => {
+    const { client, sent } = fakeClient([]);
+    await createDynamoDb('t', client).transact([
+      { put: crew, onlyIf: { version: 1 } },
+      { remove: membership, onlyIf: 'exists' },
+    ]);
+    const isVersion = { ConditionExpression: '#version = :version', ExpressionAttributeNames: { '#version': 'version' }, ExpressionAttributeValues: { ':version': 1 } };
+    expect(sent[0]).toEqual({
+      name: 'TransactWriteCommand',
+      input: {
+        TransactItems: [
+          { Put: { TableName: 't', Item: crew, ...isVersion } },
+          { Delete: { TableName: 't', Key: membership, ConditionExpression: 'attribute_exists(pk)' } },
+        ],
+      },
+    });
+  });
+
+  it('tell a clash from any other failure', async () => {
+    const { client } = fakeClient([cancelled('None', 'ConditionalCheckFailed'), cancelled('TransactionConflict'), cancelled('ValidationError')]);
+    const db = createDynamoDb('t', client);
+    const write = () => db.transact([{ put: crew, onlyIf: 'new' }]);
+    await expect(write()).rejects.toBeInstanceOf(ConditionFailedError);
+    await expect(write()).rejects.toBeInstanceOf(ConditionFailedError);
+    await expect(write()).rejects.toThrow('cancelled');
+  });
+
+  it('and single writes can depend on the values that are there', async () => {
+    const { client, sent } = fakeClient([]);
+    await createDynamoDb('t', client).putItem(crew, { spotId: 's', locationId: 'l' });
+    expect(sent[0]!.input).toMatchObject({
+      ConditionExpression: '#spotId = :spotId AND #locationId = :locationId',
+      ExpressionAttributeNames: { '#spotId': 'spotId', '#locationId': 'locationId' },
+      ExpressionAttributeValues: { ':spotId': 's', ':locationId': 'l' },
+    });
+    const db = createMemoryDb();
+    await db.putItem({ ...crew, spotId: 's' });
+    await expect(db.putItem(crew, { spotId: 'other' })).rejects.toBeInstanceOf(ConditionFailedError);
+    await db.putItem(crew, { spotId: 's' });
+    expect([...db.items.values()]).toEqual([crew]);
+  });
+
+  it('write nothing in memory either when one condition fails', async () => {
+    const db = createMemoryDb();
+    await db.putItem(crew);
+    const swap = (version: number) =>
+      db.transact([
+        { put: membership, onlyIf: 'new' },
+        { remove: crew, onlyIf: { version } },
+      ]);
+    await expect(swap(1)).rejects.toBeInstanceOf(ConditionFailedError);
+    expect([...db.items.values()]).toEqual([crew]);
+    await swap(2);
+    expect([...db.items.values()]).toEqual([membership]);
   });
 });

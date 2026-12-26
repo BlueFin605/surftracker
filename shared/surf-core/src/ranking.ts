@@ -110,3 +110,7 @@ export function sourceLabel({ source, ratingCount }: Pick<SpotScore, 'source' | 
   if (source === 'ratings') return `from your ratings (${ratingCount})`;
   return source === 'forecast' ? 'from the forecast' : 'no forecast';
 }
+
+/** The order of a list of surfs. */
+export const newestFirst = (a: Pick<Rating, 'at' | 'createdAt'>, b: Pick<Rating, 'at' | 'createdAt'>): number =>
+  b.at.localeCompare(a.at) || b.createdAt.localeCompare(a.createdAt);

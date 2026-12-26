@@ -25,12 +25,34 @@ describe('ApiClient', () => {
   });
 });
 
+describe('the crew', () => {
+  it("merges everyone's ratings, newest first, and calls the crew routes", async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const api = TestBed.inject(ApiClient);
+    const server = TestBed.inject(HttpTestingController);
+    const matches = { locations: {}, spots: {} };
+    const replies = Promise.all([api.ratings(), api.crew(), api.joinCrew('abc-1', 'Sam', matches), api.leaveCrew('m1')]);
+    const rating = (id: string, day: number) => ({ id, at: `2026-12-0${day}T00:00:00.000Z`, createdAt: '2026-12-26T00:00:00.000Z' });
+    server.expectOne({ method: 'GET', url: `${API}/ratings` }).flush({ ratings: [rating('c', 3), rating('a', 1)], crewRatings: [rating('b', 2)] });
+    server.expectOne({ method: 'GET', url: `${API}/crew` }).flush({ crew: null });
+    const joined = server.expectOne({ method: 'POST', url: `${API}/crew/join` });
+    expect(joined.request.body).toEqual({ invite: 'abc-1', name: 'Sam', matches });
+    joined.flush({ crew: { members: [] } });
+    server.expectOne({ method: 'DELETE', url: `${API}/crew/members/m1` }).flush(null);
+    const [ratings, crew] = await replies;
+    expect(ratings.map((r) => r.id)).toEqual(['c', 'b', 'a']);
+    expect(crew).toBeNull();
+    server.verify();
+  });
+});
+
 describe('error text', () => {
   const failure = (status: number, error: unknown = null) => new HttpErrorResponse({ status, error });
 
   it("shows the server's own message for bad input, and plain words otherwise", () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(errorText(failure(400, { error: 'validation', field: 'at', message: 'The time cannot be in the future.' }))).toBe('The time cannot be in the future.');
+    expect(errorText(failure(409, { error: 'crew_full' }))).toBe('This crew is full.');
     expect(errorText(failure(0))).toContain('Could not reach');
     expect(log).not.toHaveBeenCalled();
     expect(errorText(failure(500, { error: 'internal' }))).toBe('Something went wrong. Please try again.');

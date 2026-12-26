@@ -1,0 +1,56 @@
+{
+    "id": "0cb6022a-6499-4acb-b7f9-4aee7f31d857",
+    "name": "29 other place",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "a6c147f7-64bc-4219-ba24-ad7df9439bbf"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"Omaha Beach\",\"lat\":-36.34,\"lon\":174.8}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "otherLocationId",
+            "from": "body",
+            "path": "$.id",
+            "id": "78fd6d86-90f6-46c2-8b08-23440a6616b4"
+        }
+    ]
+}

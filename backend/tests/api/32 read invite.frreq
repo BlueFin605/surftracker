@@ -1,0 +1,47 @@
+{
+    "id": "20555567-c114-4e74-8586-0d1dd857f8af",
+    "name": "32 read invite",
+    "verb": "get",
+    "protocol": "http",
+    "url": "{{baseUrl}}/crew/invites/{{invite}}",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "009e47a6-1833-471a-94ed-716f0bc2a73a"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 200,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"members\",\"nearby\"],\"properties\":{\"members\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"const\":\"Dean\"}},\"nearby\":{\"type\":\"array\",\"minItems\":1,\"maxItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"mine\",\"crew\"],\"properties\":{\"mine\":{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"const\":\"{{otherLocationId}}\"}}},\"crew\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"type\":\"object\",\"required\":[\"name\",\"spots\"],\"properties\":{\"name\":{\"type\":\"string\"},\"spots\":{\"type\":\"array\"}}}}}}}}}"
+        }
+    }
+}

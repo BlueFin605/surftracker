@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { environment } from '../../environments/environment';
 import { Auth } from './auth/auth';
 
-/** The round button at the top right: who is signed in, their preferences, signing out, and the version running. */
+/** The round button at the top right: who is signed in, their preferences and crew, signing out, and the version running. */
 @Component({
   selector: 'app-account-menu',
   imports: [MatMenuModule, RouterLink],
@@ -15,6 +15,7 @@ import { Auth } from './auth/auth';
     <mat-menu #menu="matMenu" xPosition="before">
       <p class="line" data-testid="menu-email">{{ auth.user()?.email }}</p>
       <a mat-menu-item routerLink="/profile" data-testid="nav-profile">Preferences</a>
+      <a mat-menu-item routerLink="/crew" data-testid="nav-crew">Crew</a>
       <button mat-menu-item type="button" data-testid="sign-out" (click)="signOut.emit()">Sign out</button>
       <p class="line" data-testid="menu-version">Version {{ version }}</p>
     </mat-menu>

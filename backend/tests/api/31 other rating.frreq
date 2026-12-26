@@ -1,0 +1,56 @@
+{
+    "id": "766f768a-16bc-45c9-8562-cdc3c77854be",
+    "name": "31 other rating",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/ratings",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "9afe1203-fa33-42d8-9a51-0206b816c1c5"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"spotId\":\"{{otherSpotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":9,\"breaking\":8,\"note\":\"Too big\"}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "otherRatingId",
+            "from": "body",
+            "path": "$.id",
+            "id": "b7bc2d39-04a4-4b8d-b2c0-89691c92a637"
+        }
+    ]
+}

@@ -4,7 +4,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
 import { BREAKING_SCALE, SIZE_SCALE, parseRating, type Conditions, type ConditionsResult, type ForecastDay, type LocationWithSpots, type LookupStatus, type Rating, type RatingInput } from '@surftracker/surf-core';
-import { ApiClient, errorText, type Patch } from '../../core/api/api-client';
+import { ApiClient, errorText, type ListedRating, type Patch } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { DataCredit } from '../../shared/data-credit';
 import { fromLocalInput, toLocalInput } from '../../shared/local-time';
@@ -12,11 +12,12 @@ import { SiteLinks } from '../../shared/site-links';
 import { ConditionsForm } from './conditions-form';
 import { LoggedDay } from './logged-day';
 import { ScalePicker } from './scale-picker';
+import { SharedRating } from './shared-rating';
 
-/** Logs a rating (`ratingId` is `new`) or changes one. */
+/** Logs a rating (`ratingId` is `new`) or changes one. A crew member's is only shown. */
 @Component({
   selector: 'app-rating-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, LoggedDay, ScalePicker, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, LoggedDay, ScalePicker, SharedRating, SiteLinks],
   templateUrl: './rating-page.html',
 })
 export class RatingPage {
@@ -28,6 +29,8 @@ export class RatingPage {
   private readonly router = inject(Router);
   private readonly confirm = inject(Confirm);
 
+  /** Someone else's rating, with its place. The form is then not used. */
+  protected readonly theirs = signal<{ rating: ListedRating; place: string } | null>(null);
   protected readonly isNew = computed(() => this.ratingId() === 'new');
   protected readonly locations = signal<LocationWithSpots[] | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -81,6 +84,7 @@ export class RatingPage {
   }
 
   private async load(id: string): Promise<void> {
+    this.theirs.set(null);
     try {
       const [locations, ratings] = await Promise.all([this.api.locations(), id === 'new' ? [] : this.api.ratings()]);
       if (id === 'new') {
@@ -91,6 +95,12 @@ export class RatingPage {
         const rating = ratings.find((r) => r.id === id);
         if (!rating) {
           this.error.set('This rating was not found. It may have been deleted.');
+          return;
+        }
+        if (rating.by) {
+          const location = locations.find((l) => l.id === rating.locationId);
+          const spot = location?.spots.find((s) => s.id === rating.spotId);
+          this.theirs.set({ rating, place: [spot?.name, location?.name].filter(Boolean).join(', ') });
           return;
         }
         this.show(rating);

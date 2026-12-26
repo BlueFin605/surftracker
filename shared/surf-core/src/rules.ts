@@ -1,10 +1,12 @@
 import { MAX_SCALE } from './surf-scales';
+import type { PlaceMatches } from './crew';
 import type { Conditions, LocationInput, Profile, RatingInput, SpotInput, TideStage } from './types';
 
 /** Outcome of checking untrusted input. A refusal names the field and says what is wrong in plain words. */
 export type Checked<T> = { ok: true; value: T } | { ok: false; field: string; message: string };
 
 export const MAX_NAME = 80;
+export const MAX_CREW_NAME = 30;
 export const MAX_NOTE = 1000;
 export const MAX_SITE_RATING = 40;
 export const MAX_URL = 500;
@@ -189,6 +191,23 @@ export const parseProfile = (input: unknown): Checked<Profile> =>
     const maxSwellM = numberBetween(o.maxSwellM, 'maxSwellM', 'The biggest swell', min, max);
     if (maxSwellM < minSwellM) throw new Refused('maxSwellM', 'The biggest swell cannot be less than the smallest.');
     return { minSwellM, maxSwellM };
+  });
+
+/** The name the rest of the crew sees. */
+export const parseCrewName = (input: unknown): Checked<string> => check(() => text((body(input) as { name?: unknown }).name, 'name', 'Your name', MAX_CREW_NAME));
+
+function idMap(input: unknown, field: string): Record<string, string> {
+  if (isBlank(input)) return {};
+  const entries = Object.entries(object(input, field, 'Say which places are the same as an object.'));
+  if (!entries.every(([, id]) => typeof id === 'string')) throw new Refused(field, 'Say which places are the same by id.');
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
+export const parsePlaceMatches = (input: unknown): Checked<PlaceMatches> =>
+  check(() => {
+    if (isBlank(input)) return { locations: {}, spots: {} };
+    const given = object(input, 'matches', 'Say which places are the same as an object.') as { locations?: unknown; spots?: unknown };
+    return { locations: idMap(given.locations, 'matches.locations'), spots: idMap(given.spots, 'matches.spots') };
   });
 
 /** Checks a rating against the given clock. Looked-up conditions or an owner in the input are ignored. */

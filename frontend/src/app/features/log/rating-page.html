@@ -1,7 +1,9 @@
 <p><a routerLink="/log">Back to the log</a></p>
-<h1>{{ isNew() ? 'Log a surf' : 'Change rating' }}</h1>
+<h1>{{ isNew() ? 'Log a surf' : theirs() ? 'Surf' : 'Change rating' }}</h1>
 
-@if (locations() && withSpots().length === 0) {
+@if (theirs(); as shown) {
+  <app-shared-rating [rating]="shown.rating" [place]="shown.place" />
+} @else if (locations() && withSpots().length === 0) {
   <p class="notice">Add a location and a spot first. <a routerLink="/places">Go to Places</a></p>
 } @else if (locations()) {
   <form novalidate (submit)="save($event, false)">

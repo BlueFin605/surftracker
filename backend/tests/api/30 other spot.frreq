@@ -1,0 +1,56 @@
+{
+    "id": "8393b2c3-b588-40ac-a50d-0f5d3830c600",
+    "name": "30 other spot",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/locations/{{otherLocationId}}/spots",
+    "headers": [
+        {
+            "key": "Authorization",
+            "value": "{{otherAuthHeader}}",
+            "active": true,
+            "id": "e6c99bee-df9f-47cd-a59f-2f0a88ef0157"
+        }
+    ],
+    "parameters": [],
+    "body": {
+        "contentType": "application/json",
+        "body": "{\"name\":\"The bar\",\"lat\":-36.34,\"lon\":174.8}"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [],
+    "validation": {
+        "type": "Body",
+        "headers": [],
+        "body": "JsonSchema",
+        "httpCode": 201,
+        "jsonSchema": {
+            "schema": "{\"type\":\"object\",\"required\":[\"id\"],\"properties\":{\"id\":{\"type\":\"string\",\"minLength\":1}}}"
+        }
+    },
+    "capture": [
+        {
+            "variable": "otherSpotId",
+            "from": "body",
+            "path": "$.id",
+            "id": "67509299-5c32-4ab4-86fb-9b4d12d980fd"
+        }
+    ]
+}
