@@ -55,6 +55,17 @@ describe('Setup', () => {
     warn.mockRestore();
   });
 
+  it("lets the app open when the device's storage cannot be read", async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const read = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const needed = await start(jest.fn()).isNeeded();
+    read.mockRestore();
+    expect(needed).toBe(false);
+    warn.mockRestore();
+  });
+
   it.each([
     [false, '/log', '/welcome'],
     [false, '/welcome', '/welcome'],

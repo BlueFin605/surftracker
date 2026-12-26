@@ -16,8 +16,8 @@ export class Setup {
   async isNeeded(): Promise<boolean> {
     await this.auth.whenReady(); // Guards run side by side, so this can come before the sign-in check is done.
     if (!this.auth.isAuthenticated()) return false;
-    if (localStorage.getItem(STORAGE_KEY) === this.userId()) return false;
     try {
+      if (localStorage.getItem(STORAGE_KEY) === this.userId()) return false;
       if ((await this.api.profile()).isSaved === false) return true;
       this.finish();
     } catch (err: unknown) {
