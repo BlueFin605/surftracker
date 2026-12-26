@@ -75,6 +75,17 @@ describe('Profile', () => {
     expect(sites()).toEqual(['SwellMap', 'Windguru']);
   });
 
+  it('saves one thing at a time, as two saves at once could undo each other', async () => {
+    let finish = (): void => undefined;
+    const saveForecastSites = jest.fn((sites: string[]) => new Promise<string[]>((resolve) => (finish = () => resolve(sites))));
+    const page = await open({ profile: jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: ['Surfline'] }), saveForecastSites });
+    await page.click('remove-site-0');
+    expect(page.get<HTMLButtonElement>('save-profile').disabled).toBe(true);
+    finish();
+    await page.settle();
+    expect(page.get<HTMLButtonElement>('save-profile').disabled).toBe(false);
+  });
+
   it('refuses a forecast site already there, and keeps the list and the name when a save fails', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const saveForecastSites = jest.fn().mockRejectedValue(new Error('x'));

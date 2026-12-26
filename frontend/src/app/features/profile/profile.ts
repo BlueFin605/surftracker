@@ -46,7 +46,7 @@ import { typedNumber } from '../../shared/typed-number';
       <p role="alert" class="error">{{ message }}</p>
     }
     @if (ready()) {
-      <app-forecast-sites [(sites)]="forecastSites" />
+      <app-forecast-sites [(sites)]="forecastSites" [(busy)]="busy" />
     }
     <app-version />
   `,

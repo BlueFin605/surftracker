@@ -52,12 +52,13 @@ import { ApiClient, errorText } from '../../core/api/api-client';
 })
 export class ForecastSites {
   readonly sites = model.required<string[]>();
+  /** Shared with the rest of the page: two saves at once could undo each other. */
+  readonly busy = model(false);
 
   private readonly api = inject(ApiClient);
   protected readonly max = MAX_FORECAST_SITES;
   protected readonly maxName = MAX_SITE_NAME;
   protected readonly name = signal('');
-  protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
   protected async add(event: Event): Promise<void> {
