@@ -132,6 +132,13 @@ describe('Check (FR6)', () => {
     expect(forecast).toHaveBeenCalledTimes(1);
   });
 
+  it("opens each spot in Google Maps from its past ratings, at the spot's own pin", async () => {
+    const spots = [{ ...aSpot(), ratings: [rated], crewRatings: [] }, { ...aSpot({ id: 's2', name: 'South end', lat: -36.35, lon: 174.78 }), ratings: [], crewRatings: [] }];
+    const page = await open(`/check?locationId=l1&date=${today}&view=day`, forecastOf({ spots }));
+    const links = page.all('spot-ratings').map((box) => box.querySelector('[data-testid="open-in-maps"]')?.getAttribute('href')?.split('query=')[1]);
+    expect(links).toEqual(['-36.34%2C174.79', '-36.35%2C174.78']);
+  });
+
   it('moves through the hours with the keyboard, which changes the similar ratings', async () => {
     const page = await open(`/check?locationId=l1&date=${today}&hour=12&view=day`, forecastOf());
     const chart = page.get('forecast-chart');

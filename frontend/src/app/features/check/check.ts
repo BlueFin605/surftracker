@@ -10,6 +10,7 @@ import { DataCredit } from '../../shared/data-credit';
 import { ForecastChart } from '../../shared/forecast-chart/forecast-chart';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
+import { MapsLink } from '../../shared/maps-link';
 import { HiddenPeople, PeopleFilter, isShared } from '../../shared/people-filter';
 import { RatingCard } from '../../shared/rating-card';
 import { ScoreNote } from '../../shared/score-note';
@@ -22,7 +23,7 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
  */
 @Component({
   selector: 'app-check',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ForecastChart, PeopleFilter, RatingCard, ScoreNote, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ForecastChart, MapsLink, PeopleFilter, RatingCard, ScoreNote, SiteLinks],
   template: `
     <h1>Check a location</h1>
     @if (locations(); as list) {
@@ -91,6 +92,7 @@ import { DAY_HOURS, FORECAST_DAYS, WEEK_HOURS, clock, conditionsAt, nearestHour,
         @for (spot of ratedSpots(); track spot.id) {
           <section class="card" data-testid="spot-ratings">
             <h2>{{ spot.name }}</h2>
+            <app-maps-link [spot]="spot" />
             <h3>Past ratings</h3>
             <ul class="plain-list">
               @for (rating of spot.past; track rating.id) {
@@ -213,7 +215,7 @@ export class Check {
   protected readonly shared = computed(() => isShared(this.pastRatings()));
   protected readonly ratedSpots = computed(() => {
     const shown = this.hidden.shown(this.pastRatings());
-    return (this.forecast()?.spots ?? []).map(({ id, name }) => ({ id, name, past: similarFirst(shown.filter((r) => r.spotId === id), this.conditions()) }));
+    return (this.forecast()?.spots ?? []).map(({ id, name, lat, lon }) => ({ id, name, lat, lon, past: similarFirst(shown.filter((r) => r.spotId === id), this.conditions()) }));
   });
 
   /** Why some or all of the days shown have no swell. */

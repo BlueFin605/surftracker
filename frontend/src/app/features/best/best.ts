@@ -9,12 +9,13 @@ import { ConditionsView } from '../../shared/conditions-view';
 import { DataCredit } from '../../shared/data-credit';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
+import { MapsLink } from '../../shared/maps-link';
 import { ScoreNote } from '../../shared/score-note';
 
 /** The person's places for one date, best first. A place opens to show its spots, each with its best hour and where the score came from (FR7). */
 @Component({
   selector: 'app-best',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, ScoreNote],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, MapsLink, ScoreNote],
   template: `
     <h1>Best places</h1>
     <mat-form-field subscriptSizing="dynamic">
@@ -74,8 +75,13 @@ import { ScoreNote } from '../../shared/score-note';
                     @if (spot.best; as hour) {
                       <div>Best at {{ clock(hour.localHour) }}, local time</div>
                       <app-conditions [conditions]="hour.conditions" />
-                      <a routerLink="/check" [queryParams]="{ locationId: spot.locationId, date: date(), hour: hour.localHour, view: 'day' }" data-testid="best-check">See the whole day</a>
                     }
+                    <div class="actions links">
+                      @if (spot.best; as hour) {
+                        <a routerLink="/check" [queryParams]="{ locationId: spot.locationId, date: date(), hour: hour.localHour, view: 'day' }" data-testid="best-check">See the whole day</a>
+                      }
+                      <app-maps-link [spot]="spot" />
+                    </div>
                   </li>
                 }
               </ul>
@@ -122,6 +128,10 @@ import { ScoreNote } from '../../shared/score-note';
     .spot {
       padding: 12px 0 12px 24px;
       border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+    .links {
+      gap: 8px 24px;
+      margin-top: 4px;
     }
     .top {
       display: flex;

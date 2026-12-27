@@ -105,6 +105,8 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await expect(page.getByTestId('past-rating').first()).toContainText('Glassy');
   await expect(page.getByTestId('past-rating').last()).not.toContainText('Similar conditions');
 
+  await expect(page.getByTestId('spot-ratings').getByTestId('open-in-maps')).toHaveAttribute('href', /query=-36\.35%2C174\.78$/);
+
   await page.goBack();
   await expect(page.getByTestId('open-day')).toHaveCount(7);
 
@@ -116,6 +118,7 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await page.getByTestId('best-place').click();
   await expect(page.getByTestId('best-spot')).toContainText('North end');
   await expect(page.getByTestId('best-source')).toHaveText('From your ratings (1)');
+  await expect(page.getByTestId('best-spot').getByTestId('open-in-maps')).toHaveAttribute('href', /query=-36\.35%2C174\.78$/);
   await expectNoSidewaysScroll(page);
 
   await page.getByTestId('best-check').click();

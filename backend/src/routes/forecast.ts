@@ -60,6 +60,8 @@ export function forecastRoutes({ db, conditions, now }: ApiDeps): Route[] {
             return {
               spotId: spot.id,
               spotName: spot.name,
+              lat: spot.lat,
+              lon: spot.lon,
               locationId: location.id,
               locationName: location.name,
               status,
