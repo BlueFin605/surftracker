@@ -118,6 +118,8 @@ describe('ranked list and labels (FR7.1, FR7.5)', () => {
   const entry = (spotName: string, over: Partial<BestEntry>): BestEntry => ({
     spotId: spotName,
     spotName,
+    lat: -36.34,
+    lon: 174.79,
     locationId: 'l',
     locationName: 'Omaha',
     status: 'ok',

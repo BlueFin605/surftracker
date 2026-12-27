@@ -13,6 +13,8 @@ describe('Best (FR7)', () => {
   const entry = (over: Partial<BestEntry>): BestEntry => ({
     spotId: 's1',
     spotName: 'North end',
+    lat: -36.34,
+    lon: 174.79,
     locationId: 'l1',
     locationName: 'Omaha',
     status: 'ok',
@@ -61,6 +63,13 @@ describe('Best (FR7)', () => {
     expect(best).toHaveBeenLastCalledWith(addDays(today, 1));
     await page.click('best-check');
     expect(TestBed.inject(Router).url).toBe(`/check?locationId=l1&date=${addDays(today, 1)}&hour=9&view=day`);
+  });
+
+  it('opens each spot in Google Maps, even with no conditions to show', async () => {
+    const entries = [entry({ source: 'forecast', score: 4, best: hour }), entry({ spotId: 's2', lat: -36.35, lon: 174.78, status: 'unavailable' })];
+    const page = await open('/best', { best: jest.fn().mockResolvedValue({ date: '', profile: DEFAULT_PROFILE, entries }) });
+    expect(page.all('best-check')).toHaveLength(1);
+    expect(page.all('open-in-maps').map((a) => a.getAttribute('href')?.split('query=')[1])).toEqual(['-36.34%2C174.79', '-36.35%2C174.78']);
   });
 
   it('says on the place itself when its conditions could not be looked up', async () => {

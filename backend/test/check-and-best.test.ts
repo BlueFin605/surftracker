@@ -72,7 +72,7 @@ describe('GET /best (FR7)', () => {
     const best = body as BestPlaces;
     expect(best.date).toBe('2026-12-27');
     expect(best.entries).toMatchObject([
-      { spotId: south.id, spotName: 'South end', locationName: 'Omaha', source: 'ratings', ratingCount: 2, score: 4.5 },
+      { spotId: south.id, spotName: 'South end', lat: south.lat, lon: south.lon, locationName: 'Omaha', source: 'ratings', ratingCount: 2, score: 4.5 },
       { spotId: north.id, source: 'forecast', ratingCount: 0, score: expect.closeTo(2.25, 2) as number },
     ]);
     // The swell peaks at 0.58 m from 12:00 to 14:00, and the wind off the sea is lightest at 14:00.

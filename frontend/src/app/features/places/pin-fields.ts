@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { parseCoordinates } from '@surftracker/surf-core';
+import { mapsUrl } from '../../shared/maps-link';
 import { typedNumber } from '../../shared/typed-number';
 import { MapPicker, type Point } from './map-picker';
 
@@ -16,6 +17,9 @@ import { MapPicker, type Point } from './map-picker';
       <button mat-stroked-button type="button" [disabled]="locating()" data-testid="use-my-position" (click)="useMyPosition()">
         {{ locating() ? 'Finding you...' : 'Use my position' }}
       </button>
+      @if (point(); as pin) {
+        <a mat-stroked-button [href]="mapsUrl(pin)" target="_blank" rel="noopener" data-testid="open-in-maps">Open in Google Maps</a>
+      }
       <span class="muted">Tap the map, use your position, or type the coordinates.</span>
     </div>
     <mat-form-field>
@@ -42,6 +46,7 @@ export class PinFields {
   /** What went wrong finding a position, or null once there is a new pin. */
   readonly problem = output<string | null>();
 
+  protected readonly mapsUrl = mapsUrl;
   protected readonly locating = signal(false);
 
   /** The pin, whenever the boxes hold real coordinates. */

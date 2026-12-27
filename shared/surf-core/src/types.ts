@@ -182,6 +182,9 @@ export interface SpotScore {
 export interface BestEntry extends SpotScore {
   spotId: string;
   spotName: string;
+  /** Where the spot itself is, not the location whose conditions it shares. */
+  lat: number;
+  lon: number;
   locationId: string;
   locationName: string;
   status: LookupStatus;

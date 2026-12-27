@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router, RouterLink } from '@angular/router';
-import { parseCoordinates, parseSpot, type Spot } from '@surftracker/surf-core';
+import { parseSpot, type Spot } from '@surftracker/surf-core';
 import { ApiClient, errorText, type ListedRating } from '../../core/api/api-client';
 import { Confirm } from '../../shared/confirm-dialog';
 import { HiddenPeople, PeopleFilter, isShared } from '../../shared/people-filter';
@@ -30,9 +30,6 @@ const degreesText = (spot: Spot | undefined): string => String(spot?.facingDeg ?
         </mat-form-field>
 
         <app-pin-fields [(lat)]="lat" [(lon)]="lon" [start]="start()" (problem)="error.set($event)" />
-        @if (mapsUrl(); as url) {
-          <p><a mat-stroked-button [href]="url" target="_blank" rel="noopener" data-testid="open-in-maps">Open in Google Maps</a></p>
-        }
         <app-facing-fields [(facing)]="facing" />
 
         <div class="actions save">
@@ -90,12 +87,6 @@ export class SpotPage {
   protected readonly lat = signal('');
   protected readonly lon = signal('');
   protected readonly facing = signal('');
-
-  /** The pin as it is on the page, saved or not, in Google Maps. Null until the boxes hold real coordinates. */
-  protected readonly mapsUrl = computed(() => {
-    const pin = parseCoordinates({ lat: typedNumber(this.lat()), lon: typedNumber(this.lon()) });
-    return pin.ok ? `https://www.google.com/maps/search/?api=1&query=${pin.value.lat}%2C${pin.value.lon}` : null;
-  });
 
   /** The location's pin, where the map opens for a new spot. */
   protected readonly start = signal<Point | null>(null);

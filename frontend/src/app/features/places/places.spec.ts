@@ -62,6 +62,7 @@ describe('Places (FR2.1)', () => {
   it('adds a location with its pin, and refuses one without a name or a pin', async () => {
     const addLocation = jest.fn().mockResolvedValue({ id: 'l2' });
     const page = await open('/places/new', { addLocation });
+    expect(page.all('open-in-maps')).toHaveLength(0); // There is no pin yet.
     await page.click('save-location');
     expect(page.alert()).toBe('Name must be 1 to 80 characters.');
     await page.fill('location-name', '  Piha ');
@@ -189,6 +190,10 @@ describe('LocationPage (FR2.1, FR2.4, FR5.2)', () => {
     await page.click('save-location');
     expect(page.alert()).toBe('Name must be 1 to 80 characters.');
     expect(page.text()).not.toContain('Saved.');
+  });
+
+  it("opens the place's own pin in Google Maps", async () => {
+    expect((await open({})).get('open-in-maps').getAttribute('href')).toContain('query=-36.34%2C174.8');
   });
 
   it('leaves the direction to its spots', async () => {
