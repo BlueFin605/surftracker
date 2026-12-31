@@ -8,6 +8,7 @@
  *   rating            pk=USER#{sub}         sk=RATING#{ratingId}
  *   rating's day      pk=USER#{sub}         sk=RATINGDAY#{ratingId}
  *   profile           pk=USER#{sub}         sk=PROFILE
+ *   assistant access  pk=AISET#{sub}        sk=ACCESS              (off, read or change)
  *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
  *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)
  *   crew's location   pk=CREW#{crewId}      sk=LOC#{locationId}
@@ -86,6 +87,8 @@ export function readOnly(db: Db): Db {
 }
 
 export const ratingDayKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `RATINGDAY#${id}` });
+
+export const assistantKey = (sub: string): Key => ({ pk: `AISET#${sub}`, sk: 'ACCESS' });
 
 export const profileKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'PROFILE' });
 
