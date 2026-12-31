@@ -145,6 +145,17 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
     for (const good of [1, 9]) expect(parseRating({ ...rating, [field]: good }, NOW).ok).toBe(true);
   });
 
+  it('takes worthTrip as a whole number from 1 to 5, and may be left out', () => {
+    for (const worthTrip of [1, 5]) expect(parseRating({ ...rating, worthTrip }, NOW)).toMatchObject({ ok: true, value: { worthTrip } });
+    for (const worthTrip of [undefined, null]) {
+      const result = parseRating({ ...rating, worthTrip }, NOW);
+      expect(result.ok && 'worthTrip' in result.value).toBe(false);
+    }
+    for (const worthTrip of [0, 6, 2.5, '3', true]) {
+      expect(parseRating({ ...rating, worthTrip }, NOW)).toMatchObject({ ok: false, field: 'worthTrip' });
+    }
+  });
+
   it('limits the note to 1,000 characters', () => {
     expect(parseRating({ ...rating, note: 'x'.repeat(1000) }, NOW).ok).toBe(true);
     expect(parseRating({ ...rating, note: 'x'.repeat(1001) }, NOW)).toMatchObject({ ok: false, field: 'note' });

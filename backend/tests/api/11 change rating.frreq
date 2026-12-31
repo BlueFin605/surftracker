@@ -35,7 +35,7 @@
         "body": "JsonSchema",
         "httpCode": 200,
         "jsonSchema": {
-            "schema": "{\"type\":\"object\",\"required\":[\"breaking\",\"lookedUp\",\"corrections\"],\"properties\":{\"breaking\":{\"const\":5},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}},\"corrections\":{\"const\":{\"swellHeightM\":0.6}}}}"
+            "schema": "{\"type\":\"object\",\"required\":[\"breaking\",\"lookedUp\",\"corrections\",\"worthTrip\"],\"properties\":{\"breaking\":{\"const\":5},\"lookedUp\":{\"type\":\"object\",\"required\":[\"swellHeightM\"],\"properties\":{\"swellHeightM\":{\"const\":0.2}}},\"corrections\":{\"const\":{\"swellHeightM\":0.6}},\"worthTrip\":{\"const\":4}}}"
         }
     }
 }

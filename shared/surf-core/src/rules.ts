@@ -29,7 +29,7 @@ export const DEFAULT_FORECAST_SITES: readonly string[] = ['Surfline', 'SwellMap'
 export const LOCATION_FIELDS = ['name', 'lat', 'lon', 'forecastLinks', 'surfcams'] as const;
 export const SPOT_FIELDS = ['name', 'lat', 'lon', 'facingDeg'] as const;
 export const PROFILE_FIELDS = ['minSwellM', 'maxSwellM'] as const;
-export const RATING_FIELDS = ['spotId', 'at', 'size', 'breaking', 'note', 'corrections', 'siteRatings'] as const;
+export const RATING_FIELDS = ['spotId', 'at', 'size', 'breaking', 'worthTrip', 'note', 'corrections', 'siteRatings'] as const;
 
 /** Allowed range of each number in {@link Conditions}. Generous: these stop nonsense, not unusual surf. */
 export const CONDITION_LIMITS = {
@@ -167,9 +167,9 @@ function numberBetween(v: unknown, field: string, label: string, min: number, ma
   return v;
 }
 
-function score(v: unknown, field: string, label: string): number {
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > MAX_SCALE) {
-    throw new Refused(field, `${label} must be a whole number from 1 to ${MAX_SCALE}.`);
+function score(v: unknown, field: string, label: string, max: number = MAX_SCALE): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > max) {
+    throw new Refused(field, `${label} must be a whole number from 1 to ${max}.`);
   }
   return v;
 }
@@ -311,6 +311,7 @@ export const parseRating = (input: unknown, now: Date): Checked<RatingInput> =>
       at,
       size: score(o.size, 'size', 'Size'),
       breaking: score(o.breaking, 'breaking', 'How it was breaking'),
+      ...present('worthTrip', isBlank(o.worthTrip) ? undefined : score(o.worthTrip, 'worthTrip', 'Whether it was worth the trip', MAX_SCORE)),
       ...present('note', optionalText(o.note, 'note', 'Note', MAX_NOTE)),
       corrections: corrections(o.corrections),
       ...present('siteRatings', siteRatings(o.siteRatings)),

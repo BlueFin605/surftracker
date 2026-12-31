@@ -82,6 +82,47 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
   });
 });
 
+describe('whether it was worth the trip', () => {
+  const listed = async (api: Awaited<ReturnType<typeof withSpot>>) => ((await api.call('GET', '/ratings')).body as { ratings: Rating[] }).ratings[0]!;
+
+  it('is stored and returned', async () => {
+    const api = await withSpot();
+    const saved = await api.call('POST', '/ratings', { body: { spotId: api.spot.id, at: AT, size: 2, breaking: 5, worthTrip: 4 } });
+    expect(saved).toMatchObject({ status: 201, body: { worthTrip: 4 } });
+    expect(await listed(api)).toMatchObject({ worthTrip: 4 });
+  });
+
+  it('can be left out, and a rating without it can still be read and changed', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id);
+    expect(await listed(api)).not.toHaveProperty('worthTrip');
+    const edited = await api.call('PATCH', `/ratings/${id}`, { body: { note: 'Glassy' } });
+    expect(edited.status).toBe(200);
+    expect(edited.body).not.toHaveProperty('worthTrip');
+  });
+
+  it('is added or changed by a PATCH, kept when left out, and cleared by null', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id);
+    const patch = (body: object) => api.call('PATCH', `/ratings/${id}`, { body });
+    expect(await patch({ worthTrip: 2 })).toMatchObject({ status: 200, body: { worthTrip: 2 } });
+    expect(await patch({ note: 'Glassy' })).toMatchObject({ status: 200, body: { worthTrip: 2 } });
+    expect(await patch({ worthTrip: 5 })).toMatchObject({ status: 200, body: { worthTrip: 5 } });
+    expect(await listed(api)).toMatchObject({ worthTrip: 5, note: 'Glassy' });
+    await patch({ worthTrip: null });
+    expect(await listed(api)).not.toHaveProperty('worthTrip');
+  });
+
+  it('is refused outside 1 to 5, on saving and on changing', async () => {
+    const api = await withSpot();
+    const body = { spotId: api.spot.id, at: AT, size: 2, breaking: 5, worthTrip: 6 };
+    expect(await api.call('POST', '/ratings', { body })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    const { id } = await api.addRating(api.spot.id, { worthTrip: 3 });
+    expect(await api.call('PATCH', `/ratings/${id}`, { body: { worthTrip: 0 } })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    expect(await listed(api)).toMatchObject({ worthTrip: 3 });
+  });
+});
+
 describe('saving when the lookup fails (FR4.5, NFR5)', () => {
   it('still saves, keeps what was typed in, and leaves the rest missing', async () => {
     const { call, spot } = await withSpot(vi.fn<typeof fetch>(() => Promise.reject(new Error('down'))));

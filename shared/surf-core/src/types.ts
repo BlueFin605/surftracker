@@ -100,6 +100,8 @@ export interface RatingInput {
   size: number;
   /** 1 to 9, from hardly breaking to dumping in the shallows. 5 is perfect. */
   breaking: number;
+  /** 1 to 5, from not worth getting out of bed to absolutely worth the trip. Ratings from before it was asked have none. */
+  worthTrip?: number;
   note?: string;
   corrections: Conditions;
   siteRatings?: SiteRating[];
