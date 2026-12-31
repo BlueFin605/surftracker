@@ -32,6 +32,9 @@ export type Patch<T> = { [K in keyof T]?: T[K] | null };
 /** A rating in a list. `by` is whose it is, and is left out for the person's own. */
 export type ListedRating = Rating & { by?: CrewPerson };
 
+/** What an AI assistant may do with the person's data. */
+export type AssistantAccess = 'off' | 'read' | 'change';
+
 const url = (...parts: string[]): string => [environment.apiBaseUrl, ...parts.map(encodeURIComponent)].join('/');
 
 /** The surftracker API. Failures reject with an HttpErrorResponse: show them with `errorText`. */
@@ -49,6 +52,13 @@ export class ApiClient {
   }
   async saveForecastSites(forecastSites: string[]): Promise<string[]> {
     return (await this.once(this.http.patch<ProfileReply>(url('profile'), { forecastSites }))).forecastSites;
+  }
+
+  async assistantAccess(): Promise<AssistantAccess> {
+    return (await this.once(this.http.get<{ access: AssistantAccess }>(url('assistant-access')))).access;
+  }
+  async saveAssistantAccess(access: AssistantAccess): Promise<AssistantAccess> {
+    return (await this.once(this.http.patch<{ access: AssistantAccess }>(url('assistant-access'), { access }))).access;
   }
 
   async locations(): Promise<LocationWithSpots[]> {
