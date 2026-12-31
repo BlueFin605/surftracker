@@ -4,9 +4,9 @@
  */
 import type { Invite } from '@surftracker/surf-core';
 import { describe, expect, it, vi } from 'vitest';
-import { openReadStore } from '../../src/crew';
 import { createMcp } from '../../src/mcp/server';
 import { setupApi } from '../support/api';
+import { ruled } from '../support/aws-rule';
 
 type Api = ReturnType<typeof setupApi>;
 /** As much of a reply's shape as the tests look into. */
@@ -20,7 +20,9 @@ const A = 'sub-of-a-0001';
 const B = 'sub-of-b-0002';
 
 async function rpc(api: Api, as: string, method: string, params: object): Promise<Result> {
-  const serve = createMcp((sub) => openReadStore(api.db, sub));
+  // Through the data role's real policy, with access on.
+  await api.db.putItem({ pk: `AISET#${as}`, sk: 'ACCESS', access: 'read' });
+  const serve = createMcp(ruled(api.db).open);
   const request = new Request('https://api.surftracker.example.com/mcp', {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },

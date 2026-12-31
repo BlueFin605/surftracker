@@ -22,7 +22,13 @@ beforeEach(async () => {
     return Response.json(set);
   });
   vi.spyOn(console, 'log').mockImplementation((line: string) => void logs.push(line));
-  for (const [name, value] of Object.entries({ ISSUER, RESOURCE, SCOPE })) vi.stubEnv(name, value);
+  const roles = { READ_ROLE_ARN: 'role/read', DATA_ROLE_ARN: 'role/data', TABLE_NAME: 'table' };
+  for (const [name, value] of Object.entries({ ISSUER, RESOURCE, SCOPE, ...roles })) vi.stubEnv(name, value);
+  // AWS itself is not there: the data scope is replaced by a person who has not turned access on.
+  vi.doMock('../../src/mcp/user-scope', () => ({
+    awsSettings: () => ({}),
+    sessions: () => async (sub: string) => ({ sub, access: 'off', countCall: async () => 1, store: async () => ({}) }),
+  }));
   vi.resetModules(); // A fresh handler, with no keys cached.
   ({ handler } = await import('../../src/handlers/mcp'));
 });
@@ -157,8 +163,11 @@ describe('tools', () => {
   it('logs the tool, outcome and duration, and never the token, arguments or result', async () => {
     const token = await makeToken(keys, { claims: { sub: 'secret-sub' } });
     await post(callTool({ note: 'private words' }), token);
-    expect(logs).toHaveLength(1);
-    expect(JSON.parse(logs[0]!)).toMatchObject({ tool: 'list_places', outcome: 'ok', durationMs: expect.any(Number) });
-    for (const secret of [token, 'private words', 'secret-sub']) expect(logs[0]).not.toContain(secret);
+    // One line for the tool and one for the request.
+    expect(logs.map((line) => JSON.parse(line))).toMatchObject([
+      { evt: 'tool', tool: 'list_places', outcome: 'access_off', durationMs: expect.any(Number) },
+      { tool: 'list_places', outcome: 'ok', durationMs: expect.any(Number) },
+    ]);
+    for (const secret of [token, 'private words', 'secret-sub']) expect(logs.join('')).not.toContain(secret);
   });
 });

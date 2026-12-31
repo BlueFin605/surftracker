@@ -1,10 +1,10 @@
-// MCP Lambda entry (built to dist/mcp/index.js). Its role has no access to any data, so the tools answer access_off.
+// MCP Lambda entry (built to dist/mcp/index.js). Its role has no access to the table: see mcp/user-scope.ts.
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { createRemoteJWKSet } from 'jose';
 import { verifyAccessToken } from '../mcp/auth';
 import { route, type Deps } from '../mcp/http';
 import { createMcp } from '../mcp/server';
-import { ToolError } from '../mcp/tools';
+import { awsSettings, sessions } from '../mcp/user-scope';
 
 function need(name: string): string {
   const value = process.env[name];
@@ -18,10 +18,8 @@ const jwks = createRemoteJWKSet(new URL(`${config.issuer}/.well-known/jwks.json`
 const deps: Deps = {
   config,
   verify: (token) => verifyAccessToken(token, { issuer: config.issuer, resource: config.resource, jwks }),
-  // Opening a person's records comes with the data role and the access setting. Until then nothing is read.
-  serve: createMcp(async () => {
-    throw new ToolError('access_off', 'Reading your Surf Tracker data from an assistant is not switched on yet.');
-  }),
+  // Without the roles the function does not start.
+  serve: createMcp(sessions({ readRoleArn: need('READ_ROLE_ARN'), dataRoleArn: need('DATA_ROLE_ARN'), ...awsSettings(need('TABLE_NAME')) })),
   log: (line) => console.log(line),
 };
 

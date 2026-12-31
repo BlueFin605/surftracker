@@ -1,18 +1,22 @@
 /**
  * The tools. Each takes its data from a `ReadStore` opened for the signed-in person, so no argument says whose data to
  * read. A reply names its fields one by one: nothing else of a record, such as a link, gets out.
+ *
+ * Before a tool runs: access has to be on, a tool that writes needs `change`, and the call is counted.
  */
 import { effectiveConditions, newestFirst, type CrewRating, type LocationWithSpots, type Rating } from '@surftracker/surf-core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import type { ReadStore } from '../crew';
+import type { Session } from './user-scope';
 import { HttpError } from '../router';
 import { listPlaces, surfLog } from '../views';
 
-/** The store of the person with this account id. */
-export type OpenStore = (sub: string) => Promise<ReadStore>;
+type ErrorCode = 'not_found' | 'invalid_argument' | 'access_off' | 'read_only' | 'limit_reached' | 'try_again' | 'internal';
 
-type ErrorCode = 'not_found' | 'invalid_argument' | 'access_off' | 'try_again' | 'internal';
+export const CALLS_A_DAY = 1000;
+const MAX_REPLY_BYTES = 100_000;
+const ASSISTANTS_PAGE = 'the AI assistants page, in the account menu of Surf Tracker';
 
 /** An error whose message the assistant may read. */
 export class ToolError extends Error {
@@ -122,38 +126,83 @@ function failure(tool: string, err: unknown): { error: ErrorCode; message: strin
   return { error: 'internal', message: 'Surf Tracker could not do that.' };
 }
 
-export function registerTools(server: McpServer, open: () => Promise<ReadStore>): void {
-  const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-  const reply = async (tool: string, run: (store: ReadStore) => Promise<object>) => {
-    try {
-      return { content: [{ type: 'text' as const, text: JSON.stringify(await run(await open())) }] };
-    } catch (err) {
-      return { content: [{ type: 'text' as const, text: JSON.stringify(failure(tool, err)) }], isError: true };
+/** A tool as written here. `run` is given who is asking, and works none of it out itself. */
+export interface Tool {
+  name: string;
+  title: string;
+  description: string;
+  args: z.ZodRawShape;
+  writes?: boolean;
+  run(store: ReadStore, args: never, who: { sub: string; canWrite: boolean }): Promise<object>;
+}
+
+export const TOOLS: readonly Tool[] = [
+  { name: 'list_places', title: 'List surf places', description: "Lists the person's surf places, or their crew's, each with its spots, oldest first.", args: paging, run: places },
+  {
+    name: 'list_ratings',
+    title: 'List logged surfs',
+    description:
+      "Lists logged surfs, newest first: the person's own (mine) and their crew's (by). size is 1 to 9, far too small to far too big " +
+      'for whoever logged it, with 4 to 6 just right. breaking is 1 to 9, hardly breaking to dumping in the shallows, with 5 perfect. ' +
+      'worthTrip is 1 to 5.',
+    args: { locationId: z.string().max(100).optional().describe('Only this place, from list_places'), ...paging },
+    run: ratings,
+  },
+];
+
+/**
+ * The arguments as the assistant is told of them, unknown ones refused. They are checked in the tool's own run rather
+ * than by the SDK, so that a refusal has the same shape as every other error.
+ */
+function advertised(schema: z.ZodType) {
+  return { '~standard': { ...schema['~standard'], validate: (value: unknown) => ({ value }) } } as unknown as z.ZodType;
+}
+
+/** `called` is the tool this request asks for: one that writes is otherwise not offered to a person who may only read. */
+export function registerTools(server: McpServer, session: Session, tools: readonly Tool[], called: string | undefined): void {
+  const who = { sub: session.sub, canWrite: session.access === 'change' };
+
+  async function attempt(tool: Tool, args: unknown): Promise<string> {
+    if (session.access === 'off') throw new ToolError('access_off', `Assistant access is off. Turn it on in ${ASSISTANTS_PAGE}.`);
+    if (tool.writes && !who.canWrite) throw new ToolError('read_only', `Assistant access is read only. Change it in ${ASSISTANTS_PAGE}.`);
+    if ((await session.countCall()) > CALLS_A_DAY) {
+      throw new ToolError('limit_reached', `The ${CALLS_A_DAY} calls for today are used up. It starts again at midnight UTC.`);
     }
-  };
+    const parsed = z.strictObject(tool.args).safeParse(args ?? {});
+    if (!parsed.success) {
+      const names = parsed.error.issues.flatMap((issue) => (issue.code === 'unrecognized_keys' ? issue.keys : issue.path.map(String)));
+      throw new ToolError('invalid_argument', `Not usable: ${names.join(', ').slice(0, 200)}.`);
+    }
+    const reply = JSON.stringify(await tool.run(await session.store(), parsed.data as never, who));
+    if (Buffer.byteLength(JSON.stringify(reply)) > MAX_REPLY_BYTES) throw new ToolError('internal', 'The reply would be too large.');
+    return reply;
+  }
 
-  server.registerTool(
-    'list_places',
-    {
-      title: 'List surf places',
-      description: "Lists the person's surf places, or their crew's, each with its spots, oldest first.",
-      inputSchema: z.strictObject(paging),
-      annotations: readOnly,
-    },
-    (args) => reply('list_places', (store) => places(store, args)),
-  );
-
-  server.registerTool(
-    'list_ratings',
-    {
-      title: 'List logged surfs',
-      description:
-        "Lists logged surfs, newest first: the person's own (mine) and their crew's (by). size is 1 to 9, far too small to far too big " +
-        'for whoever logged it, with 4 to 6 just right. breaking is 1 to 9, hardly breaking to dumping in the shallows, with 5 perfect. ' +
-        'worthTrip is 1 to 5.',
-      inputSchema: z.strictObject({ locationId: z.string().max(100).optional().describe('Only this place, from list_places'), ...paging }),
-      annotations: readOnly,
-    },
-    (args) => reply('list_ratings', (store) => ratings(store, args)),
-  );
+  for (const tool of tools) {
+    if (tool.writes && !who.canWrite && called !== tool.name) continue;
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: advertised(z.strictObject(tool.args)),
+        annotations: tool.writes
+          ? { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+          : { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      async (args: unknown) => {
+        const started = Date.now();
+        const done = (outcome: string) => console.log(JSON.stringify({ evt: 'tool', tool: tool.name, outcome, durationMs: Date.now() - started }));
+        try {
+          const text = await attempt(tool, args);
+          done('ok');
+          return { content: [{ type: 'text' as const, text }] };
+        } catch (err) {
+          const problem = failure(tool.name, err);
+          done(problem.error);
+          return { content: [{ type: 'text' as const, text: JSON.stringify(problem) }], isError: true };
+        }
+      },
+    );
+  }
 }
