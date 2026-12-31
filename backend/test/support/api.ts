@@ -2,6 +2,7 @@ import type { APIGatewayProxyEventV2 } from 'aws-lambda';
 import type { LocationWithSpots, Rating, Spot } from '@surftracker/surf-core';
 import { createApi } from '../../src/api';
 import { createConditionsLookup } from '../../src/conditions/lookup';
+import { ratingKey } from '../../src/db';
 import { createMemoryDb } from '../../src/db-memory';
 import { NOW, OMAHA, savedResponses } from './open-meteo-fake';
 
@@ -52,7 +53,17 @@ export function setupApi(fetchImpl = savedResponses(), now = NOW) {
   const addSpot = (locationId: string, over: object = {}, as = 'u1') =>
     create<Spot>(`/locations/${locationId}/spots`, { name: 'North end', ...OMAHA, ...over }, as);
   const addRating = (spotId: string, over: object = {}, as = 'u1') =>
-    create<Rating>('/ratings', { spotId, at: '2025-01-14T20:00:00Z', size: 5, breaking: 4, ...over }, as);
+    create<Rating>('/ratings', { spotId, at: '2025-01-14T20:00:00Z', size: 5, breaking: 4, worthTrip: 3, ...over }, as);
+  /** A rating as saved before it was asked whether the surf was worth the trip. */
+  async function addUnanswered(spotId: string, over: object = {}, as = 'u1'): Promise<Rating> {
+    const rating = await addRating(spotId, over, as);
+    const { pk, sk } = ratingKey(as, rating.id);
+    const item = { ...(await db.getItem(pk, sk))! };
+    delete item.worthTrip;
+    await db.putItem(item);
+    delete rating.worthTrip;
+    return rating;
+  }
 
-  return { db, clock, call, addLocation, addSpot, addRating, fetchImpl };
+  return { db, clock, call, addLocation, addSpot, addRating, addUnanswered, fetchImpl };
 }

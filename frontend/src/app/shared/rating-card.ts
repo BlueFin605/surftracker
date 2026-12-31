@@ -1,12 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BREAKING_SCALE, SIZE_SCALE, describeScore, effectiveConditions, type Band } from '@surftracker/surf-core';
+import { BREAKING_SCALE, SIZE_SCALE, WORTH_TRIP_ANSWERS, describeScore, effectiveConditions, type Band } from '@surftracker/surf-core';
 import type { ListedRating } from '../core/api/api-client';
 import { ConditionsView } from './conditions-view';
 
 /**
- * One past rating: when, the scores, the conditions with any corrections applied, and the note.
+ * One past rating: when, whether it was worth the trip, the size and breaking, the conditions with any corrections applied, and the note.
  * In a list with other people's, also whose it is.
  */
 @Component({
@@ -19,6 +19,11 @@ import { ConditionsView } from './conditions-view';
     }
     @if (place()) {
       <div>{{ place() }}</div>
+    }
+    @if (worthTrip(); as answer) {
+      <div class="worth" data-testid="worth-trip">{{ answer }}</div>
+    } @else {
+      <div class="muted" data-testid="worth-trip">Not answered: was it worth the trip?</div>
     }
     <div class="scores">
       @for (tag of tags(); track tag.name) {
@@ -40,6 +45,10 @@ import { ConditionsView } from './conditions-view';
       align-items: center;
       gap: 6px;
       margin: 4px 0;
+    }
+    .worth {
+      margin-top: 4px;
+      font-weight: 600;
     }
     .tag {
       padding: 2px 10px;
@@ -70,6 +79,10 @@ export class RatingCard {
   readonly named = input(false);
 
   protected readonly tags = computed(() => [this.tag('Size', SIZE_SCALE, this.rating().size), this.tag('Breaking', BREAKING_SCALE, this.rating().breaking)]);
+  protected readonly worthTrip = computed(() => {
+    const worth = this.rating().worthTrip;
+    return worth ? `${WORTH_TRIP_ANSWERS[worth - 1]} (${worth} of ${WORTH_TRIP_ANSWERS.length})` : undefined;
+  });
   protected readonly conditions = computed(() => effectiveConditions(this.rating().lookedUp, this.rating().corrections));
   protected readonly siteRatings = computed(() => (this.rating().siteRatings ?? []).map(({ site, rating }) => `${site}: ${rating}`).join(', '));
 

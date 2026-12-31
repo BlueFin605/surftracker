@@ -56,6 +56,21 @@ export function describeScore(scale: readonly Band[], score: number): { side: Si
   return { side: band.side, text: band.scores.find((s) => s.score === score)?.text ?? band.label };
 }
 
-/** How good a surf was, 1 to 5: whichever of its size and its breaking was further from perfect decides. */
+/** The answers to whether a surf was worth the trip, for 1 to {@link MAX_SCORE} in order. */
+export const WORTH_TRIP_ANSWERS = [
+  'Not worth getting out of bed',
+  'Not worth the travel',
+  'Only if I was in the area and bored',
+  'If I was already in the area',
+  'Absolutely worth the trip',
+] as const;
+
+/** The points for each breaking answer, 1 to 9. Not even on both sides: a messy surf can still be surfed, one that dumps cannot. */
+const BREAKING_POINTS = [1, 3, 3, 4, 5, 4, 2, 1, 1] as const;
+
+/**
+ * How good a surf's size and breaking were, 1 to 5: the worse of the two decides. Kept for analysis;
+ * the app shows and ranks only by whether a surf was worth the trip.
+ */
 export const surfScore = ({ size, breaking }: Pick<RatingInput, 'size' | 'breaking'>): number =>
-  PERFECT - Math.max(Math.abs(size - PERFECT), Math.abs(breaking - PERFECT));
+  Math.min(PERFECT - Math.abs(size - PERFECT), BREAKING_POINTS[breaking - 1]!);

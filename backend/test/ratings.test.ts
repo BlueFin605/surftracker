@@ -23,7 +23,7 @@ async function withSpot(...args: Parameters<typeof setupApi>) {
 describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
   it('stores the scores, the note, the site ratings and the conditions the server looked up', async () => {
     const { call, spot, location } = await withSpot();
-    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, note: 'Glassy', siteRatings: [{ site: 'Windguru', rating: 'Fair' }] };
+    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, note: 'Glassy', worthTrip: 4, siteRatings: [{ site: 'Windguru', rating: 'Fair' }] };
     const saved = await call('POST', '/ratings', { body });
     expect(saved).toMatchObject({
       status: 201,
@@ -51,7 +51,7 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
 
   it('never takes looked-up values, the owner or the location from the request (NFR1)', async () => {
     const { call, spot, location, db } = await withSpot();
-    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, lookedUp: { swellHeightM: 9 }, sub: 'u2', pk: 'USER#u2', locationId: 'x', id: 'x' };
+    const body = { spotId: spot.id, at: AT, size: 2, breaking: 5, worthTrip: 4, lookedUp: { swellHeightM: 9 }, sub: 'u2', pk: 'USER#u2', locationId: 'x', id: 'x' };
     const saved = (await call('POST', '/ratings', { body })).body as Rating;
     expect(saved).toMatchObject({ lookedUp: LOOKED_UP, locationId: location.id });
     expect(saved.id).not.toBe('x');
@@ -60,7 +60,7 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
 
   it('refuses a future time, a missing score and an unknown spot', async () => {
     const { call, spot } = await withSpot();
-    const good = { spotId: spot.id, at: AT, size: 2, breaking: 5 };
+    const good = { spotId: spot.id, at: AT, size: 2, breaking: 5, worthTrip: 4 };
     expect(await call('POST', '/ratings', { body: { ...good, at: '2026-12-25T08:00:01Z' } })).toMatchObject({ status: 400, body: { field: 'at' } });
     expect(await call('POST', '/ratings', { body: { ...good, breaking: undefined } })).toMatchObject({ status: 400, body: { field: 'breaking' } });
     expect((await call('POST', '/ratings', { body: { ...good, spotId: 'nope' } })).status).toBe(404);
@@ -82,10 +82,58 @@ describe('saving a rating (FR3.1, FR3.2, FR3.5, FR4.1, FR5.1)', () => {
   });
 });
 
+describe('whether it was worth the trip', () => {
+  const listed = async (api: Awaited<ReturnType<typeof withSpot>>) => ((await api.call('GET', '/ratings')).body as { ratings: Rating[] }).ratings[0]!;
+
+  it('is stored and returned', async () => {
+    const api = await withSpot();
+    const saved = await api.call('POST', '/ratings', { body: { spotId: api.spot.id, at: AT, size: 2, breaking: 5, worthTrip: 4 } });
+    expect(saved).toMatchObject({ status: 201, body: { worthTrip: 4 } });
+    expect(await listed(api)).toMatchObject({ worthTrip: 4 });
+  });
+
+  it('is required when logging a surf', async () => {
+    const api = await withSpot();
+    const body = { spotId: api.spot.id, at: AT, size: 2, breaking: 5 };
+    for (const worthTrip of [undefined, null]) {
+      expect(await api.call('POST', '/ratings', { body: { ...body, worthTrip } })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    }
+    expect((await api.call('GET', '/ratings')).body).toMatchObject({ ratings: [] });
+  });
+
+  it('can still be read on a rating from before it was asked, which needs it to be changed', async () => {
+    const api = await withSpot();
+    const { id } = await api.addUnanswered(api.spot.id);
+    expect(await listed(api)).not.toHaveProperty('worthTrip');
+    const patch = (body: object) => api.call('PATCH', `/ratings/${id}`, { body });
+    expect(await patch({ note: 'Glassy' })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    expect(await patch({ note: 'Glassy', worthTrip: 2 })).toMatchObject({ status: 200, body: { note: 'Glassy', worthTrip: 2 } });
+  });
+
+  it('is changed by a PATCH, kept when left out, and never cleared', async () => {
+    const api = await withSpot();
+    const { id } = await api.addRating(api.spot.id, { worthTrip: 2 });
+    const patch = (body: object) => api.call('PATCH', `/ratings/${id}`, { body });
+    expect(await patch({ note: 'Glassy' })).toMatchObject({ status: 200, body: { worthTrip: 2 } });
+    expect(await patch({ worthTrip: 5 })).toMatchObject({ status: 200, body: { worthTrip: 5 } });
+    expect(await patch({ worthTrip: null })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    expect(await listed(api)).toMatchObject({ worthTrip: 5, note: 'Glassy' });
+  });
+
+  it('is refused outside 1 to 5, on saving and on changing', async () => {
+    const api = await withSpot();
+    const body = { spotId: api.spot.id, at: AT, size: 2, breaking: 5, worthTrip: 6 };
+    expect(await api.call('POST', '/ratings', { body })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    const { id } = await api.addRating(api.spot.id, { worthTrip: 3 });
+    expect(await api.call('PATCH', `/ratings/${id}`, { body: { worthTrip: 0 } })).toMatchObject({ status: 400, body: { field: 'worthTrip' } });
+    expect(await listed(api)).toMatchObject({ worthTrip: 3 });
+  });
+});
+
 describe('saving when the lookup fails (FR4.5, NFR5)', () => {
   it('still saves, keeps what was typed in, and leaves the rest missing', async () => {
     const { call, spot } = await withSpot(vi.fn<typeof fetch>(() => Promise.reject(new Error('down'))));
-    const saved = await call('POST', '/ratings', { body: { spotId: spot.id, at: AT, size: 2, breaking: 5, corrections: { swellHeightM: 1.1 } } });
+    const saved = await call('POST', '/ratings', { body: { spotId: spot.id, at: AT, size: 2, breaking: 5, worthTrip: 4, corrections: { swellHeightM: 1.1 } } });
     expect(saved).toMatchObject({ status: 201, body: { lookedUp: {}, corrections: { swellHeightM: 1.1 } } });
     expect(await call('GET', '/ratings')).toMatchObject({ status: 200, body: { ratings: [{ breaking: 5 }] } });
   });

@@ -65,9 +65,12 @@ describe('GET /locations/{id}/forecast (FR6)', () => {
 
 describe('GET /best (FR7)', () => {
   it('ranks spots, scoring from ratings where there are similar ones and from the forecast otherwise', async () => {
-    const { call, north, south, addRating } = await withTwoSpots();
-    await addRating(south.id, { breaking: 5, corrections: SIMILAR });
-    await addRating(south.id, { breaking: 4, corrections: SIMILAR });
+    const { call, north, south, addRating, addUnanswered } = await withTwoSpots();
+    await addRating(south.id, { worthTrip: 5, corrections: SIMILAR });
+    await addRating(south.id, { worthTrip: 4, corrections: SIMILAR });
+    // Neither counts: it does not say whether it was worth the trip.
+    await addUnanswered(south.id, { breaking: 5, corrections: SIMILAR });
+    await addUnanswered(north.id, { breaking: 5, corrections: SIMILAR });
     const { body } = await call('GET', '/best?date=2026-12-27');
     const best = body as BestPlaces;
     expect(best.date).toBe('2026-12-27');

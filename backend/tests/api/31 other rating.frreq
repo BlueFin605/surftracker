@@ -15,7 +15,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"spotId\":\"{{otherSpotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":9,\"breaking\":8,\"note\":\"Too big\"}"
+        "body": "{\"spotId\":\"{{otherSpotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":9,\"breaking\":8,\"worthTrip\":1,\"note\":\"Too big\"}"
     },
     "authentication": {
         "authentication": "inherit",

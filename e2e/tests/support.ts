@@ -49,14 +49,14 @@ export async function addPlace(request: APIRequestContext, name: string, spotNam
 }
 
 /** Rates a spot through the API, early yesterday in New Zealand: at 07:00, or 06:00 in winter. */
-export async function addRating(request: APIRequestContext, spotId: string, scores: { size: number; breaking: number; note: string }, as = headers): Promise<void> {
+export async function addRating(request: APIRequestContext, spotId: string, scores: { size: number; breaking: number; note: string; worthTrip?: number }, as = headers): Promise<void> {
   const at = `${dateIn(-2)}T18:00:00.000Z`;
-  expect((await request.post(`${API}/ratings`, { headers: as, data: { spotId, at, ...scores } })).status()).toBe(201);
+  expect((await request.post(`${API}/ratings`, { headers: as, data: { spotId, at, worthTrip: 4, ...scores } })).status()).toBe(201);
 }
 
 /** A friend called Dean who has rated Omaha, and has a crew. Gives the invite. */
 export async function friendWithCrew(request: APIRequestContext): Promise<string> {
-  await addRating(request, await addPlace(request, 'Omaha', 'North end', friend), { size: 9, breaking: 8, note: 'Way too big' }, friend);
+  await addRating(request, await addPlace(request, 'Omaha', 'North end', friend), { size: 9, breaking: 8, note: 'Way too big', worthTrip: 1 }, friend);
   expect((await request.post(`${API}/crew`, { headers: friend, data: { name: 'Dean' } })).status()).toBe(201);
   const reply = await request.post(`${API}/crew/invites`, { headers: friend });
   expect(reply.status()).toBe(201);

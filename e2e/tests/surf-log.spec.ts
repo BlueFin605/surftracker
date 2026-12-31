@@ -57,6 +57,7 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await expect(page.getByTestId('swellHeightM')).not.toHaveValue('');
   await page.getByTestId('size-5').check();
   await page.getByTestId('breaking-5').check();
+  await page.getByTestId('worth-5').check();
   await page.getByTestId('rating-note').fill('Glassy');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-and-add').click();
@@ -70,13 +71,16 @@ test('logs two surfs on one day, correcting a value, then uses them to check and
   await expect(page.getByTestId('swellHeightM-state')).toContainText('Corrected (looked up:');
   await page.getByTestId('size-8').check();
   await page.getByTestId('breaking-2').check();
+  await page.getByTestId('worth-2').check();
   await page.getByTestId('save-rating').click();
 
   const ratings = page.getByTestId('rating');
   await expect(ratings).toHaveCount(2);
   await expect(ratings.first()).toContainText('Size 8: too big');
   await expect(ratings.first()).toContainText('3.5 m');
+  await expect(ratings.first()).toContainText('Not worth the travel');
   await expect(ratings.last()).toContainText('Glassy');
+  await expect(ratings.last()).toContainText('Absolutely worth the trip');
   await expectNoSidewaysScroll(page);
 
   // The first surf still shows its whole day, with the time marked.
@@ -155,6 +159,7 @@ test('changes a rating, then deletes its location after a warning', async ({ pag
   await expect(page.getByRole('alert')).toContainText('score');
   await page.getByTestId('size-5').check();
   await page.getByTestId('breaking-2').check();
+  await page.getByTestId('worth-3').check();
   await page.getByTestId('save-rating').click();
 
   await page.getByTestId('rating-link').click();
@@ -240,6 +245,7 @@ test('uses a forecast site of their own and a surfcam, on a place and on a surf'
   await page.getByTestId('rating-when').fill(`${dateIn(-1)}T07:00`);
   await page.getByTestId('size-5').check();
   await page.getByTestId('breaking-5').check();
+  await page.getByTestId('worth-4').check();
   await page.getByLabel('Windguru rating').fill('3 stars');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-rating').click();

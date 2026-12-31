@@ -8,7 +8,7 @@
     "parameters": [],
     "body": {
         "contentType": "application/json",
-        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2999-01-01T00:00:00Z\",\"size\":2,\"breaking\":4}"
+        "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2999-01-01T00:00:00Z\",\"size\":2,\"breaking\":4,\"worthTrip\":4}"
     },
     "authentication": {
         "authentication": "inherit",
@@ -100,7 +100,85 @@
             },
             "body": {
                 "contentType": "application/json",
-                "body": "{\"spotId\":\"no-such-spot\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"breaking\":4}"
+                "body": "{\"spotId\":\"no-such-spot\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"breaking\":4,\"worthTrip\":4}"
+            }
+        },
+        {
+            "id": "7ca02db6-066a-4609-a196-b576b9fd0e28",
+            "name": "worth the trip out of range",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\",\"message\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"worthTrip\"}}}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"breaking\":4,\"worthTrip\":6}"
+            }
+        },
+        {
+            "id": "2e09ed85-5521-4d3c-b300-465942e4d2a6",
+            "name": "no answer to whether it was worth the trip",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 400,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"error\",\"field\",\"message\"],\"properties\":{\"error\":{\"const\":\"validation\"},\"field\":{\"const\":\"worthTrip\"}}}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"spotId\":\"{{spotId}}\",\"at\":\"2025-01-14T20:00:00Z\",\"size\":2,\"breaking\":4}"
             }
         }
     ],

@@ -19,7 +19,7 @@ export const FAQ: readonly FaqEntry[] = [
     id: 'scores',
     question: 'How are the scores worked out?',
     answer:
-      'If you have rated a spot in similar conditions, its score comes from those ratings. Otherwise it comes from the forecast: the size of the swell against the range you like, the time between waves, and the wind. One bad part pulls the whole score down.',
+      'If you have logged surfs at a spot in similar conditions, its score is how much those were worth the trip, on average. Size and breaking are kept but do not change it. Otherwise it comes from the forecast: the size of the swell against the range you like, the time between waves, and the wind. One bad part pulls the whole score down.',
     onLanding: true,
   },
   {
