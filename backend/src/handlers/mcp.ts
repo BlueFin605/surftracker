@@ -1,9 +1,10 @@
-// MCP Lambda entry (built to dist/mcp/index.js). Its role has no access to any data.
+// MCP Lambda entry (built to dist/mcp/index.js). Its role has no access to any data, so the tools answer access_off.
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { createRemoteJWKSet } from 'jose';
 import { verifyAccessToken } from '../mcp/auth';
 import { route, type Deps } from '../mcp/http';
 import { createMcp } from '../mcp/server';
+import { ToolError } from '../mcp/tools';
 
 function need(name: string): string {
   const value = process.env[name];
@@ -17,7 +18,10 @@ const jwks = createRemoteJWKSet(new URL(`${config.issuer}/.well-known/jwks.json`
 const deps: Deps = {
   config,
   verify: (token) => verifyAccessToken(token, { issuer: config.issuer, resource: config.resource, jwks }),
-  serve: createMcp(),
+  // Opening a person's records comes with the data role and the access setting. Until then nothing is read.
+  serve: createMcp(async () => {
+    throw new ToolError('access_off', 'Reading your Surf Tracker data from an assistant is not switched on yet.');
+  }),
   log: (line) => console.log(line),
 };
 

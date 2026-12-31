@@ -101,7 +101,7 @@ You need the .NET 10 SDK, the AWS CDK CLI, AWS credentials, a Route 53 hosted zo
    cdk deploy -c globalCertArn=<certificate ARN>
    ```
 
-   With `identity` set, the stack also serves an MCP server at `https://api.<domain>/mcp` for AI assistants. Sign-in works once the pool has a resource server with that address as its identifier, and lets the assistant in. So far the server only reports who is signed in.
+   With `identity` set, the stack also serves an MCP server at `https://api.<domain>/mcp` for AI assistants. Sign-in works once the pool has a resource server with that address as its identifier, and lets the assistant in. It has tools to list places and logged surfs, but it cannot read any data yet, so they answer that this is not switched on.
 
    `-c configFile=<path>` reads the settings from somewhere else. `-c identityUserPoolId=... -c identityDomain=...` override `identity`.
 

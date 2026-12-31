@@ -7,7 +7,7 @@ Built with: Node.js 24, TypeScript, the AWS SDK for DynamoDB, the MCP server SDK
 ## Where things are
 
 - `src/handlers/api.ts`: the Lambda entry point. `src/api.ts` assembles the routes and `src/router.ts` matches them and shapes errors.
-- `src/handlers/mcp.ts`: the MCP Lambda entry point. `src/mcp/` holds the token check (`auth.ts`), the HTTP handling and sign-in metadata (`http.ts`) and the tools (`server.ts`).
+- `src/handlers/mcp.ts`: the MCP Lambda entry point. `src/mcp/` holds the token check (`auth.ts`), the HTTP handling and sign-in metadata (`http.ts`) and the server (`server.ts`) with its tools (`tools.ts`: `list_places`, `list_ratings`). The Lambda cannot read any data yet, so both answer `access_off`.
 - `src/routes/`: `places.ts`, `ratings.ts`, `forecast.ts` (a location's week, and best), `profile.ts` (the swell a person prefers, and their forecast sites) and `crew.ts` (sharing with others). The comment at the top of each is its endpoint contract.
 - `src/conditions/`: `open-meteo.ts` is the client; `lookup.ts` groups places into shared requests and adds the cache and the daily limits.
 - `src/db.ts`: data access and the table's key layout. `src/db-memory.ts` is the version tests use.
