@@ -11,10 +11,11 @@
  * can change or delete it: to anyone else it is not found.
  */
 import { randomUUID } from 'node:crypto';
-import { mergePatch, newestFirst, parseIsoTime, parseRating, RATING_FIELDS, type ForecastDay, type Rating, type SurfLog } from '@surftracker/surf-core';
+import { mergePatch, parseIsoTime, parseRating, RATING_FIELDS, type ForecastDay, type Rating } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { openStore, type Store } from '../crew';
 import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
+import { surfLog } from '../views';
 
 /** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
 async function keepDay(store: Store, rating: Rating, day: ForecastDay): Promise<void> {
@@ -36,12 +37,7 @@ export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
 
   return [
     route('GET', '/ratings', async (ctx) => {
-      const { locationId } = ctx.query;
-      const store = await storeFor(ctx);
-      const [ratings, crewRatings] = await Promise.all([store.ratings(), store.crewRatings()]);
-      const wanted = <R extends Rating>(all: R[]): R[] => all.filter((r) => locationId === undefined || r.locationId === locationId).sort(newestFirst);
-      const body: SurfLog = { ratings: wanted(ratings), crewRatings: wanted(crewRatings) };
-      return { status: 200, body };
+      return { status: 200, body: await surfLog(await storeFor(ctx), ctx.query.locationId) };
     }),
 
     route('POST', '/ratings', async (ctx) => {

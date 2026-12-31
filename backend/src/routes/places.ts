@@ -15,15 +15,8 @@ import { randomUUID } from 'node:crypto';
 import { LOCATION_FIELDS, SPOT_FIELDS, mergePatch, parseLocation, parseNewLocation, parseSpot, type Location, type LocationWithSpots, type Rating, type Spot } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { openStore, type Store } from '../crew';
-import type { Places } from '../crew-places';
 import { HttpError, patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
-import { byCreated } from '../store';
-
-/** Each location with its spots, oldest first. */
-export function withSpots({ locations, spots }: Places): LocationWithSpots[] {
-  const inOrder = [...spots].sort(byCreated);
-  return [...locations].sort(byCreated).map((l) => ({ ...l, spots: inOrder.filter((s) => s.locationId === l.id) }));
-}
+import { listPlaces } from '../views';
 
 /** FR2.4: ratings are only deleted along with a place once the person has seen how many there are. */
 function requireConfirmation(query: RequestCtx['query'], ratings: readonly Rating[]): void {
@@ -43,8 +36,7 @@ export function placeRoutes({ db, now }: ApiDeps): Route[] {
   return [
     route('GET', '/locations', async (ctx) => {
       const store = await storeFor(ctx);
-      const [locations, spots] = await Promise.all([store.locations(), store.spots()]);
-      return { status: 200, body: { locations: withSpots({ locations, spots }) } };
+      return { status: 200, body: { locations: await listPlaces(store) } };
     }),
 
     route('POST', '/locations', async (ctx) => {

@@ -11,7 +11,8 @@ Built with: Node.js 24, TypeScript, the AWS SDK for DynamoDB, the MCP server SDK
 - `src/routes/`: `places.ts`, `ratings.ts`, `forecast.ts` (a location's week, and best), `profile.ts` (the swell a person prefers, and their forecast sites) and `crew.ts` (sharing with others). The comment at the top of each is its endpoint contract.
 - `src/conditions/`: `open-meteo.ts` is the client; `lookup.ts` groups places into shared requests and adds the cache and the daily limits.
 - `src/db.ts`: data access and the table's key layout. `src/db-memory.ts` is the version tests use.
-- `src/crew.ts`: who is in a crew, and so whose records a person may read. The routes get at places and ratings through its `openStore`. `src/crew-places.ts` decides which places are copied on joining and leaving.
+- `src/crew.ts`: who is in a crew, and so whose records a person may read. The routes get at places and ratings through its `openStore`, and the MCP server through `openReadStore`, which writes nothing: it does not finish anyone's join, and names the crewmates it leaves out. `src/crew-places.ts` decides which places are copied on joining and leaving.
+- `src/views.ts`: what a person is shown (places, the surf log, a location's week, best), put together from either store, so the web app and the tools agree. `test/mcp/imports.test.ts` keeps `src/mcp/` off the database.
 - `src/store.ts`: the records of one person, and the places of a person or a crew. The day kept with a rating is a record of its own. `src/older-records.ts` brings places and ratings in an older shape up to date as they are read.
 - `src/local.ts`, `src/local-adapter.ts`, `src/fixture-fetch.ts`: the local server, which can answer from saved forecasts. Not part of the Lambda.
 - `scripts/`: the bundler and the local table setup.

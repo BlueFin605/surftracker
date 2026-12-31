@@ -68,6 +68,21 @@ export const crewKey = (crewId: string): Key => ({ pk: crewPk(crewId), sk: 'CREW
 export const membershipKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'CREW' });
 export const ratingKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${RATING_PREFIX}${id}` });
 /** Outside RATING_PREFIX, so listing ratings does not read their days. */
+/** `db` for reading only: any write is a mistake, and fails. */
+export function readOnly(db: Db): Db {
+  const refuse = async (): Promise<never> => {
+    throw new Error('Nothing may be written here');
+  };
+  return {
+    getItem: (pk, sk) => db.getItem(pk, sk),
+    queryItems: (pk, skPrefix) => db.queryItems(pk, skPrefix),
+    putItem: refuse,
+    deleteItem: refuse,
+    addToCounter: refuse,
+    transact: refuse,
+  };
+}
+
 export const ratingDayKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `RATINGDAY#${id}` });
 
 export const profileKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'PROFILE' });

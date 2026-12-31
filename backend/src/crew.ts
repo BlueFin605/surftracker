@@ -1,5 +1,6 @@
 /**
- * Crews: who is in one, and so whose records a person may read. `openStore` is the way the routes reach shared records.
+ * Crews: who is in one, and so whose records a person may read. `openStore` is the way the routes reach shared records,
+ * and `openReadStore` the way the MCP server does, without writing anything.
  *
  * The crew item holds its members and invites, with a version. Every change to who is in it is one transaction over that
  * item and the person's membership, so the two never disagree. Places are copied and keep their ids:
@@ -10,7 +11,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { isSameName, type CrewPerson, type CrewRating, type Invite, type Location, type PlaceMatches, type Rating, type Spot } from '@surftracker/surf-core';
 import { placesToKeep, planJoin, type JoinPlan, type Places } from './crew-places';
-import { ConditionFailedError, crewKey, crewPk, membershipKey, userPk, type Db } from './db';
+import { ConditionFailedError, crewKey, crewPk, membershipKey, readOnly, userPk, type Db } from './db';
 import { HttpError, notFound } from './router';
 import { inBatches, personRecords, placeRecords, toRecord } from './store';
 
@@ -119,13 +120,30 @@ async function finishJoining(db: Db, sub: string, { toDo, ...membership }: Membe
   }
 }
 
-/** The crew a person is in, and who they are in it. Undefined when they are in none. */
-export async function crewOf(db: Db, sub: string): Promise<{ crew: StoredCrew; me: Member } | undefined> {
+/**
+ * Called for each membership that is read, the person's own or a crewmate's. False when their places and ratings are
+ * not ready to be read, because their joining is unfinished.
+ */
+type MakeReady = (db: Db, sub: string, membership: Membership) => Promise<boolean>;
+
+/** Finishes an unfinished join, so everyone is always ready. */
+const finishing: MakeReady = async (db, sub, membership) => {
+  await finishJoining(db, sub, membership);
+  return true;
+};
+
+/** Writes nothing, so whoever has not finished joining is not ready. */
+const asItIs: MakeReady = async (_db, _sub, { toDo }) => !toDo;
+
+const UNFINISHED = 'Open Surf Tracker once to finish joining your crew, then try again.';
+
+async function membershipOf(db: Db, sub: string, makeReady: MakeReady): Promise<{ crew: StoredCrew; me: Member } | undefined> {
   // The two reads can fall either side of a change, so a mismatch is read again.
   return retryOnClash(async () => {
     const membership = await readMembership(db, sub);
     if (!membership) return undefined;
-    await finishJoining(db, sub, membership);
+    // Their own places are not all in the crew yet, so what they would be shown is incomplete.
+    if (!(await makeReady(db, sub, membership))) throw new HttpError(409, 'join_unfinished', { message: UNFINISHED });
     const crew = await readCrew(db, membership.crewId);
     const me = crew?.members.find((m) => m.id === membership.memberId);
     if (!crew || !me) throw new ConditionFailedError();
@@ -133,29 +151,34 @@ export async function crewOf(db: Db, sub: string): Promise<{ crew: StoredCrew; m
   });
 }
 
-/** False when they have left since the crew was read. Otherwise their places and ratings are ready to be read. */
-async function isStillIn(db: Db, crewId: string, member: Member): Promise<boolean> {
+/** The crew a person is in, and who they are in it. Undefined when they are in none. */
+export const crewOf = (db: Db, sub: string): Promise<{ crew: StoredCrew; me: Member } | undefined> => membershipOf(db, sub, finishing);
+
+/** `gone` when they have left since the crew was read. */
+async function standingOf(db: Db, crewId: string, member: Member, makeReady: MakeReady): Promise<'ready' | 'unfinished' | 'gone'> {
   const membership = await readMembership(db, member.sub);
-  if (membership?.crewId !== crewId || membership.memberId !== member.id) return false;
-  await finishJoining(db, member.sub, membership);
-  return true;
+  if (membership?.crewId !== crewId || membership.memberId !== member.id) return 'gone';
+  return (await makeReady(db, member.sub, membership)) ? 'ready' : 'unfinished';
 }
 
-/** Everything a person may use: their own ratings, the places they own or share, and the rest of the crew's ratings. */
-export async function openStore(db: Db, sub: string) {
-  const mine = await crewOf(db, sub);
+/** Whose records a person may read, and the reads that take in the whole crew. */
+async function reach(db: Db, sub: string, makeReady: MakeReady) {
+  const mine = await membershipOf(db, sub, makeReady);
   const others: { by: CrewPerson; records: ReturnType<typeof personRecords> }[] = [];
+  const leftOut: CrewPerson[] = [];
   if (mine) {
     const members = mine.crew.members.filter((m) => m.id !== mine.me.id);
-    const areIn = await Promise.all(members.map((m) => isStillIn(db, mine.crew.id, m)));
-    for (const { id, name, sub } of members.filter((_, i) => areIn[i])) others.push({ by: { id, name }, records: personRecords(db, sub) });
+    const standings = await Promise.all(members.map((m) => standingOf(db, mine.crew.id, m, makeReady)));
+    for (const [i, { id, name, sub }] of members.entries()) {
+      if (standings[i] === 'ready') others.push({ by: { id, name }, records: personRecords(db, sub) });
+      if (standings[i] === 'unfinished') leftOut.push({ id, name });
+    }
   }
   return {
-    ...personRecords(db, sub),
-    ...placeRecords(db, mine ? crewPk(mine.crew.id) : userPk(sub)),
-    /** Goes on the places added to a crew. */
-    addedBy: mine && { addedBy: mine.me.id },
-
+    mine,
+    placesPk: mine ? crewPk(mine.crew.id) : userPk(sub),
+    /** Crewmates who have not finished joining, so nothing of theirs is shown. */
+    leftOut,
     async crewRatings(): Promise<CrewRating[]> {
       const each = await Promise.all(others.map(async ({ by, records }) => (await records.ratings()).map((rating) => ({ ...rating, by }))));
       return each.flat();
@@ -168,7 +191,33 @@ export async function openStore(db: Db, sub: string) {
     },
   };
 }
+
+/** Everything a person may use: their own ratings, the places they own or share, and the rest of the crew's ratings. */
+export async function openStore(db: Db, sub: string) {
+  const { mine, placesPk, crewRatings, crewRating } = await reach(db, sub, finishing);
+  return {
+    ...personRecords(db, sub),
+    ...placeRecords(db, placesPk),
+    /** Goes on the places added to a crew. */
+    addedBy: mine && { addedBy: mine.me.id },
+    crewRatings,
+    crewRating,
+  };
+}
 export type Store = Awaited<ReturnType<typeof openStore>>;
+
+/**
+ * The reads of `openStore`, and nothing else: for the MCP server, which must not change anything by looking. A person
+ * whose own join is unfinished gets `join_unfinished`, and a crewmate with one is named in `leftOut`.
+ */
+export async function openReadStore(db: Db, sub: string) {
+  const reading = readOnly(db);
+  const { placesPk, leftOut, crewRatings, crewRating } = await reach(reading, sub, asItIs);
+  const { location, locations, spot, spots } = placeRecords(reading, placesPk);
+  const { rating, ratingIfAny, ratings, ratingDay, savedPreferences, profile } = personRecords(reading, sub);
+  return { location, locations, spot, spots, rating, ratingIfAny, ratings, ratingDay, savedPreferences, profile, crewRatings, crewRating, leftOut };
+}
+export type ReadStore = Awaited<ReturnType<typeof openReadStore>>;
 
 async function requireNoCrew(db: Db, sub: string): Promise<void> {
   if (await readMembership(db, sub)) throw new HttpError(409, 'already_in_crew');
