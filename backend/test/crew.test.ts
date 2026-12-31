@@ -85,7 +85,9 @@ describe('starting a crew', () => {
     const replies = await Promise.all([api.start(), api.start()]);
     expect(replies.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await api.names('u1')).toEqual([['Omaha', ['North end']]]);
-    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREW#'))).toHaveLength(3);
+    // One crew, with its one location and spot.
+    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREWREC#'))).toHaveLength(1);
+    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREW#'))).toHaveLength(2);
   });
 });
 
@@ -470,7 +472,7 @@ describe('leaving', () => {
     const api = await twoInACrew();
     await api.remove('Sam', 'u2');
     await api.remove('Dean', 'u1');
-    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREW#'))).toEqual([]);
+    expect([...api.db.items.values()].filter((i) => /^(CREW|CREWREC|MEMBER)#/.test(i.pk))).toEqual([]);
     expect(await api.join(api.link, 'u3', 'Alex')).toEqual(NOT_FOUND);
     expect((await api.names('u1'))[0]).toEqual(['Omaha', ['North end']]);
     expect((await api.log('u1')).ratings.map((r) => r.id)).toEqual([api.deans.id]);

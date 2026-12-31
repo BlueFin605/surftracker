@@ -95,8 +95,8 @@ describe('DynamoDB Db', () => {
 describe('transactions', () => {
   const cancelled = (...codes: string[]) =>
     Object.assign(new Error('cancelled'), { name: 'TransactionCanceledException', CancellationReasons: codes.map((Code) => ({ Code })) });
-  const crew = { pk: 'CREW#c', sk: 'CREW', version: 2 };
-  const membership = { pk: 'USER#u1', sk: 'CREW' };
+  const crew = { pk: 'CREWREC#c', sk: 'CREW', version: 2 };
+  const membership = { pk: 'MEMBER#u1', sk: 'CREW' };
 
   it('ask DynamoDB to write everything only if every condition holds', async () => {
     const { client, sent } = fakeClient([]);
