@@ -31,12 +31,13 @@ export async function asNewPerson(page: Page): Promise<typeof headers> {
   return newcomer;
 }
 
-/** Removes the local users' crew, places and ratings, puts the profile back to the default, and keeps the map from fetching real tiles. */
+/** Removes the local users' crew, places and ratings, puts the profile back to the default and assistant access to off, and keeps the map from fetching real tiles. */
 export async function startClean(page: Page, request: APIRequestContext): Promise<void> {
   await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
   await clear(request, headers);
   await clear(request, friend);
   expect((await request.patch(`${API}/profile`, { headers, data: { minSwellM: 0.7, maxSwellM: 1.5, forecastSites: ['Surfline', 'SwellMap'] } })).ok()).toBe(true);
+  expect((await request.patch(`${API}/assistant-access`, { headers, data: { access: 'off' } })).ok()).toBe(true);
 }
 
 /** Adds a place through the API, for tests that are not about adding places. Gives the spot's id. */
