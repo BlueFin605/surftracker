@@ -54,20 +54,33 @@ interface Proven {
 export function sessions(settings: ScopeSettings): OpenSession {
   const { readRoleArn, dataRoleArn, assume, connect, now } = settings;
   if (!readRoleArn || !dataRoleArn) throw new Error('The data roles are not configured');
-  // Keyed on role and every tag, so a changed member list never reuses what an earlier one opened.
-  const cache = new Map<string, { db: Db; expiresAt: number }>();
+  // Keyed on role and every tag, so a changed member list never reuses what an earlier one opened. It holds the
+  // promise, so reads made at the same time share one assume.
+  const cache = new Map<string, Promise<{ db: Db; expiresAt: number }>>();
 
-  async function connected(roleArn: string, tags: Record<string, string>): Promise<Db> {
+  function connected(roleArn: string, tags: Record<string, string>): Promise<Db> {
     const key = JSON.stringify([roleArn, tags]);
-    const hit = cache.get(key);
-    if (hit && hit.expiresAt - MARGIN_MS > now().getTime()) return hit.db;
-    const name = `mcp-${tags['userId']!.replace(/[^\w+=,.@-]/g, '')}`.slice(0, 64);
-    const credentials = await assume(roleArn, name, tags);
-    const db = connect(credentials);
-    cache.delete(key);
-    if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value!);
-    cache.set(key, { db, expiresAt: credentials.expiration.getTime() });
-    return db;
+    const open = async () => {
+      const name = `mcp-${tags['userId']!.replace(/[^\w+=,.@-]/g, '')}`.slice(0, 64);
+      const credentials = await assume(roleArn, name, tags);
+      return { db: connect(credentials), expiresAt: credentials.expiration.getTime() };
+    };
+    const keep = () => {
+      const opening = open();
+      cache.delete(key);
+      if (cache.size >= MAX_CACHED) cache.delete(cache.keys().next().value!);
+      cache.set(key, opening);
+      // A failure is not kept.
+      opening.catch(() => cache.get(key) === opening && cache.delete(key));
+      return opening;
+    };
+    const held = cache.get(key);
+    if (!held) return keep().then(({ db }) => db);
+    return held.then((hit) => {
+      if (hit.expiresAt - MARGIN_MS > now().getTime()) return hit.db;
+      // Another read may have renewed it while this one waited.
+      return (cache.get(key) === held ? keep() : cache.get(key)!).then(({ db }) => db);
+    });
   }
 
   /** A `Db` that learns from what is read through it which tags to ask for next. */

@@ -35,6 +35,16 @@ describe('the data scope', () => {
     ]);
   });
 
+  it('assumes once for reads made at the same time', async () => {
+    const api = setupApi();
+    await allow(api, 'ana', 'read');
+    const { open, assumed } = ruled(api.db);
+    const session = await open('ana');
+    const store = await session.store();
+    await Promise.all([store.ratings(), store.locations(), store.spots(), session.countCall()]);
+    expect(assumed).toHaveLength(1);
+  });
+
   it('uses the role that may write only once the person allows changes', async () => {
     const api = setupApi();
     await allow(api, 'ana', 'change');
