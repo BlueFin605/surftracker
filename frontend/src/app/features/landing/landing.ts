@@ -24,9 +24,9 @@ export class Landing {
   protected readonly features: readonly Feature[] = [
     {
       title: 'Log each surf',
-      text: 'Say if the size was right for you and how it was breaking. The swell, wind and tide are filled in, and you can correct them.',
+      text: 'Say if the size was right for you, how it was breaking and whether it was worth the trip. The swell, wind and tide are filled in, and you can correct them.',
       shot: 'log.png',
-      alt: 'Rating a surf: perfect size, and breaking well',
+      alt: 'Rating a surf: choosing whether it was worth the trip',
     },
     {
       title: 'Check a beach',

@@ -89,7 +89,7 @@ try {
   await page.getByTestId('size-5').check();
   await page.getByTestId('breaking-4').check();
   await page.getByTestId('worth-4').check();
-  await page.getByTestId('size-1').evaluate((box) => box.closest('fieldset').scrollIntoView());
+  await page.getByTestId('worth-1').evaluate((box) => box.closest('fieldset').scrollIntoView({ block: 'center' }));
   await save(await page.screenshot(), 'log');
 
   await page.goto('/check');
