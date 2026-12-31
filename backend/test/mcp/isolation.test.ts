@@ -208,7 +208,7 @@ describe('errors', () => {
   it('says who is left out because their join is unfinished', async () => {
     const world = await twoStrangers();
     await sameCrew(world.api);
-    const item = (await world.api.db.getItem(`USER#${B}`, 'CREW'))!;
+    const item = (await world.api.db.getItem(`MEMBER#${B}`, 'CREW'))!;
     await world.api.db.putItem({ ...item, toDo: { added: { locations: [], spots: [] }, moves: {} } });
     for (const name of await toolNames(world.api)) {
       expect((await call(world.api, A, name)).body).toMatchObject({ leftOut: ['Bo'], leftOutNote: expect.stringContaining('Surf Tracker') });

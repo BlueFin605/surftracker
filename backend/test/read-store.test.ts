@@ -49,7 +49,7 @@ const table = (api: Api): string => JSON.stringify([...api.db.items].sort(([a], 
 
 /** Leaves Dean's own join half done, by putting back what `finishJoining` removes. */
 async function unfinish(api: Api, sub: string): Promise<void> {
-  const item = (await api.db.getItem(`USER#${sub}`, 'CREW'))!;
+  const item = (await api.db.getItem(`MEMBER#${sub}`, 'CREW'))!;
   await api.db.putItem({ ...item, toDo: { added: { locations: [], spots: [] }, moves: {} } });
 }
 
@@ -103,6 +103,19 @@ describe('the read store', () => {
     const before = table(api);
     await expect(openReadStore(api.db, 'u1')).rejects.toMatchObject({ code: 'join_unfinished' });
     await expect(openReadStore(api.db, 'u2')).rejects.toMatchObject({ code: 'join_unfinished' });
+    expect(table(api)).toBe(before);
+  });
+
+  it('gives nothing of a crew to a membership that names someone else', async () => {
+    const api = await twoPeople();
+    await joinSam(api);
+    const theirs = (await api.db.getItem('MEMBER#u1', 'CREW'))!;
+    await api.db.putItem({ ...theirs, pk: 'MEMBER#u3', toDo: { added: { locations: [], spots: [] }, moves: {} } });
+    const before = table(api);
+    const store = await openReadStore(api.db, 'u3');
+    expect(await listPlaces(store)).toEqual([]);
+    expect(await surfLog(store)).toEqual({ ratings: [], crewRatings: [] });
+    expect(store.leftOut).toEqual([]);
     expect(table(api)).toBe(before);
   });
 

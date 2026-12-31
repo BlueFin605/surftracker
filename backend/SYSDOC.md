@@ -15,6 +15,6 @@ Built with: Node.js 24, TypeScript, the AWS SDK for DynamoDB, the MCP server SDK
 - `src/views.ts`: what a person is shown (places, the surf log, a location's week, best), put together from either store, so the web app and the tools agree. `test/mcp/imports.test.ts` keeps `src/mcp/` off the database.
 - `src/store.ts`: the records of one person, and the places of a person or a crew. The day kept with a rating is a record of its own. `src/older-records.ts` brings places and ratings in an older shape up to date as they are read.
 - `src/local.ts`, `src/local-adapter.ts`, `src/fixture-fetch.ts`: the local server, which can answer from saved forecasts. Not part of the Lambda.
-- `scripts/`: the bundler and the local table setup.
+- `scripts/`: the bundler, the local table setup, and `move-crew-records.ts`, a one-off that moves crew and membership records to their own keys (its logic is `src/move-crew-records.ts`; delete both once the live records have moved).
 - `test/`: Vitest tests. `test/fixtures/` holds saved Open-Meteo replies.
 - `tests/api/`: the FullyRested API collection.

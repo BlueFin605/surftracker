@@ -142,11 +142,13 @@ async function membershipOf(db: Db, sub: string, makeReady: MakeReady): Promise<
   return retryOnClash(async () => {
     const membership = await readMembership(db, sub);
     if (!membership) return undefined;
-    // Their own places are not all in the crew yet, so what they would be shown is incomplete.
-    if (!(await makeReady(db, sub, membership))) throw new HttpError(409, 'join_unfinished', { message: UNFINISHED });
     const crew = await readCrew(db, membership.crewId);
     const me = crew?.members.find((m) => m.id === membership.memberId);
     if (!crew || !me) throw new ConditionFailedError();
+    // A membership that names someone else's place in a crew gives nothing. This comes before anything is written.
+    if (me.sub !== sub) return undefined;
+    // Their own places are not all in the crew yet, so what they would be shown is incomplete.
+    if (!(await makeReady(db, sub, membership))) throw new HttpError(409, 'join_unfinished', { message: UNFINISHED });
     return { crew, me };
   });
 }

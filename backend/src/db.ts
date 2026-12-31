@@ -8,14 +8,16 @@
  *   rating            pk=USER#{sub}         sk=RATING#{ratingId}
  *   rating's day      pk=USER#{sub}         sk=RATINGDAY#{ratingId}
  *   profile           pk=USER#{sub}         sk=PROFILE
- *   membership        pk=USER#{sub}         sk=CREW                (which crew they are in)
- *   crew              pk=CREW#{crewId}      sk=CREW                (members, invites, version)
+ *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
+ *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)
  *   crew's location   pk=CREW#{crewId}      sk=LOC#{locationId}
  *   crew's spot       pk=CREW#{crewId}      sk=SPOT#{spotId}
  *   conditions cache  pk=COND#{lat},{lon}   sk=DAY#{yyyy-mm-dd}    (ttl)
  *   lookup counter    pk=GLOBAL|USER#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl)
  * The key builders put every personal record in its owner's partition, so another person's id is simply not found.
  * Which other partitions a person may read is decided in `crew.ts`, from their membership only.
+ * Membership and crew records have partitions of their own because AWS access rules can only tell partitions apart: the
+ * MCP server may write a person's records and a crew's places, and must not be able to rewrite who is in a crew.
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
@@ -64,8 +66,8 @@ export const crewPk = (crewId: string): string => `CREW#${crewId}`;
 /** Places belong to a person or to a crew, so their keys take the partition. */
 export const locationKey = (pk: string, id: string): Key => ({ pk, sk: `${LOCATION_PREFIX}${id}` });
 export const spotKey = (pk: string, id: string): Key => ({ pk, sk: `${SPOT_PREFIX}${id}` });
-export const crewKey = (crewId: string): Key => ({ pk: crewPk(crewId), sk: 'CREW' });
-export const membershipKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'CREW' });
+export const crewKey = (crewId: string): Key => ({ pk: `CREWREC#${crewId}`, sk: 'CREW' });
+export const membershipKey = (sub: string): Key => ({ pk: `MEMBER#${sub}`, sk: 'CREW' });
 export const ratingKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${RATING_PREFIX}${id}` });
 /** Outside RATING_PREFIX, so listing ratings does not read their days. */
 /** `db` for reading only: any write is a mistake, and fails. */
