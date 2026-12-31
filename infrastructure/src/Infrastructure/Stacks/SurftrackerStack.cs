@@ -174,7 +174,8 @@ public class SurftrackerStack : Stack
             },
         });
         // The HttpApi construct has no throttle option, so set it on the stage beneath.
-        ((Apigw.CfnStage)api.DefaultStage!.Node.DefaultChild!).DefaultRouteSettings = new Apigw.CfnStage.RouteSettingsProperty
+        var stage = (Apigw.CfnStage)api.DefaultStage!.Node.DefaultChild!;
+        stage.DefaultRouteSettings = new Apigw.CfnStage.RouteSettingsProperty
         {
             ThrottlingRateLimit = 20,
             ThrottlingBurstLimit = 40,
@@ -189,6 +190,9 @@ public class SurftrackerStack : Stack
             Authorizer = new HttpUserPoolAuthorizer("JwtAuthorizer", pool, new HttpUserPoolAuthorizerProps { UserPoolClients = [client] }),
         });
 
+        // Only the shared pool's stack registers this app's /mcp address, so without it no assistant could sign in.
+        if (_config.Identity is { } shared) AddMcpServer(api, stage, shared);
+
         // The function answers its own failures with a 500, which its error count does not include.
         Alarm("ApiServerErrorsAlarm", "api-5xx", "The API answered with a server error.", api.MetricServerError(FiveMinuteSum()));
 
@@ -198,6 +202,62 @@ public class SurftrackerStack : Stack
             RecordName = _config.ApiDomain + ".",
             Target = RecordTarget.FromAlias(new ApiGatewayv2DomainProperties(domain.RegionalDomainName, domain.RegionalHostedZoneId)),
         });
+    }
+
+    /// <summary>
+    /// The server AI assistants talk to. It has its own function and role, with no access to any data, and checks
+    /// tokens itself: a refusal has to say where to sign in, which a gateway authorizer cannot.
+    /// </summary>
+    private void AddMcpServer(Apigw.HttpApi api, Apigw.CfnStage stage, SharedIdentity identity)
+    {
+        var resource = $"https://{_config.ApiDomain}/mcp";
+        var function = new LambdaFunction(this, "McpFunction", new LambdaFunctionProps
+        {
+            FunctionName = _config.Name("mcp"),
+            Runtime = Runtime.NODEJS_24_X,
+            Architecture = Architecture.ARM_64,
+            Handler = "index.handler",
+            Code = Code.FromAsset(_config.McpCodePath),
+            MemorySize = 512,
+            Timeout = Duration.Seconds(28),
+            LogGroup = new LogGroup(this, "McpLogs", new LogGroupProps
+            {
+                LogGroupName = $"/aws/lambda/{_config.Name("mcp")}",
+                Retention = RetentionDays.ONE_MONTH,
+                RemovalPolicy = RemovalPolicy.DESTROY,
+            }),
+            Environment = new Dictionary<string, string>
+            {
+                ["ISSUER"] = $"https://cognito-idp.{_config.Region}.amazonaws.com/{identity.PoolId}",
+                ["RESOURCE"] = resource,
+                ["SCOPE"] = $"{resource}/access",
+            },
+        });
+
+        var integration = new HttpLambdaIntegration("McpIntegration", function);
+        // GET and DELETE are routed so that they get a 405 rather than the web API's login check.
+        var routes = new List<Apigw.HttpRoute>(api.AddRoutes(new Apigw.AddRoutesOptions
+        {
+            Path = "/mcp",
+            Methods = [Apigw.HttpMethod.GET, Apigw.HttpMethod.POST, Apigw.HttpMethod.DELETE],
+            Integration = integration,
+        }));
+        routes.AddRange(api.AddRoutes(new Apigw.AddRoutesOptions
+        {
+            Path = "/.well-known/oauth-protected-resource/mcp",
+            Methods = [Apigw.HttpMethod.GET],
+            Integration = integration,
+        }));
+
+        // Tighter than the rest of the API, and on these routes only.
+        stage.RouteSettings = new Dictionary<string, object>
+        {
+            ["POST /mcp"] = new Dictionary<string, object> { ["ThrottlingRateLimit"] = 10, ["ThrottlingBurstLimit"] = 20 },
+            ["GET /mcp"] = new Dictionary<string, object> { ["ThrottlingRateLimit"] = 10, ["ThrottlingBurstLimit"] = 20 },
+            ["DELETE /mcp"] = new Dictionary<string, object> { ["ThrottlingRateLimit"] = 10, ["ThrottlingBurstLimit"] = 20 },
+            ["GET /.well-known/oauth-protected-resource/mcp"] = new Dictionary<string, object> { ["ThrottlingRateLimit"] = 10, ["ThrottlingBurstLimit"] = 20 },
+        };
+        foreach (var route in routes) stage.Node.AddDependency(route);
     }
 
     private (Bucket Bucket, Distribution Distribution) CreateWebsite(ICertificate certificate)

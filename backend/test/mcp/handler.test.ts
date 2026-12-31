@@ -1,0 +1,169 @@
+// Everything here goes through the real Lambda `handler`. Only the fetch of the pool's keys is replaced.
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { APIGatewayProxyEventV2 } from 'aws-lambda';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ISSUER, OTHER_APP, RESOURCE, SCOPE, jwkSet, makeKeys, makeToken, type Keys, type TokenOptions } from './tokens';
+
+let keys: Keys;
+let logs: string[];
+let fetched: string[];
+let keysAvailable: boolean;
+let handler: typeof import('../../src/handlers/mcp').handler;
+
+beforeAll(async () => {
+  keys = await makeKeys();
+});
+beforeEach(async () => {
+  [logs, fetched, keysAvailable] = [[], [], true];
+  const set = await jwkSet(keys);
+  vi.stubGlobal('fetch', async (url: string | URL) => {
+    fetched.push(String(url));
+    if (!keysAvailable) throw new TypeError('fetch failed');
+    return Response.json(set);
+  });
+  vi.spyOn(console, 'log').mockImplementation((line: string) => void logs.push(line));
+  for (const [name, value] of Object.entries({ ISSUER, RESOURCE, SCOPE })) vi.stubEnv(name, value);
+  vi.resetModules(); // A fresh handler, with no keys cached.
+  ({ handler } = await import('../../src/handlers/mcp'));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function send(method: string, path: string, headers: Record<string, string> = {}, body?: string) {
+  const event = { rawPath: path, headers, requestContext: { http: { method } }, body, isBase64Encoded: false };
+  return (await handler(event as unknown as APIGatewayProxyEventV2)) as { statusCode: number; headers: Record<string, string>; body: string };
+}
+
+const post = (message: unknown, token?: string, headers: Record<string, string> = {}) =>
+  send(
+    'POST',
+    '/mcp',
+    { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    typeof message === 'string' ? message : JSON.stringify(message),
+  );
+
+/** The JSON-RPC reply. The SDK frames replies to the 2025 protocols as a finished event stream. */
+const rpc = (res: { body: string }) => JSON.parse(res.body.startsWith('event:') ? res.body.split('\ndata: ')[1]! : res.body);
+
+const LIST = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} };
+const callWhoami = (args: object) => ({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whoami', arguments: args } });
+const METADATA = 'https://api.surftracker.example.com/.well-known/oauth-protected-resource/mcp';
+
+describe('sign-in', () => {
+  it('accepts a token for its own address, using the keys of its own pool', async () => {
+    const res = await post(LIST, await makeToken(keys));
+    expect(res.statusCode).toBe(200);
+    expect(fetched).toEqual([`${ISSUER}/.well-known/jwks.json`]);
+  });
+
+  it('with no token answers 401 and says where to sign in', async () => {
+    const res = await post(LIST);
+    expect(res.statusCode).toBe(401);
+    expect(res.headers['www-authenticate']).toBe(`Bearer resource_metadata="${METADATA}", scope="${SCOPE}"`);
+  });
+
+  async function expectRefused(options: TokenOptions) {
+    const token = await makeToken(keys, options);
+    const res = await post(LIST, token);
+    expect(res.statusCode).toBe(401);
+    expect(res.headers['www-authenticate']).toContain('error="invalid_token"');
+    expect(logs.join('')).not.toContain(token);
+  }
+
+  it('refuses an expired token', () => expectRefused({ expiresIn: Math.floor(Date.now() / 1000) - 600 }));
+  it('refuses a token from the wrong issuer', () => expectRefused({ issuer: `${ISSUER}x` }));
+  it('refuses a web app token', () => expectRefused({ omit: ['aud'], claims: { client_id: 'web-client' } }));
+  it("refuses another app's token", () => expectRefused({ claims: { aud: OTHER_APP } }));
+  it('refuses a token with a missing aud', () => expectRefused({ omit: ['aud'] }));
+
+  it('answers 503, not 401, when the keys cannot be fetched', async () => {
+    keysAvailable = false;
+    const res = await post(LIST, await makeToken(keys));
+    expect(res.statusCode).toBe(503);
+    expect(res.headers['www-authenticate']).toBeUndefined();
+  });
+
+  it('serves the metadata without a token', async () => {
+    const res = await send('GET', '/.well-known/oauth-protected-resource/mcp');
+    expect(JSON.parse(res.body)).toEqual({
+      resource: RESOURCE,
+      authorization_servers: [ISSUER],
+      scopes_supported: [SCOPE],
+      bearer_methods_supported: ['header'],
+    });
+  });
+});
+
+describe('requests', () => {
+  it.each(['GET', 'DELETE'])('%s /mcp answers 405', async (method) => {
+    const res = await send(method, '/mcp');
+    expect([res.statusCode, res.headers['allow']]).toEqual([405, 'POST']);
+  });
+
+  it('refuses a batch with 400, so one request is never many calls', async () => {
+    const res = await post([callWhoami({}), callWhoami({})], await makeToken(keys));
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain('user-1');
+  });
+
+  it('ends a request to listen for changes at once instead of holding the Lambda', { timeout: 3000 }, async () => {
+    const meta = {
+      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+      'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
+      'io.modelcontextprotocol/clientCapabilities': {},
+    };
+    const listen = { jsonrpc: '2.0', id: 1, method: 'subscriptions/listen', params: { notifications: { toolsListChanged: true }, _meta: meta } };
+    const res = await post(listen, await makeToken(keys), { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'subscriptions/listen' });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('"notifications":{}');
+  });
+
+  it('refuses a body over 1 MB', async () => {
+    expect((await post('x'.repeat(1_048_577), await makeToken(keys))).statusCode).toBe(413);
+  });
+});
+
+describe('whoami', () => {
+  it('is the only tool, read only, and takes no arguments', async () => {
+    const res = await post(LIST, await makeToken(keys));
+    expect(rpc(res).result.tools).toEqual([
+      expect.objectContaining({
+        name: 'whoami',
+        annotations: expect.objectContaining({ readOnlyHint: true, destructiveHint: false }),
+        inputSchema: expect.objectContaining({ properties: {}, additionalProperties: false }),
+      }),
+    ]);
+  });
+
+  it('refuses an argument, such as another user', async () => {
+    const res = await post(callWhoami({ user: 'someone-else' }), await makeToken(keys));
+    const reply = rpc(res);
+    expect(reply.error !== undefined || reply.result.isError === true).toBe(true);
+  });
+
+  // Claude uses both the 2026-07-28 protocol and the 2025 ones.
+  it.each(['legacy', 'auto'] as const)('gives the official client the caller (%s)', async (mode) => {
+    const fetchHandler: typeof fetch = async (input, init) => {
+      const req = new Request(input, init);
+      const res = await send(req.method, new URL(req.url).pathname, Object.fromEntries(req.headers), await req.text());
+      return new Response(res.body || null, { status: res.statusCode, headers: res.headers });
+    };
+    const client = new Client({ name: 'test', version: '1' }, mode === 'auto' ? { versionNegotiation: { mode } } : {});
+    const authorization = `Bearer ${await makeToken(keys, { claims: { sub: 'sub-xyz' } })}`;
+    await client.connect(new StreamableHTTPClientTransport(new URL(RESOURCE), { fetch: fetchHandler, requestInit: { headers: { authorization } } }));
+    const result = (await client.callTool({ name: 'whoami', arguments: {} })) as { content: { text: string }[] };
+    expect(JSON.parse(result.content[0]!.text)).toEqual({ userId: 'sub-xyz' });
+    await client.close();
+  });
+
+  it('logs the tool, outcome and duration, and never the token, arguments or result', async () => {
+    const token = await makeToken(keys, { claims: { sub: 'secret-sub' } });
+    await post(callWhoami({ note: 'private words' }), token);
+    expect(logs).toHaveLength(1);
+    expect(JSON.parse(logs[0]!)).toMatchObject({ tool: 'whoami', outcome: 'ok', durationMs: expect.any(Number) });
+    for (const secret of [token, 'private words', 'secret-sub']) expect(logs[0]).not.toContain(secret);
+  });
+});

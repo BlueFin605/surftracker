@@ -24,6 +24,9 @@ public sealed class SurftrackerConfig
     /// <summary>Folder holding the built API (index.js), relative to the folder cdk runs in.</summary>
     public string ApiCodePath { get; init; } = "../backend/dist/api";
 
+    /// <summary>The same for the MCP server.</summary>
+    public string McpCodePath { get; init; } = "../backend/dist/mcp";
+
     public string ApiDomain => $"api.{Domain}";
     public string ZoneName => Domain[(Domain.IndexOf('.') + 1)..];
     public string Name(string part) => $"{Prefix}-{part}-{Environment}";

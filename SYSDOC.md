@@ -11,7 +11,7 @@ Angular single-page app / Node.js 24 TypeScript Lambda / DynamoDB / CDK (C#, .NE
 | Path | What | Doc |
 |---|---|---|
 | `shared/surf-core` | Types, input rules, tide and similarity logic, scoring, ranking: no input or output | [SYSDOC](shared/surf-core/SYSDOC.md) |
-| `backend` | The API, the Open-Meteo client and cache, the local server, the API collection | [SYSDOC](backend/SYSDOC.md) |
+| `backend` | The API, the MCP server, the Open-Meteo client and cache, the local server, the API collection | [SYSDOC](backend/SYSDOC.md) |
 | `frontend` | The web app | [SYSDOC](frontend/SYSDOC.md) |
 | `infrastructure` | The CDK app | [SYSDOC](infrastructure/SYSDOC.md) |
 | `e2e` | The local stack and the browser tests | [SYSDOC](e2e/SYSDOC.md) |
@@ -28,6 +28,8 @@ flowchart LR
   B -->|sign in| C[Cognito]
   B -->|map tiles| OSM[OpenStreetMap]
   B -->|token| A[API Gateway] --> L[API Lambda]
+  AI[AI assistant] -->|sign in| C
+  AI -->|/mcp| A --> M[MCP Lambda]
   L --> D[(DynamoDB)]
   L -->|not cached yet| O[Open-Meteo]
 ```
