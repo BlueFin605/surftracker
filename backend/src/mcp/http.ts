@@ -59,15 +59,16 @@ function unauthorized(config: Config, tokenPresented: boolean): HttpResponse {
 
 const clip = (value: unknown): string | undefined => (typeof value === 'string' ? value.slice(0, 100) : undefined);
 
-/** Whether the body is a batch, and the two names worth logging. */
-function peek(body: string): { batch?: boolean; rpcMethod?: string | undefined; tool?: string | undefined } {
+/** Whether the body is a batch or unreadable, and the two names worth logging. */
+function peek(body: string): { batch?: boolean; unreadable?: boolean; rpcMethod?: string | undefined; tool?: string | undefined } {
   try {
     const message = JSON.parse(body) as { method?: unknown; params?: { name?: unknown } } | null;
     if (Array.isArray(message)) return { batch: true };
     const rpcMethod = clip(message?.method);
     return { rpcMethod, tool: rpcMethod === 'tools/call' ? clip(message?.params?.name) : undefined };
   } catch {
-    return {}; // Not JSON: the SDK refuses it.
+    // The SDK reads some bodies this cannot (it drops a byte order mark), and would run a batch hidden in one.
+    return { unreadable: true };
   }
 }
 
@@ -100,7 +101,8 @@ async function answer(req: HttpRequest, deps: Deps): Promise<[HttpResponse, LogF
   }
   if (!result.ok) return [unauthorized(config, true), { outcome: 'refused', reason: result.reason }];
 
-  const { batch, ...names } = peek(req.body);
+  const { batch, unreadable, ...names } = peek(req.body);
+  if (unreadable) return [json(400, { error: 'invalid_json' }), { outcome: 'error', reason: 'invalid_json' }];
   // The SDK would run up to 100 calls from one batch, past the throttle and any count of requests.
   if (batch) return [json(400, { error: 'batch_not_supported' }), { outcome: 'error', reason: 'batch' }];
 

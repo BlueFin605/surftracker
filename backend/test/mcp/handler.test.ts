@@ -109,6 +109,13 @@ describe('requests', () => {
     expect(res.body).not.toContain('user-1');
   });
 
+  // The SDK drops a byte order mark before parsing, so a body this code cannot read must not reach it.
+  it('refuses a batch hidden behind a byte order mark', async () => {
+    const res = await post(`\uFEFF${JSON.stringify([callWhoami({}), callWhoami({})])}`, await makeToken(keys));
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toContain('user-1');
+  });
+
   it('ends a request to listen for changes at once instead of holding the Lambda', { timeout: 3000 }, async () => {
     const meta = {
       'io.modelcontextprotocol/protocolVersion': '2026-07-28',
