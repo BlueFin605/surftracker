@@ -65,10 +65,10 @@ try {
   const kelp = await addPlace('Kelp Point', 'Inside', -36.3, 175.2, 100);
   const gannet = await addPlace('Gannet Beach', 'South end', -36.5, 175.3, 20);
   await addPlace('Driftwood Cove', 'Middle', -36.7, 175.4, 250);
-  await addRating(request, lantern, { size: 5, breaking: 4, note: 'Clean and fun. Stayed in for two hours.' });
-  await send('/ratings', { spotId: lantern, at: `${dateIn(-9)}T18:00:00.000Z`, size: 5, breaking: 5, note: 'As good as it gets here.' });
-  await addRating(request, kelp, { size: 4, breaking: 6, note: 'Quick, but worth the walk.' });
-  await addRating(request, gannet, { size: 3, breaking: 5, note: 'Too small on the way in.' });
+  await addRating(request, lantern, { size: 5, breaking: 4, note: 'Clean and fun. Stayed in for two hours.', worthTrip: 5 });
+  await send('/ratings', { spotId: lantern, at: `${dateIn(-9)}T18:00:00.000Z`, size: 5, breaking: 5, worthTrip: 5, note: 'As good as it gets here.' });
+  await addRating(request, kelp, { size: 4, breaking: 6, note: 'Quick, but worth the walk.', worthTrip: 4 });
+  await addRating(request, gannet, { size: 3, breaking: 5, note: 'Too small on the way in.', worthTrip: 2 });
 
   await page.goto('/best');
   await page.getByTestId('best-tomorrow').click();
@@ -88,6 +88,7 @@ try {
   await page.getByTestId('lookup-status').filter({ hasText: 'Filled in for you' }).waitFor();
   await page.getByTestId('size-5').check();
   await page.getByTestId('breaking-4').check();
+  await page.getByTestId('worth-4').check();
   await page.getByTestId('size-1').evaluate((box) => box.closest('fieldset').scrollIntoView());
   await save(await page.screenshot(), 'log');
 
@@ -101,7 +102,7 @@ try {
   await send('/crew', { name: 'Sam' });
   const { invite } = await send('/crew/invites', {});
   await send('/crew/join', { invite, name: 'Mia' }, friend);
-  await addRating(request, lantern, { size: 8, breaking: 5, note: 'Bigger than I like, but so good.' }, friend);
+  await addRating(request, lantern, { size: 8, breaking: 5, note: 'Bigger than I like, but so good.', worthTrip: 5 }, friend);
   await page.goto('/log');
   await page.getByTestId('person').first().waitFor();
   await page.getByTestId('person').first().evaluate((person) => person.parentElement.scrollIntoView());

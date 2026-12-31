@@ -311,7 +311,7 @@ export const parseRating = (input: unknown, now: Date): Checked<RatingInput> =>
       at,
       size: score(o.size, 'size', 'Size'),
       breaking: score(o.breaking, 'breaking', 'How it was breaking'),
-      ...present('worthTrip', isBlank(o.worthTrip) ? undefined : score(o.worthTrip, 'worthTrip', 'Whether it was worth the trip', MAX_SCORE)),
+      worthTrip: score(o.worthTrip, 'worthTrip', 'Whether it was worth the trip', MAX_SCORE),
       ...present('note', optionalText(o.note, 'note', 'Note', MAX_NOTE)),
       corrections: corrections(o.corrections),
       ...present('siteRatings', siteRatings(o.siteRatings)),

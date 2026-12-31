@@ -1,8 +1,8 @@
 /**
  * Ratings and the conditions that fill them in.
  *   GET    /ratings?locationId=       {ratings: [...], crewRatings: [...]} newest first; every one when locationId is left out
- *   POST   /ratings                   {spotId, at, size, breaking, worthTrip?, note?, corrections?, siteRatings?: [{site, rating}]} -> 201 rating; worthTrip is 1 to 5
- *   PATCH  /ratings/{id}              any of those; null clears an optional field, corrections and site ratings are replaced as a whole
+ *   POST   /ratings                   {spotId, at, size, breaking, worthTrip, note?, corrections?, siteRatings?: [{site, rating}]} -> 201 rating; worthTrip is 1 to 5
+ *   PATCH  /ratings/{id}              any of those; null clears an optional field (worthTrip is not one, so a rating from before it was asked needs it here), corrections and site ratings are replaced as a whole
  *   DELETE /ratings/{id}              204
  *   GET    /ratings/{id}/day          every hour of the rating's day at its location, as kept when it was saved; also for a crew member's
  *   GET    /conditions?locationId=&at= {status, conditions, day}

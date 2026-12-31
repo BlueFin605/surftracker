@@ -98,6 +98,7 @@ export const aRating = (over: Partial<Rating> = {}): Rating => ({
   at: '2026-12-20T20:00:00.000Z',
   size: 5,
   breaking: 4,
+  worthTrip: 4,
   lookedUp: { swellHeightM: 0.5, swellDirectionDeg: 45 },
   corrections: {},
   ...CREATED,

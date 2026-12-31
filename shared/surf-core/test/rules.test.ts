@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergePatch, parseCoordinates, parseForecastSites, parseIsoTime, parseLocation, parseNewLocation, parseProfile, parseRating, parseSpot, LOCATION_FIELDS } from '../src/index';
 
 const NOW = new Date('2026-12-25T10:00:00.000Z');
-const rating = { spotId: 'spot-1', at: '2026-12-25T09:00:00Z', size: 3, breaking: 4 };
+const rating = { spotId: 'spot-1', at: '2026-12-25T09:00:00Z', size: 3, breaking: 4, worthTrip: 3 };
 
 describe('location rules (FR2.1, FR5.2)', () => {
   const omaha = { name: 'Omaha', lat: -36.34, lon: 174.79 };
@@ -119,6 +119,7 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
         at: '2026-12-25T09:00:00.000Z',
         size: 3,
         breaking: 4,
+        worthTrip: 3,
         note: 'Clean',
         siteRatings: [{ site: 'Windguru', rating: 'Fair' }],
         corrections: { swellHeightM: 1.4, tideStage: 'mid', tideRising: false },
@@ -145,13 +146,9 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
     for (const good of [1, 9]) expect(parseRating({ ...rating, [field]: good }, NOW).ok).toBe(true);
   });
 
-  it('takes worthTrip as a whole number from 1 to 5, and may be left out', () => {
+  it('requires worthTrip to be a whole number from 1 to 5', () => {
     for (const worthTrip of [1, 5]) expect(parseRating({ ...rating, worthTrip }, NOW)).toMatchObject({ ok: true, value: { worthTrip } });
-    for (const worthTrip of [undefined, null]) {
-      const result = parseRating({ ...rating, worthTrip }, NOW);
-      expect(result.ok && 'worthTrip' in result.value).toBe(false);
-    }
-    for (const worthTrip of [0, 6, 2.5, '3', true]) {
+    for (const worthTrip of [0, 6, 2.5, '3', true, undefined, null]) {
       expect(parseRating({ ...rating, worthTrip }, NOW)).toMatchObject({ ok: false, field: 'worthTrip' });
     }
   });
@@ -173,7 +170,7 @@ describe('rating rules (FR3.1, FR3.2, FR3.5, FR4.3, FR5.1)', () => {
 
   it('ignores looked-up values sent by the caller', () => {
     const result = parseRating({ ...rating, lookedUp: { swellHeightM: 9 }, userId: 'someone' }, NOW);
-    expect(result.ok && Object.keys(result.value)).toEqual(['spotId', 'at', 'size', 'breaking', 'corrections']);
+    expect(result.ok && Object.keys(result.value)).toEqual(['spotId', 'at', 'size', 'breaking', 'worthTrip', 'corrections']);
   });
 });
 

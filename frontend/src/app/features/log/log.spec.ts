@@ -51,6 +51,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     expect(page.get('swellHeightM-state').textContent).toBe('Corrected (looked up: 0.5)');
     await page.click('size-2');
     await page.click('breaking-4');
+    await page.click('worth-5');
     await page.fill('rating-note', 'Glassy');
     await page.fill('site-rating-1', 'Fair');
     await page.click('save-rating');
@@ -59,6 +60,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
       at,
       size: 2,
       breaking: 4,
+      worthTrip: 5,
       note: 'Glassy',
       siteRatings: [{ site: 'Windguru', rating: 'Fair' }],
       corrections: { swellHeightM: 0.8, swellPeriodS: 9, tideStage: 'high', tideRising: false },
@@ -74,7 +76,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     expect(page.get('swellHeightM-state').textContent).toBe('Looked up');
   });
 
-  it('asks for both scores, and refuses a future time', async () => {
+  it('asks for both scores and the answer, and refuses a future time', async () => {
     const page = await open('/log/new');
     await page.click('save-rating');
     expect(page.alert()).toBe('Choose a size score from 1 to 9.');
@@ -82,6 +84,10 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     await page.click('save-rating');
     expect(page.alert()).toBe('Choose how it was breaking, from 1 to 9.');
     await page.click('breaking-4');
+    await page.click('save-rating');
+    expect(page.alert()).toBe('Say whether it was worth the trip.');
+    expect([1, 2, 3, 4, 5].filter((n) => page.get<HTMLInputElement>(`worth-${n}`).checked)).toEqual([]);
+    await page.click('worth-1');
     await page.fill('rating-when', toLocalInput(new Date(Date.now() + 3_600_000).toISOString()));
     await page.click('save-rating');
     expect(page.alert()).toBe('The time cannot be in the future.');
@@ -94,16 +100,19 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     await page.fill('swellHeightM', '0.8');
     await page.click('size-2');
     await page.click('breaking-4');
+    await page.click('worth-3');
     await page.click('save-and-add');
     expect(page.get('saved').textContent).toContain('Saved.');
     expect(page.get<HTMLInputElement>('rating-when').value).toBe(WHEN);
     expect(page.get<HTMLInputElement>('breaking-4').checked).toBe(false);
+    expect(page.get<HTMLInputElement>('worth-3').checked).toBe(false);
 
     await page.fill('rating-spot', 's2');
     await page.click('size-1');
     await page.click('breaking-1');
+    await page.click('worth-2');
     await page.click('save-rating');
-    expect(page.api.addRating).toHaveBeenLastCalledWith({ spotId: 's2', at, size: 1, breaking: 1, corrections: {} });
+    expect(page.api.addRating).toHaveBeenLastCalledWith({ spotId: 's2', at, size: 1, breaking: 1, worthTrip: 2, corrections: {} });
   });
 
   it('still saves when the conditions cannot be looked up (FR4.5, NFR5)', async () => {
@@ -113,6 +122,7 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     expect(page.get('swellHeightM-state').textContent).toContain('Not available');
     await page.click('size-2');
     await page.click('breaking-4');
+    await page.click('worth-4');
     await page.click('save-rating');
     expect(page.api.addRating).toHaveBeenCalled();
     warn.mockRestore();
@@ -172,6 +182,16 @@ describe('changing a rating (FR3.4, FR4.3)', () => {
     await page.click('breaking-5');
     await page.click('save-rating');
     expect(page.api.changeRating).toHaveBeenCalledWith('r1', expect.objectContaining({ breaking: 5, note: null, corrections: { swellHeightM: 1 } }));
+  });
+
+  it('asks an older rating whether it was worth the trip before saving a change', async () => {
+    const page = await open('/log/r1', { ratings: jest.fn().mockResolvedValue([aRating({ at, worthTrip: undefined })]) });
+    await page.click('save-rating');
+    expect(page.alert()).toBe('Say whether it was worth the trip.');
+    expect(page.api.changeRating).not.toHaveBeenCalled();
+    await page.click('worth-2');
+    await page.click('save-rating');
+    expect(page.api.changeRating).toHaveBeenCalledWith('r1', expect.objectContaining({ worthTrip: 2 }));
   });
 
   it('deletes only after a yes', async () => {
@@ -283,5 +303,42 @@ describe('the log', () => {
       ['Breaking 9: dumping in the shallows', 'side-over'],
       ['Breaking 6: good, a little steep', 'side-good'],
     ]);
+  });
+});
+
+describe('surfs not yet answered', () => {
+  const mine = [aRating({ id: 'old', at, worthTrip: undefined }), aRating({ id: 'done', at, worthTrip: 5 })];
+  const sams = { ...aRating({ id: 'sams', at, worthTrip: undefined }), by: { id: 'm2', name: 'Sam' } };
+  const links = (page: Awaited<ReturnType<typeof open>>) => page.all('rating-link').map((a) => a.getAttribute('href'));
+
+  beforeEach(() => localStorage.clear());
+
+  it('says on each surf how much it was worth the trip, or that it does not say', async () => {
+    const page = await open('/log', { ratings: jest.fn().mockResolvedValue(mine) });
+    expect(page.all('worth-trip').map((el) => el.textContent)).toEqual(['Not answered: was it worth the trip?', 'Absolutely worth the trip (5 of 5)']);
+  });
+
+  it("lists only the person's own, and stays so on the way back from answering one", async () => {
+    const ratings = jest.fn().mockResolvedValue([...mine, sams]);
+    const page = await open('/log', { ratings });
+    expect(page.get('unanswered-toggle').textContent.trim()).toBe('No answer yet (1)');
+    await page.click('unanswered-toggle');
+    expect(links(page)).toEqual(['/log/old']);
+    expect(page.all('person')).toHaveLength(0);
+
+    await page.click('rating-link');
+    await page.click('worth-3');
+    ratings.mockResolvedValue([aRating({ id: 'old', at, worthTrip: 3 }), mine[1], sams]);
+    await page.click('save-rating');
+    expect(address()).toBe('/log');
+    expect(page.text()).toContain('All your surfs are answered.');
+    await page.click('unanswered-toggle');
+    expect(links(page)).toHaveLength(3);
+    expect(page.all('unanswered-toggle')).toHaveLength(0);
+  });
+
+  it('is not offered when every surf of their own is answered', async () => {
+    const page = await open('/log', { ratings: jest.fn().mockResolvedValue([mine[1], sams]) });
+    expect(page.all('unanswered-toggle')).toHaveLength(0);
   });
 });

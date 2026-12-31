@@ -353,7 +353,7 @@ describe('sharing', () => {
       await api.call('GET', `/locations/${api.dean.location.id}/forecast?from=2026-12-27`, other),
       await api.call('PATCH', `/spots/${api.dean.spot.id}`, { ...other, body: { name: 'Mine' } }),
       await api.call('DELETE', `/crew/members/${members[0]!.id}`, other),
-      await api.call('POST', '/ratings', { ...other, body: { spotId: api.dean.spot.id, at: '2025-01-14T20:00:00Z', size: 5, breaking: 5 } }),
+      await api.call('POST', '/ratings', { ...other, body: { spotId: api.dean.spot.id, at: '2025-01-14T20:00:00Z', size: 5, breaking: 5, worthTrip: 3 } }),
     ];
     for (const attempt of attempts) expect(attempt).toEqual(NOT_FOUND);
 
@@ -391,10 +391,10 @@ describe('leaving', () => {
     const at = '2025-01-14T20:00:00Z';
     // Removed during the lookup, which is before the rating is there to say that Sam needs this spot.
     justBefore(api.db, 'getItem', (pk) => pk.startsWith('COND#'), () => api.remove('Sam', 'u1'));
-    expect(await api.call('POST', '/ratings', { as: 'u2', body: { spotId, at, size: 5, breaking: 5 } })).toEqual(NOT_FOUND);
+    expect(await api.call('POST', '/ratings', { as: 'u2', body: { spotId, at, size: 5, breaking: 5, worthTrip: 3 } })).toEqual(NOT_FOUND);
     expect((await api.log('u2')).ratings).toHaveLength(1);
     justBefore(api.db, 'getItem', (pk) => pk.startsWith('COND#'), () => api.call('DELETE', `/spots/${spotId}`));
-    expect(await api.call('POST', '/ratings', { body: { spotId, at, size: 5, breaking: 5 } })).toEqual(NOT_FOUND);
+    expect(await api.call('POST', '/ratings', { body: { spotId, at, size: 5, breaking: 5, worthTrip: 3 } })).toEqual(NOT_FOUND);
   });
 
   it('takes the ratings out at once, and keeps them with the places for the person', async () => {

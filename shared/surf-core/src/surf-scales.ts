@@ -56,6 +56,15 @@ export function describeScore(scale: readonly Band[], score: number): { side: Si
   return { side: band.side, text: band.scores.find((s) => s.score === score)?.text ?? band.label };
 }
 
+/** The answers to whether a surf was worth the trip, for 1 to {@link MAX_SCORE} in order. */
+export const WORTH_TRIP_ANSWERS = [
+  'Not worth getting out of bed',
+  'Not worth the travel',
+  'Only if I was in the area and bored',
+  'If I was already in the area',
+  'Absolutely worth the trip',
+] as const;
+
 /** The points for each breaking answer, 1 to 9. Not even on both sides: a messy surf can still be surfed, one that dumps cannot. */
 const BREAKING_POINTS = [1, 3, 3, 4, 5, 4, 2, 1, 1] as const;
 

@@ -14,11 +14,12 @@ import { ConditionsForm } from './conditions-form';
 import { LoggedDay } from './logged-day';
 import { ScalePicker } from './scale-picker';
 import { SharedRating } from './shared-rating';
+import { WorthPicker } from './worth-picker';
 
 /** Logs a rating (`ratingId` is `new`) or changes one. A crew member's is only shown. */
 @Component({
   selector: 'app-rating-page',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, LoggedDay, ScalePicker, SharedRating, SiteLinks],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsForm, DataCredit, LoggedDay, ScalePicker, SharedRating, SiteLinks, WorthPicker],
   templateUrl: './rating-page.html',
 })
 export class RatingPage {
@@ -46,6 +47,7 @@ export class RatingPage {
   protected readonly breakingScale = BREAKING_SCALE;
   protected readonly size = signal<number | undefined>(undefined);
   protected readonly breaking = signal<number | undefined>(undefined);
+  protected readonly worthTrip = signal<number | undefined>(undefined);
   protected readonly note = signal('');
 
   protected readonly loadedSites = signal<LoadedSites>({ sites: [] });
@@ -130,6 +132,7 @@ export class RatingPage {
     this.spotId.set(rating.spotId);
     this.size.set(rating.size);
     this.breaking.set(rating.breaking);
+    this.worthTrip.set(rating.worthTrip);
     this.note.set(rating.note ?? '');
     const siteRatings = rating.siteRatings ?? [];
     this.ratedSites.set(siteRatings.map((r) => r.site));
@@ -200,6 +203,7 @@ export class RatingPage {
         at: fromLocalInput(this.when()),
         size: this.size(),
         breaking: this.breaking(),
+        worthTrip: this.worthTrip(),
         note: this.note(),
         corrections: this.corrections(),
         siteRatings: this.siteBoxes().map((site) => ({ site, rating: this.said().get(site) })),
@@ -215,6 +219,7 @@ export class RatingPage {
     if (field === 'spotId') return 'Choose a location and a spot.';
     if (field === 'size') return 'Choose a size score from 1 to 9.';
     if (field === 'breaking') return 'Choose how it was breaking, from 1 to 9.';
+    if (field === 'worthTrip') return 'Say whether it was worth the trip.';
     return message;
   }
 
@@ -242,6 +247,7 @@ export class RatingPage {
   private startAnother(): void {
     this.size.set(undefined);
     this.breaking.set(undefined);
+    this.worthTrip.set(undefined);
     this.note.set('');
     this.said.set(new Map());
     this.corrections.set({});

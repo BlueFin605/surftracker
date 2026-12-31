@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAKING_SCALE, SIZE_SCALE, describeScore, surfScore } from '../src/index';
+import { BREAKING_SCALE, SIZE_SCALE, WORTH_TRIP_ANSWERS, describeScore, surfScore } from '../src/index';
 
 const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -27,6 +27,18 @@ describe('the size and breaking scales', () => {
       'Dumping in the shallows',
     ]);
     expect(describeScore(BREAKING_SCALE, 9).side).toBe('over');
+  });
+});
+
+describe('whether it was worth the trip', () => {
+  it('has five answers, from 1 to 5', () => {
+    expect(WORTH_TRIP_ANSWERS).toEqual([
+      'Not worth getting out of bed',
+      'Not worth the travel',
+      'Only if I was in the area and bored',
+      'If I was already in the area',
+      'Absolutely worth the trip',
+    ]);
   });
 });
 
