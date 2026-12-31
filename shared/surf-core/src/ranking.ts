@@ -1,6 +1,5 @@
 import { angleBetween, effectiveConditions } from './conditions';
 import { forecastScore } from './forecast-score';
-import { surfScore } from './surf-scales';
 import type { BestEntry, BestPlace, Conditions, HourConditions, Profile, Rating, ScoreSource, SpotScore } from './types';
 
 /** How close two sets of conditions must be to count as similar (FR7.2). Starting values, to adjust against real trips. */
@@ -11,7 +10,7 @@ export const FIRST_DAYLIGHT_HOUR = 6;
 export const LAST_DAYLIGHT_HOUR = 20;
 
 /** The parts of a rating the scores need. */
-export type RatedConditions = Pick<Rating, 'size' | 'breaking' | 'lookedUp' | 'corrections'>;
+export type RatedConditions = Pick<Rating, 'worthTrip' | 'lookedUp' | 'corrections'>;
 
 /** Absorbs floating-point error, so 0.8 m and 1.3 m are 0.5 m apart. */
 const EPSILON = 1e-9;
@@ -48,11 +47,16 @@ export interface HistoryScore {
   ratingCount: number;
 }
 
-/** FR7.3: average score of the surfs rated in similar conditions; undefined when there are none. */
+/**
+ * FR7.3: how much the surfs in similar conditions were worth the trip, on average. Surfs without that
+ * answer are left out, from the count too; undefined when none are left.
+ */
 export function historyScore(conditions: Conditions, ratings: readonly RatedConditions[]): HistoryScore | undefined {
-  const similar = ratings.filter((r) => isSimilar(conditions, effectiveConditions(r.lookedUp, r.corrections)));
-  if (similar.length === 0) return undefined;
-  return { score: average(similar.map(surfScore)), ratingCount: similar.length };
+  const worth = ratings.flatMap(({ worthTrip, lookedUp, corrections }) =>
+    worthTrip !== undefined && isSimilar(conditions, effectiveConditions(lookedUp, corrections)) ? [worthTrip] : [],
+  );
+  if (worth.length === 0) return undefined;
+  return { score: average(worth), ratingCount: worth.length };
 }
 
 export interface HourScore {

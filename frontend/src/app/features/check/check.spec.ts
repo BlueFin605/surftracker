@@ -27,8 +27,8 @@ const aDay = (date: string, over: Partial<ForecastDay> = {}): ForecastDay => ({
   })),
   ...over,
 });
-const rated = aRating({ lookedUp: { swellHeightM: 0.5 }, breaking: 5 });
-const bigDay = aRating({ id: 'r2', lookedUp: { swellHeightM: 1.5 }, breaking: 8 });
+const rated = aRating({ lookedUp: { swellHeightM: 0.5 }, breaking: 5, worthTrip: 5 });
+const bigDay = aRating({ id: 'r2', lookedUp: { swellHeightM: 1.5 }, breaking: 8, worthTrip: 2 });
 
 describe('forecast model', () => {
   it('starts the week today, or three days before a date outside the coming week', () => {
@@ -202,7 +202,7 @@ describe('Check (FR6)', () => {
 
   it("adds the crew's ratings by name, which never count in the scores, and hides a person when asked", async () => {
     localStorage.clear();
-    const sams = { ...aRating({ id: 'r3', at: '2026-12-22T00:00:00.000Z', lookedUp: { swellHeightM: 0.5 }, breaking: 1 }), by: { id: 'm2', name: 'Sam' } };
+    const sams = { ...aRating({ id: 'r3', at: '2026-12-22T00:00:00.000Z', lookedUp: { swellHeightM: 0.5 }, breaking: 1, worthTrip: 1 }), by: { id: 'm2', name: 'Sam' } };
     const url = `/check?locationId=l1&date=${today}&hour=12&view=day`;
     const scores = async (crewRatings: (typeof sams)[]) => {
       const page = await open(url, forecastOf({ spots: [{ ...aSpot(), ratings: [bigDay, rated], crewRatings }] }));

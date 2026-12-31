@@ -15,8 +15,8 @@ import {
 } from '../src/index';
 
 const base: Conditions = { swellHeightM: 1.5, swellDirectionDeg: 350, swellPeriodS: 9, windDirectionDeg: 200, windSpeedKmh: 8, tideStage: 'mid' };
-/** A past surf of the right size that scores this much out of 5, spoiled by being too heavy if it is under 5. */
-const past = (score: number, lookedUp: Conditions = base, corrections: Conditions = {}) => ({ size: 5, breaking: 10 - score, lookedUp, corrections });
+/** A past surf that was worth the trip this much, out of 5. */
+const past = (worthTrip: number, lookedUp: Conditions = base, corrections: Conditions = {}) => ({ worthTrip, lookedUp, corrections });
 const hour = (localHour: number, conditions: Conditions): HourConditions => ({
   at: `2026-12-27T${String(localHour).padStart(2, '0')}:00:00.000Z`,
   localHour,
@@ -34,10 +34,10 @@ describe('scoreHour', () => {
 describe('similarFirst (FR6.2)', () => {
   it('puts ratings from similar conditions first, using corrections, and keeps the order otherwise', () => {
     const ratings = [past(1, { swellHeightM: 9 }), past(2, { swellHeightM: 9 }, { swellHeightM: 1.5 }), past(3)];
-    expect(similarFirst(ratings, base).map((r) => [r.breaking, r.similar])).toEqual([
-      [8, true],
-      [7, true],
-      [9, false],
+    expect(similarFirst(ratings, base).map((r) => [r.worthTrip, r.similar])).toEqual([
+      [2, true],
+      [3, true],
+      [1, false],
     ]);
   });
 });
@@ -72,9 +72,15 @@ describe('historyScore (FR7.3)', () => {
     expect(historyScore(base, ratings)).toEqual({ score: 3.5, ratingCount: 2 });
   });
 
-  it('scores each surf before averaging, so too weak and too heavy never average out to perfect', () => {
-    const surfs = [1, 9].map((breaking) => ({ size: 5, breaking, lookedUp: base, corrections: {} }));
-    expect(historyScore(base, surfs)).toEqual({ score: 1, ratingCount: 2 });
+  it('takes only whether it was worth the trip, not how big it was or how it broke', () => {
+    const perfect = { size: 5, breaking: 5, worthTrip: 1, lookedUp: base, corrections: {} };
+    expect(historyScore(base, [perfect])).toEqual({ score: 1, ratingCount: 1 });
+  });
+
+  it('leaves out surfs with no answer, from the count too', () => {
+    const unanswered = { size: 5, breaking: 5, lookedUp: base, corrections: {} };
+    expect(historyScore(base, [past(4), unanswered])).toEqual({ score: 4, ratingCount: 1 });
+    expect(historyScore(base, [unanswered])).toBeUndefined();
   });
 
   it('is undefined without a similar rating', () => {
@@ -100,6 +106,12 @@ describe('scoreSpot: best hour (FR7.1)', () => {
     const hours = [hour(8, { swellHeightM: 3 }), hour(12, { swellHeightM: 1.4 })];
     const ratings = [past(2, { swellHeightM: 3.1 }), past(1, { swellHeightM: 3.1 })];
     expect(scoreSpot(hours, ratings, DEFAULT_PROFILE)).toEqual({ source: 'ratings', ratingCount: 2, score: 1.5, best: hours[0] });
+  });
+
+  it('scores from the forecast when no similar surf says whether it was worth the trip', () => {
+    const hours = [hour(12, { swellHeightM: 1.4 })];
+    const unanswered = { lookedUp: { swellHeightM: 1.4 }, corrections: {} };
+    expect(scoreSpot(hours, [unanswered], DEFAULT_PROFILE)).toEqual(scoreSpot(hours, [], DEFAULT_PROFILE));
   });
 
   it('takes the earliest of two rated hours that tie', () => {

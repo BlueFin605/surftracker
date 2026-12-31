@@ -31,13 +31,17 @@ describe('the size and breaking scales', () => {
 });
 
 describe('surfScore', () => {
-  it('falls away from 5 on either side', () => {
-    expect(NINE.map((breaking) => surfScore({ size: 5, breaking }))).toEqual([1, 2, 3, 4, 5, 4, 3, 2, 1]);
+  it('falls away from 5 on either side of size', () => {
     expect(NINE.map((size) => surfScore({ size, breaking: 5 }))).toEqual([1, 2, 3, 4, 5, 4, 3, 2, 1]);
+  });
+
+  it('puts a messy surf, which can still be surfed, above a dumping one', () => {
+    expect(NINE.map((breaking) => surfScore({ size: 5, breaking }))).toEqual([1, 3, 3, 4, 5, 4, 2, 1, 1]);
   });
 
   it('is the lower of the two', () => {
     expect(surfScore({ size: 8, breaking: 5 })).toBe(2);
     expect(surfScore({ size: 4, breaking: 1 })).toBe(1);
+    expect(surfScore({ size: 2, breaking: 2 })).toBe(2);
   });
 });

@@ -307,7 +307,7 @@ describe('sharing', () => {
 
     // Sam rated conditions like those on this date. That scores the spot for Sam and not for Dean.
     const corrections = { swellHeightM: 0.6, swellDirectionDeg: 80, swellPeriodS: 5, windDirectionDeg: 50, tideStage: 'high' };
-    await api.call('PATCH', `/ratings/${api.sams.id}`, { as: 'u2', body: { corrections } });
+    await api.call('PATCH', `/ratings/${api.sams.id}`, { as: 'u2', body: { corrections, worthTrip: 4 } });
     const source = async (as: string) =>
       ((await api.call('GET', '/best?date=2026-12-27', { as })).body as BestPlaces).entries.find((e) => e.spotName === 'North end')?.source;
     expect(await source('u2')).toBe('ratings');
