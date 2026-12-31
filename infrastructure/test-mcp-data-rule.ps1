@@ -202,7 +202,10 @@ function Get-Checks([string]$Session, $ids) {
                 foreach ($op in 'update', 'delete') { New-Check $false $op "USER#$($m[$i])" "crewmate m$($i + 1): $op" }
             }
             New-Check $false 'transact' "USER#$($m[0])" 'crewmate m1: put in a transaction'
-            foreach ($prefix in 'MEMBER', 'AISET') { New-Check $false 'get' "$prefix#$($m[0])" "crewmate m1: get $($prefix)#" }
+            foreach ($i in 0, 18) { New-Check $true 'get' "MEMBER#$($m[$i])" "crewmate m$($i + 1): get MEMBER#" }
+            foreach ($op in 'query', 'put', 'update', 'delete') { New-Check $false $op "MEMBER#$($m[0])" "crewmate m1: $op MEMBER#" }
+            New-Check $false 'get' "AISET#$($m[0])" 'crewmate m1: get AISET#'
+            New-Check $false 'get' "MEMBER#$s" "stranger: get MEMBER#"
             New-Check $false 'update' "AICALLS#$($m[0])" 'crewmate m1: update AICALLS#'
             foreach ($op in 'get', 'put') { New-Check $false $op "USER#$s" "stranger: $op" }
             New-Check $false 'delete' "CREW#$c" '20-person crew: delete CREW#'
@@ -333,6 +336,7 @@ function Invoke-RuleTest {
         $seeds = @('GLOBAL', 'COND#0.00,0.00')
         $seeds += @($ids.User, $ids.Stranger) + $ids.Members | ForEach-Object { "USER#$_" }
         $seeds += 'MEMBER', 'AISET', 'AICALLS' | ForEach-Object { "$_#$($ids.User)" }
+        $seeds += $ids.Members | ForEach-Object { "MEMBER#$_" }
         $seeds += $ids.Crew, $ids.OtherCrew | ForEach-Object { "CREW#$_"; "CREWREC#$_" }
         foreach ($pk in $seeds) {
             $reply = Invoke-Table -Table $name -Operation 'put' -Partition $pk

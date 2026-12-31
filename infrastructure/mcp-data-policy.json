@@ -102,6 +102,36 @@
       }
     },
     {
+      "Sid": "CrewmatesMembership",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem"],
+      "Resource": "${TableArn}",
+      "Condition": {
+        "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": [
+          "MEMBER#${aws:PrincipalTag/m1, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m2, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m3, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m4, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m5, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m6, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m7, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m8, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m9, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m10, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m11, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m12, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m13, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m14, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m15, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m16, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m17, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m18, 'none'}",
+          "MEMBER#${aws:PrincipalTag/m19, 'none'}"
+        ] },
+        "Null": { "dynamodb:LeadingKeys": "false" }
+      }
+    },
+    {
       "Sid": "UnusedTags",
       "Effect": "Deny",
       "Action": ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"],
