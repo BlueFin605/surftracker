@@ -18,7 +18,8 @@ Built with: C# on .NET 10, AWS CDK v2, xUnit with CDK assertions.
 ## What the stack holds
 
 - A DynamoDB table and the API Lambda, with a one-month log group.
-- An HTTP API on `api.<domain>`. Every route needs a token, and calls are throttled.
+- An HTTP API on `api.<domain>`. Every route of the web API needs a token, and calls are throttled.
+- With a shared user pool only: the MCP Lambda (`/mcp` and its sign-in metadata), its log group and a role with no data access. Those routes have no gateway authorizer and a tighter throttle of their own.
 - A Cognito app client, in an existing user pool when the settings name one, otherwise in a pool of its own.
 - A private S3 bucket behind CloudFront for the website, and the DNS records.
 - Alarms for Lambda errors and API server errors, and a metric for failed condition lookups.
