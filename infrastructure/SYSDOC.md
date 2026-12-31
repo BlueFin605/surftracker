@@ -11,6 +11,9 @@ Built with: C# on .NET 10, AWS CDK v2, xUnit with CDK assertions.
 - `src/Infrastructure/SurftrackerConfig.cs`: reads the deployment settings.
 - `src/Infrastructure/Stacks/SurftrackerStack.cs`: the stack.
 - `test/Infrastructure.Tests/`: tests on the generated template.
+- `mcp-data-policy.json`: the policy of the MCP server's data role, keeping each person to their own records and their crew's. The one copy: the CDK is to load it too, putting the table's ARN in place of `${TableArn}`. Its last statement denies the `#none` partitions that unused session tags resolve to.
+- `test-mcp-data-rule.ps1 -Region <region> [-Profile <profile>]`: run by hand; checks that policy on a throwaway table and role in your AWS account, then removes them.
+- `test-mcp-data-rule.Tests.ps1`: `Invoke-Pester` tests of the policy and the script, with AWS mocked.
 
 ## What the stack holds
 
