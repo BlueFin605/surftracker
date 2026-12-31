@@ -308,6 +308,74 @@ Describe 'MCP data rule' {
             Assert ($script:fake.Calls -contains 'iam delete-role') 'role not removed'
         }
 
+        It 'wants five successes in a row before it trusts a session' {
+            Reset-Fake
+            # What the first session's waiting reads get, before everything works.
+            $script:fake.Canary = 0
+            $script:fake.Settled = $false
+            $script:fake.Override = {
+                param($command, $action, $key, $tags)
+                if (-not $tags -or $script:fake.Settled) { return }
+                if ($command -ne 'dynamodb get-item' -or $key -ceq 'USER#none') { $script:fake.Settled = $true; return }
+                $script:fake.Canary++
+                $pattern = 'allow', 'deny', 'allow', 'allow', 'allow', 'allow', 'deny'
+                if ($pattern[$script:fake.Canary - 1] -eq 'deny') { New-ErrorReply 'AccessDeniedException' }
+            }
+            Mock Invoke-Aws { Invoke-Fake $Arguments $Credentials }
+            Mock Start-Sleep {}
+            $run = Invoke-Run
+            Assert ($run.Code -eq 0) "exit $($run.Code)"
+            Assert ($script:fake.Canary -eq 12) "$($script:fake.Canary) reads before the checks, expected 12"
+        }
+
+        It 'tries again when the new role cannot be assumed yet' {
+            Reset-Fake
+            $script:fake.Refusals = 3
+            $script:fake.Sleeps = @()
+            $script:fake.Override = {
+                param($command)
+                if ($command -eq 'sts assume-role' -and $script:fake.Refusals -gt 0) {
+                    $script:fake.Refusals--
+                    New-ErrorReply 'AccessDenied'
+                }
+            }
+            Mock Invoke-Aws { Invoke-Fake $Arguments $Credentials }
+            Mock Start-Sleep { $script:fake.Sleeps += $Seconds }
+            $run = Invoke-Run
+            Assert ($run.Code -eq 0) "exit $($run.Code)"
+            Assert (@($script:fake.Calls | Where-Object { $_ -eq 'sts assume-role' }).Count -eq 7) 'expected 3 refusals and 4 sessions'
+            Assert (@($script:fake.Sleeps | Where-Object { $_ -eq 5 }).Count -eq 3) 'expected a wait after each refusal'
+        }
+
+        It 'gives up on a role after 24 attempts, fails and cleans up' {
+            Reset-Fake
+            $script:fake.Override = {
+                param($command)
+                if ($command -eq 'sts assume-role') { New-ErrorReply 'AccessDenied' }
+            }
+            Mock Invoke-Aws { Invoke-Fake $Arguments $Credentials }
+            Mock Start-Sleep {}
+            $run = Invoke-Run
+            Assert ($run.Code -ne 0) 'exit code was 0'
+            $attempts = @($script:fake.Calls | Where-Object { $_ -eq 'sts assume-role' }).Count
+            Assert ($attempts -eq 4 * 24) "$attempts attempts for 4 sessions"
+            Assert ($run.Text -notmatch 'PASS ') 'something passed'
+            Assert ($script:fake.Calls -contains 'iam delete-role') 'role not removed'
+        }
+
+        It 'refuses the root user before creating anything' {
+            Reset-Fake
+            $script:fake.Caller = 'arn:aws:iam::ACCOUNT:root'
+            Mock Invoke-Aws { Invoke-Fake $Arguments $Credentials }
+            Mock Start-Sleep {}
+            $run = Invoke-Run
+            Assert ($run.Code -ne 0) 'exit code was 0'
+            Assert ($run.Text -match 'sign in as an IAM user or role') 'no reason given'
+            foreach ($call in 'dynamodb create-table', 'iam create-role') {
+                Assert ($script:fake.Calls -notcontains $call) "$call was called"
+            }
+        }
+
         It 'cleans up after a failure in the middle of setup' {
             Reset-Fake
             $script:fake.Override = {

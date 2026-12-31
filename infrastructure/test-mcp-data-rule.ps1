@@ -15,11 +15,11 @@ Needs the AWS CLI, and a signed-in IAM user or role (not root) that may manage I
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Region,
-    [string]$Profile
+    [Alias('Profile')][string]$AwsProfile
 )
 
 $script:AwsRegion = $Region
-$script:AwsProfileName = $Profile
+$script:AwsProfileName = $AwsProfile
 
 # The only place that runs the AWS CLI. With -Credentials the call is made as that session; they are put in this
 # process's environment for the one call and taken out again, never written to disk or printed.
