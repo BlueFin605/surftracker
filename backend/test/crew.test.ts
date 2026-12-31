@@ -85,7 +85,9 @@ describe('starting a crew', () => {
     const replies = await Promise.all([api.start(), api.start()]);
     expect(replies.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await api.names('u1')).toEqual([['Omaha', ['North end']]]);
-    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREW#'))).toHaveLength(3);
+    // One crew, with its one location and spot.
+    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREWREC#'))).toHaveLength(1);
+    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREW#'))).toHaveLength(2);
   });
 });
 
@@ -470,7 +472,7 @@ describe('leaving', () => {
     const api = await twoInACrew();
     await api.remove('Sam', 'u2');
     await api.remove('Dean', 'u1');
-    expect([...api.db.items.values()].filter((i) => i.pk.startsWith('CREW#'))).toEqual([]);
+    expect([...api.db.items.values()].filter((i) => /^(CREW|CREWREC|MEMBER)#/.test(i.pk))).toEqual([]);
     expect(await api.join(api.link, 'u3', 'Alex')).toEqual(NOT_FOUND);
     expect((await api.names('u1'))[0]).toEqual(['Omaha', ['North end']]);
     expect((await api.log('u1')).ratings.map((r) => r.id)).toEqual([api.deans.id]);
@@ -484,5 +486,26 @@ describe('leaving', () => {
     expect((await api.log('u1')).crewRatings).toHaveLength(1);
     expect((await api.remove('Sam', 'u2')).status).toBe(204);
     expect((await api.names('u2')).map(([name]) => name)).toEqual(['Omaha', 'Piha']);
+  });
+});
+
+describe('a membership that names someone else', () => {
+  it.each(['Dean', 'Sam'])('gives nothing of the crew and changes nothing, naming %s', async (name) => {
+    const api = await twoInACrew();
+    const { crewId } = (await api.db.getItem('MEMBER#u1', 'CREW')) as unknown as { crewId: string };
+    const memberId = (await api.crewOf('u1'))!.members.find((m) => m.name === name)!.id;
+    // With a place still to be copied, which must not reach the crew.
+    const planted: Location = { ...api.dean.location, id: 'planted', name: 'Planted' };
+    await api.db.putItem({ pk: 'MEMBER#u3', sk: 'CREW', crewId, memberId, toDo: { added: { locations: [planted], spots: [] }, moves: {} } });
+    const table = () => JSON.stringify([...api.db.items].sort(([a], [b]) => a.localeCompare(b)));
+    const before = table();
+
+    expect(await api.crewOf('u3')).toBeNull();
+    expect(await api.places('u3')).toEqual([]);
+    expect(await api.log('u3')).toEqual({ ratings: [], crewRatings: [] });
+    expect(await api.call('GET', `/ratings/${api.deans.id}/day`, { as: 'u3' })).toEqual(NOT_FOUND);
+    expect(await api.call('POST', '/crew/invites', { as: 'u3' })).toEqual(NOT_FOUND);
+    expect(await api.call('DELETE', `/crew/members/${memberId}`, { as: 'u3' })).toEqual(NOT_FOUND);
+    expect(table()).toBe(before);
   });
 });

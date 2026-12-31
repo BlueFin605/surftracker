@@ -125,10 +125,12 @@ export async function crewOf(db: Db, sub: string): Promise<{ crew: StoredCrew; m
   return retryOnClash(async () => {
     const membership = await readMembership(db, sub);
     if (!membership) return undefined;
-    await finishJoining(db, sub, membership);
     const crew = await readCrew(db, membership.crewId);
     const me = crew?.members.find((m) => m.id === membership.memberId);
     if (!crew || !me) throw new ConditionFailedError();
+    // A membership that names someone else's place in a crew gives nothing. This comes before anything is written.
+    if (me.sub !== sub) return undefined;
+    await finishJoining(db, sub, membership);
     return { crew, me };
   });
 }
