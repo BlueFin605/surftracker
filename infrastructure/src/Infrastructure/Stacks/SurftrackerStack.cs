@@ -1,4 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
 using Amazon.CDK;
 using Amazon.CDK.AWS.CertificateManager;
 using Amazon.CDK.AWS.CloudFront;
@@ -6,6 +10,7 @@ using Amazon.CDK.AWS.CloudFront.Origins;
 using Amazon.CDK.AWS.CloudWatch;
 using Amazon.CDK.AWS.Cognito;
 using Amazon.CDK.AWS.DynamoDB;
+using Amazon.CDK.AWS.IAM;
 using Amazon.CDK.AWS.Lambda;
 using Amazon.CDK.AWS.Logs;
 using Amazon.CDK.AWS.Route53;
@@ -15,6 +20,7 @@ using Amazon.CDK.AwsApigatewayv2Authorizers;
 using Amazon.CDK.AwsApigatewayv2Integrations;
 using Constructs;
 using Apigw = Amazon.CDK.AWS.Apigatewayv2;
+using Attribute = Amazon.CDK.AWS.DynamoDB.Attribute;
 using Distribution = Amazon.CDK.AWS.CloudFront.Distribution;
 using LambdaFunction = Amazon.CDK.AWS.Lambda.Function;
 using LambdaFunctionProps = Amazon.CDK.AWS.Lambda.FunctionProps;
@@ -40,7 +46,7 @@ public class SurftrackerStack : Stack
         var table = CreateTable();
         var (pool, client, authDomain) = CreateLogin();
         var function = CreateFunction(table);
-        CreateApi(function, pool, client);
+        CreateApi(function, table, pool, client);
         var (bucket, distribution) = CreateWebsite(globalCertificate);
 
         // Read by the deploy script and workflow in the Home repo.
@@ -148,7 +154,7 @@ public class SurftrackerStack : Stack
         return function;
     }
 
-    private void CreateApi(LambdaFunction function, IUserPool pool, UserPoolClient client)
+    private void CreateApi(LambdaFunction function, Table table, IUserPool pool, UserPoolClient client)
     {
         var domain = new Apigw.DomainName(this, "ApiDomain", new Apigw.DomainNameProps
         {
@@ -191,7 +197,7 @@ public class SurftrackerStack : Stack
         });
 
         // Only the shared pool's stack registers this app's /mcp address, so without it no assistant could sign in.
-        if (_config.Identity is { } shared) AddMcpServer(api, stage, shared);
+        if (_config.Identity is { } shared) AddMcpServer(api, stage, table, shared);
 
         // The function answers its own failures with a 500, which its error count does not include.
         Alarm("ApiServerErrorsAlarm", "api-5xx", "The API answered with a server error.", api.MetricServerError(FiveMinuteSum()));
@@ -205,10 +211,10 @@ public class SurftrackerStack : Stack
     }
 
     /// <summary>
-    /// The server AI assistants talk to. It has its own function and role, with no access to any data, and checks
+    /// The server AI assistants talk to. It has its own function and role, with no access to the table, and checks
     /// tokens itself: a refusal has to say where to sign in, which a gateway authorizer cannot.
     /// </summary>
-    private void AddMcpServer(Apigw.HttpApi api, Apigw.CfnStage stage, SharedIdentity identity)
+    private void AddMcpServer(Apigw.HttpApi api, Apigw.CfnStage stage, Table table, SharedIdentity identity)
     {
         var resource = $"https://{_config.ApiDomain}/mcp";
         var function = new LambdaFunction(this, "McpFunction", new LambdaFunctionProps
@@ -231,8 +237,11 @@ public class SurftrackerStack : Stack
                 ["ISSUER"] = $"https://cognito-idp.{_config.Region}.amazonaws.com/{identity.PoolId}",
                 ["RESOURCE"] = resource,
                 ["SCOPE"] = $"{resource}/access",
+                ["TABLE_NAME"] = table.TableName,
             },
         });
+        function.AddEnvironment("DATA_ROLE_ARN", DataRole("McpDataRole", "mcp-data", function, table, mayWrite: true).RoleArn);
+        function.AddEnvironment("READ_ROLE_ARN", DataRole("McpReadRole", "mcp-read", function, table, mayWrite: false).RoleArn);
 
         var integration = new HttpLambdaIntegration("McpIntegration", function);
         // GET and DELETE are routed so that they get a 405 rather than the web API's login check.
@@ -259,6 +268,53 @@ public class SurftrackerStack : Stack
         };
         foreach (var route in routes) stage.Node.AddDependency(route);
     }
+
+    /// <summary>
+    /// A role the MCP function assumes to reach one person's part of the table: the session tags say whose, and
+    /// mcp-data-policy.json what that opens. The one that may not write is for a person who has not allowed changes.
+    /// </summary>
+    private Role DataRole(string id, string name, LambdaFunction server, Table table, bool mayWrite)
+    {
+        var role = new Role(this, id, new RoleProps
+        {
+            RoleName = _config.Name(name),
+            AssumedBy = new SessionTagsPrincipal(new ArnPrincipal(server.Role!.RoleArn)).WithConditions(new Dictionary<string, object>
+            {
+                ["Null"] = new Dictionary<string, object> { ["aws:RequestTag/userId"] = "false" },
+            }),
+            InlinePolicies = new Dictionary<string, PolicyDocument> { ["mcp-data"] = DataPolicy(table.TableArn, mayWrite) },
+        });
+        // Not role.Grant: that would add the role's own name to the function's policy for the plain assume only.
+        server.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
+        {
+            Actions = ["sts:AssumeRole", "sts:TagSession"],
+            Resources = [role.RoleArn],
+        }));
+        return role;
+    }
+
+    private static PolicyDocument DataPolicy(string tableArn, bool mayWrite)
+    {
+        using var stream = typeof(SurftrackerStack).Assembly.GetManifestResourceStream("mcp-data-policy.json")!;
+        using var reader = new StreamReader(stream);
+        var policy = (Dictionary<string, object>)Plain(JsonDocument.Parse(reader.ReadToEnd().Replace("${TableArn}", tableArn)).RootElement);
+        if (!mayWrite)
+        {
+            // A person's and a crew's records. Counts and the forecast cache are still written.
+            foreach (var statement in ((object[])policy["Statement"]).Cast<Dictionary<string, object>>())
+                if ((string)statement["Sid"] is "OwnRecords" or "CrewPlaces")
+                    statement["Action"] = ((object[])statement["Action"]).Where(a => a is not ("dynamodb:PutItem" or "dynamodb:UpdateItem")).ToArray();
+        }
+        return PolicyDocument.FromJson(policy);
+    }
+
+    private static object Plain(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => element.EnumerateObject().ToDictionary(p => p.Name, p => Plain(p.Value)),
+        JsonValueKind.Array => element.EnumerateArray().Select(Plain).ToArray(),
+        JsonValueKind.String => element.GetString()!,
+        _ => throw new InvalidOperationException($"mcp-data-policy.json holds a {element.ValueKind}"),
+    };
 
     private (Bucket Bucket, Distribution Distribution) CreateWebsite(ICertificate certificate)
     {

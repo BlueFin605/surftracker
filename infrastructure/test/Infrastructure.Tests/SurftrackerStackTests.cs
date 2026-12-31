@@ -90,7 +90,7 @@ public sealed class SurftrackerStackTests : IDisposable
     }
 
     [Fact]
-    public void TheMcpFunctionIsItsOwn_AndCanReachNoData()
+    public void TheMcpFunctionIsItsOwn_AndItsRoleCanReachNoData()
     {
         var template = Synth(Shared);
         var functions = Resources(template, "AWS::Lambda::Function").Values.Select(f => f.GetProperty("Properties")).ToList();
@@ -99,6 +99,8 @@ public sealed class SurftrackerStackTests : IDisposable
         Assert.Equal((512, 28), (mcp.GetProperty("MemorySize").GetInt32(), mcp.GetProperty("Timeout").GetInt32()));
 
         var variables = mcp.GetProperty("Environment").GetProperty("Variables");
+        var named = variables.EnumerateObject().Where(v => v.Value.ValueKind == JsonValueKind.String);
+        Assert.Equal(["DATA_ROLE_ARN", "READ_ROLE_ARN", "TABLE_NAME"], variables.EnumerateObject().Except(named).Select(v => v.Name).Order());
         Assert.Equal(
             new Dictionary<string, string>
             {
@@ -106,17 +108,68 @@ public sealed class SurftrackerStackTests : IDisposable
                 ["RESOURCE"] = "https://api.surftracker.example.com/mcp",
                 ["SCOPE"] = "https://api.surftracker.example.com/mcp/access",
             },
-            variables.EnumerateObject().ToDictionary(v => v.Name, v => v.Value.GetString()!));
+            named.ToDictionary(v => v.Name, v => v.Value.GetString()!));
 
-        // Its role writes logs and nothing else: no policy of its own, inline or attached.
+        // Beside its logs, its role may only assume the two data roles.
         var roleId = mcp.GetProperty("Role").GetProperty("Fn::GetAtt")[0].GetString()!;
         var role = Resources(template, "AWS::IAM::Role")[roleId].GetProperty("Properties");
         Assert.Contains("AWSLambdaBasicExecutionRole", Assert.Single(role.GetProperty("ManagedPolicyArns").EnumerateArray()).GetRawText());
         Assert.False(role.TryGetProperty("Policies", out _));
-        Assert.DoesNotContain(Properties(template, "AWS::IAM::Policy"), p => p.GetProperty("Roles").GetRawText().Contains(roleId));
+        var own = Assert.Single(Properties(template, "AWS::IAM::Policy"), p => p.GetProperty("Roles").GetRawText().Contains(roleId));
+        var statements = own.GetProperty("PolicyDocument").GetProperty("Statement").EnumerateArray().ToList();
+        Assert.Equal(2, statements.Count);
+        Assert.All(statements, s => Assert.Equal(["sts:AssumeRole", "sts:TagSession"], Strings(s.GetProperty("Action"))));
+        var dataRoles = new[] { DataRole(template, "surftracker-mcp-data-production").Id, DataRole(template, "surftracker-mcp-read-production").Id };
+        Assert.All(dataRoles, id => Assert.Contains(statements, s => s.GetProperty("Resource").GetRawText().Contains(id)));
 
         var logs = Assert.Single(Properties(template, "AWS::Logs::LogGroup"), l => l.GetProperty("LogGroupName").GetString() == "/aws/lambda/surftracker-mcp-production");
         Assert.Equal(30, logs.GetProperty("RetentionInDays").GetInt32());
+    }
+
+    private static (string Id, JsonElement Properties) DataRole(Template template, string name)
+    {
+        var role = Assert.Single(Resources(template, "AWS::IAM::Role"),
+            r => r.Value.GetProperty("Properties").TryGetProperty("RoleName", out var n) && n.GetString() == name);
+        return (role.Key, role.Value.GetProperty("Properties"));
+    }
+
+    private static List<JsonElement> DataStatements(Template template, string name) =>
+        Assert.Single(DataRole(template, name).Properties.GetProperty("Policies").EnumerateArray())
+            .GetProperty("PolicyDocument").GetProperty("Statement").EnumerateArray().ToList();
+
+    private static string[] Actions(JsonElement statement) =>
+        statement.GetProperty("Action").ValueKind == JsonValueKind.String ? [statement.GetProperty("Action").GetString()!] : Strings(statement.GetProperty("Action"));
+
+    [Theory]
+    [InlineData("surftracker-mcp-data-production")]
+    [InlineData("surftracker-mcp-read-production")]
+    public void ADataRoleOpensOnlyTheKeysItsTagsName_AndNeverScans(string name)
+    {
+        var template = Synth(Shared);
+        var statements = DataStatements(template, name);
+        Assert.All(statements, s =>
+        {
+            Assert.Contains("dynamodb:LeadingKeys", s.GetProperty("Condition").GetRawText());
+            Assert.DoesNotContain(Actions(s), a => a.Contains('*') || a.Contains("Scan") || a.Contains("Delete") || a.Contains("Batch"));
+            // The table and no other.
+            Assert.Contains("DataTable", s.GetProperty("Resource").GetRawText());
+        });
+        var trust = DataRole(template, name).Properties.GetProperty("AssumeRolePolicyDocument").GetRawText();
+        Assert.Contains("sts:TagSession", trust);
+        Assert.Contains("aws:RequestTag/userId", trust);
+        Assert.Contains("McpFunctionServiceRole", trust);
+    }
+
+    [Fact]
+    public void TheReadRoleCannotWriteAPersonsOrACrewsRecords()
+    {
+        var template = Synth(Shared);
+        var write = new[] { "dynamodb:PutItem", "dynamodb:UpdateItem" };
+        string[] Writers(string name) => DataStatements(template, name)
+            .Where(s => s.GetProperty("Effect").GetString() == "Allow" && Actions(s).Intersect(write).Any())
+            .Select(s => s.GetProperty("Sid").GetString()!).Order().ToArray();
+        Assert.Equal(["AppCounter", "CrewPlaces", "ForecastCache", "OwnCallCounts", "OwnRecords"], Writers("surftracker-mcp-data-production"));
+        Assert.Equal(["AppCounter", "ForecastCache", "OwnCallCounts"], Writers("surftracker-mcp-read-production"));
     }
 
     [Fact]
@@ -181,7 +234,8 @@ public sealed class SurftrackerStackTests : IDisposable
     [Fact]
     public void TheFunctionCanOnlyReadAndWriteItems()
     {
-        var statement = Assert.Single(Properties(Synth(Shared), "AWS::IAM::Policy")).GetProperty("PolicyDocument").GetProperty("Statement");
+        // The web API: without a shared pool there is no MCP server, so this is the only policy.
+        var statement = Assert.Single(Properties(Synth(null), "AWS::IAM::Policy")).GetProperty("PolicyDocument").GetProperty("Statement");
         Assert.Equal(
             ["dynamodb:DeleteItem", "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:Query", "dynamodb:UpdateItem"],
             Strings(Assert.Single(statement.EnumerateArray()).GetProperty("Action")).Order());

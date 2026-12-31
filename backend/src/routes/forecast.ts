@@ -9,69 +9,24 @@
  * Conditions belong to a location and its spots share them. All the locations are looked up together, in one swell and
  * one wind request, so 20 take about as long as one (NFR4).
  */
-import { hoursToCome, newestFirst, parseDate, rankEntries, scoreSpot, type BestEntry, type BestPlaces, type LocationForecast } from '@surftracker/surf-core';
+import { parseDate } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
 import { openStore } from '../crew';
 import { route, valueOf, type Route } from '../router';
-import { byCreated } from '../store';
-
-const FORECAST_DAYS = 7;
+import { bestPlaces, locationForecast } from '../views';
 
 export function forecastRoutes({ db, conditions, now }: ApiDeps): Route[] {
   return [
     route('GET', '/locations/{id}/forecast', async ({ sub, params, query }) => {
       const from = valueOf(parseDate(query.from, 'from'));
       const store = await openStore(db(), sub);
-      const [location, allSpots, ratings, crewRatings, profile] = await Promise.all([
-        store.location(params.id),
-        store.spots(),
-        store.ratings(),
-        store.crewRatings(),
-        store.profile(),
-      ]);
-      const days = await conditions.days(sub, location, from, FORECAST_DAYS);
-      ratings.sort(newestFirst);
-      crewRatings.sort(newestFirst);
-      const spots = allSpots
-        .filter((spot) => spot.locationId === location.id)
-        .sort(byCreated)
-        .map((spot) => ({
-          ...spot,
-          ratings: ratings.filter((r) => r.spotId === spot.id),
-          crewRatings: crewRatings.filter((r) => r.spotId === spot.id),
-        }));
-      const body: LocationForecast = { location, days, spots, profile };
-      return { status: 200, body };
+      return { status: 200, body: await locationForecast(store, conditions, sub, params.id, from) };
     }),
 
     route('GET', '/best', async ({ sub, query }) => {
       const date = valueOf(parseDate(query.date));
       const store = await openStore(db(), sub);
-      const [locations, spots, ratings, profile] = await Promise.all([store.locations(), store.spots(), store.ratings(), store.profile()]);
-      const withSpots = locations.filter((l) => spots.some((spot) => spot.locationId === l.id));
-      const results = await conditions.dayEach(sub, withSpots, date);
-      const asked = now();
-      const entries = results.flatMap(({ place: location, status, hours }) => {
-        const toCome = hoursToCome(hours, asked);
-        return spots
-          .filter((spot) => spot.locationId === location.id)
-          .map((spot): BestEntry => {
-            const own = ratings.filter((r) => r.spotId === spot.id);
-            return {
-              spotId: spot.id,
-              spotName: spot.name,
-              lat: spot.lat,
-              lon: spot.lon,
-              locationId: location.id,
-              locationName: location.name,
-              status,
-              ...(toCome.daylightOver && { daylightOver: true }),
-              ...scoreSpot(toCome.hours, own, profile, spot.facingDeg),
-            };
-          });
-      });
-      const body: BestPlaces = { date, entries: rankEntries(entries), profile };
-      return { status: 200, body };
+      return { status: 200, body: await bestPlaces(store, conditions, sub, date, now) };
     }),
   ];
 }

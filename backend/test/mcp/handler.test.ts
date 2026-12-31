@@ -22,7 +22,13 @@ beforeEach(async () => {
     return Response.json(set);
   });
   vi.spyOn(console, 'log').mockImplementation((line: string) => void logs.push(line));
-  for (const [name, value] of Object.entries({ ISSUER, RESOURCE, SCOPE })) vi.stubEnv(name, value);
+  const roles = { READ_ROLE_ARN: 'role/read', DATA_ROLE_ARN: 'role/data', TABLE_NAME: 'table' };
+  for (const [name, value] of Object.entries({ ISSUER, RESOURCE, SCOPE, ...roles })) vi.stubEnv(name, value);
+  // AWS itself is not there: the data scope is replaced by a person who has not turned access on.
+  vi.doMock('../../src/mcp/user-scope', () => ({
+    awsSettings: () => ({}),
+    sessions: () => async (sub: string) => ({ sub, access: 'off', countCall: async () => 1, store: async () => ({}) }),
+  }));
   vi.resetModules(); // A fresh handler, with no keys cached.
   ({ handler } = await import('../../src/handlers/mcp'));
 });
@@ -49,7 +55,7 @@ const post = (message: unknown, token?: string, headers: Record<string, string> 
 const rpc = (res: { body: string }) => JSON.parse(res.body.startsWith('event:') ? res.body.split('\ndata: ')[1]! : res.body);
 
 const LIST = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} };
-const callWhoami = (args: object) => ({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'whoami', arguments: args } });
+const callTool = (args: object) => ({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_places', arguments: args } });
 const METADATA = 'https://api.surftracker.example.com/.well-known/oauth-protected-resource/mcp';
 
 describe('sign-in', () => {
@@ -104,16 +110,16 @@ describe('requests', () => {
   });
 
   it('refuses a batch with 400, so one request is never many calls', async () => {
-    const res = await post([callWhoami({}), callWhoami({})], await makeToken(keys));
+    const res = await post([callTool({}), callTool({})], await makeToken(keys));
     expect(res.statusCode).toBe(400);
-    expect(res.body).not.toContain('user-1');
+    expect(res.body).not.toContain('access_off');
   });
 
   // The SDK drops a byte order mark before parsing, so a body this code cannot read must not reach it.
   it('refuses a batch hidden behind a byte order mark', async () => {
-    const res = await post(`\uFEFF${JSON.stringify([callWhoami({}), callWhoami({})])}`, await makeToken(keys));
+    const res = await post(`\uFEFF${JSON.stringify([callTool({}), callTool({})])}`, await makeToken(keys));
     expect(res.statusCode).toBe(400);
-    expect(res.body).not.toContain('user-1');
+    expect(res.body).not.toContain('access_off');
   });
 
   it('ends a request to listen for changes at once instead of holding the Lambda', { timeout: 3000 }, async () => {
@@ -133,44 +139,35 @@ describe('requests', () => {
   });
 });
 
-describe('whoami', () => {
-  it('is the only tool, read only, and takes no arguments', async () => {
+describe('tools', () => {
+  it('are listed for a signed-in person', async () => {
     const res = await post(LIST, await makeToken(keys));
-    expect(rpc(res).result.tools).toEqual([
-      expect.objectContaining({
-        name: 'whoami',
-        annotations: expect.objectContaining({ readOnlyHint: true, destructiveHint: false }),
-        inputSchema: expect.objectContaining({ properties: {}, additionalProperties: false }),
-      }),
-    ]);
-  });
-
-  it('refuses an argument, such as another user', async () => {
-    const res = await post(callWhoami({ user: 'someone-else' }), await makeToken(keys));
-    const reply = rpc(res);
-    expect(reply.error !== undefined || reply.result.isError === true).toBe(true);
+    expect(rpc(res).result.tools.map((t: { name: string }) => t.name)).toEqual(['list_places', 'list_ratings']);
   });
 
   // Claude uses both the 2026-07-28 protocol and the 2025 ones.
-  it.each(['legacy', 'auto'] as const)('gives the official client the caller (%s)', async (mode) => {
+  it.each(['legacy', 'auto'] as const)('answers the official client that reading is not switched on (%s)', async (mode) => {
     const fetchHandler: typeof fetch = async (input, init) => {
       const req = new Request(input, init);
       const res = await send(req.method, new URL(req.url).pathname, Object.fromEntries(req.headers), await req.text());
       return new Response(res.body || null, { status: res.statusCode, headers: res.headers });
     };
     const client = new Client({ name: 'test', version: '1' }, mode === 'auto' ? { versionNegotiation: { mode } } : {});
-    const authorization = `Bearer ${await makeToken(keys, { claims: { sub: 'sub-xyz' } })}`;
+    const authorization = `Bearer ${await makeToken(keys)}`;
     await client.connect(new StreamableHTTPClientTransport(new URL(RESOURCE), { fetch: fetchHandler, requestInit: { headers: { authorization } } }));
-    const result = (await client.callTool({ name: 'whoami', arguments: {} })) as { content: { text: string }[] };
-    expect(JSON.parse(result.content[0]!.text)).toEqual({ userId: 'sub-xyz' });
+    const result = (await client.callTool({ name: 'list_places', arguments: {} })) as { isError: boolean; content: { text: string }[] };
+    expect([result.isError, JSON.parse(result.content[0]!.text).error]).toEqual([true, 'access_off']);
     await client.close();
   });
 
   it('logs the tool, outcome and duration, and never the token, arguments or result', async () => {
     const token = await makeToken(keys, { claims: { sub: 'secret-sub' } });
-    await post(callWhoami({ note: 'private words' }), token);
-    expect(logs).toHaveLength(1);
-    expect(JSON.parse(logs[0]!)).toMatchObject({ tool: 'whoami', outcome: 'ok', durationMs: expect.any(Number) });
-    for (const secret of [token, 'private words', 'secret-sub']) expect(logs[0]).not.toContain(secret);
+    await post(callTool({ note: 'private words' }), token);
+    // One line for the tool and one for the request.
+    expect(logs.map((line) => JSON.parse(line))).toMatchObject([
+      { evt: 'tool', tool: 'list_places', outcome: 'access_off', durationMs: expect.any(Number) },
+      { tool: 'list_places', outcome: 'ok', durationMs: expect.any(Number) },
+    ]);
+    for (const secret of [token, 'private words', 'secret-sub']) expect(logs.join('')).not.toContain(secret);
   });
 });

@@ -8,6 +8,8 @@
  *   rating            pk=USER#{sub}         sk=RATING#{ratingId}
  *   rating's day      pk=USER#{sub}         sk=RATINGDAY#{ratingId}
  *   profile           pk=USER#{sub}         sk=PROFILE
+ *   assistant access  pk=AISET#{sub}        sk=ACCESS              (off, read or change)
+ *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl)
  *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
  *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)
  *   crew's location   pk=CREW#{crewId}      sk=LOC#{locationId}
@@ -70,7 +72,27 @@ export const crewKey = (crewId: string): Key => ({ pk: `CREWREC#${crewId}`, sk: 
 export const membershipKey = (sub: string): Key => ({ pk: `MEMBER#${sub}`, sk: 'CREW' });
 export const ratingKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `${RATING_PREFIX}${id}` });
 /** Outside RATING_PREFIX, so listing ratings does not read their days. */
+/** `db` for reading only: any write is a mistake, and fails. */
+export function readOnly(db: Db): Db {
+  const refuse = async (): Promise<never> => {
+    throw new Error('Nothing may be written here');
+  };
+  return {
+    getItem: (pk, sk) => db.getItem(pk, sk),
+    queryItems: (pk, skPrefix) => db.queryItems(pk, skPrefix),
+    putItem: refuse,
+    deleteItem: refuse,
+    addToCounter: refuse,
+    transact: refuse,
+  };
+}
+
 export const ratingDayKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `RATINGDAY#${id}` });
+
+export const assistantKey = (sub: string): Key => ({ pk: `AISET#${sub}`, sk: 'ACCESS' });
+
+/** Calls an assistant made for a person on one UTC day. */
+export const assistantCallsKey = (sub: string, utcDate: string): Key => ({ pk: `AICALLS#${sub}`, sk: `DAY#${utcDate}` });
 
 export const profileKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'PROFILE' });
 

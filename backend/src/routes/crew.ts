@@ -13,7 +13,7 @@ import type { ApiDeps } from '../api';
 import { createInvite, crewOf, joinCrew, leaveCrew, readInvite, startCrew } from '../crew';
 import type { Db } from '../db';
 import { MAX_ID_LENGTH, notFound, route, valueOf, type Route } from '../router';
-import { withSpots } from './places';
+import { withSpots } from '../views';
 
 async function crewReply(db: Db, sub: string): Promise<{ crew: Crew | null }> {
   const mine = await crewOf(db, sub);

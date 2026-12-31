@@ -20,7 +20,7 @@ describe('App shell', () => {
     expect(auth.logout).not.toHaveBeenCalled();
   });
 
-  it('has preferences, the crew, the version and sign-out under the account button', () => {
+  it('has preferences, the crew, AI assistants, the version and sign-out under the account button', () => {
     const { auth, el, fixture } = render(true);
     const button = el.querySelector<HTMLButtonElement>('[data-testid="account-menu"]')!;
     expect(button.textContent.trim()).toBe('S');
@@ -30,6 +30,7 @@ describe('App shell', () => {
     expect(item('menu-email').textContent).toBe('sam@example.com');
     expect(item('nav-profile').getAttribute('href')).toBe('/profile');
     expect(item('nav-crew').getAttribute('href')).toBe('/crew');
+    expect(item('nav-assistants').getAttribute('href')).toBe('/assistants');
     expect(item('nav-faq').getAttribute('href')).toBe('/faq');
     expect(item('menu-version').textContent).toBe('Version dev');
     item('sign-out').click();

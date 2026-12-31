@@ -173,6 +173,8 @@ Describe 'MCP data rule' {
             $expected["CREWREC#`${aws:PrincipalTag/crewId, 'none'}"] = 'dynamodb:GetItem'
             foreach ($n in 1..19) { $expected["USER#`${aws:PrincipalTag/m$n, 'none'}"] = 'dynamodb:GetItem,dynamodb:Query' }
 
+            foreach ($n in 1..19) { $expected["MEMBER#`${aws:PrincipalTag/m$n, 'none'}"] = 'dynamodb:GetItem' }
+
             $granted = @((Get-Policy).Statement | Where-Object { $_.Effect -eq 'Allow' } | ForEach-Object { Get-Keys $_ })
             Assert ($granted.Count -eq $expected.Count) "expected $($expected.Count) keys, found $($granted.Count)"
             foreach ($key in $expected.Keys) {

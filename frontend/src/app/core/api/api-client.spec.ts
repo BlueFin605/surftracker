@@ -23,6 +23,18 @@ describe('ApiClient', () => {
     expect((await replies)[0]).toEqual([]);
     server.verify();
   });
+  it('reads and changes what an AI assistant may do', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const api = TestBed.inject(ApiClient);
+    const server = TestBed.inject(HttpTestingController);
+    const replies = Promise.all([api.assistantAccess(), api.saveAssistantAccess('read')]);
+    server.expectOne({ method: 'GET', url: `${API}/assistant-access` }).flush({ access: 'off' });
+    const saved = server.expectOne({ method: 'PATCH', url: `${API}/assistant-access` });
+    expect(saved.request.body).toEqual({ access: 'read' });
+    saved.flush({ access: 'read' });
+    expect(await replies).toEqual(['off', 'read']);
+    server.verify();
+  });
 });
 
 describe('the crew', () => {
