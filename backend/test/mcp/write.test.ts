@@ -18,6 +18,7 @@ afterEach(() => void vi.restoreAllMocks());
 
 /** Every call goes through the data role's real policy, and nothing it does may be refused there. */
 async function change(api: Api, name: string, args: object, as = 'u1') {
+  api.clock.now = new Date(api.clock.now.getTime() + 1); // Real records are never created at the same instant.
   const reply = await callTool<Reply>(api, name, args, { as, access: 'change' });
   expect(reply.denied).toEqual([]);
   return reply.body;

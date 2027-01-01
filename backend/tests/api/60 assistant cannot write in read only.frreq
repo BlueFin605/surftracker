@@ -1,0 +1,81 @@
+{
+    "id": "46446f32-79b3-4d53-baca-69fb96abf9ec",
+    "name": "60 assistant cannot write in read only",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/mcp",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "792adecf-8063-40de-a849-606852628d15",
+            "name": "refused",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "ResponseCode",
+                "headers": [],
+                "body": "None",
+                "httpCode": 200
+            }
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    },
+    "runsOnly": true,
+    "type": "mcp",
+    "mcp": {
+        "method": "tools/call",
+        "params": "{\"name\":\"log_surf\",\"arguments\":{\"spotId\":\"none\",\"at\":\"2026-01-01T00:00:00Z\",\"size\":5,\"breaking\":5,\"worthTrip\":5}}",
+        "handshake": false,
+        "expect": {
+            "outcome": "tool-error",
+            "text": "read_only"
+        }
+    }
+}

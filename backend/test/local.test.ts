@@ -1,9 +1,13 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryDb } from '../src/db-memory';
 import { fixtureFetch } from '../src/fixture-fetch';
 import { createApp } from '../src/local';
 import { claimsFromToken } from '../src/local-adapter';
+import { createLocalMcp } from '../src/local-mcp';
 import type { ApiHandler } from '../src/router';
 
 const ON = { NODE_ENV: 'development', SURFTRACKER_FIXTURE_FORECAST: '1' };
@@ -46,13 +50,28 @@ describe('saved-forecast mode', () => {
 
   it('is imported only by the local server, never by deployed code', () => {
     const src = new URL('../src/', import.meta.url);
-    const localOnly = ['local.ts', 'local-adapter.ts', 'fixture-fetch.ts'];
+    const localOnly = ['local.ts', 'local-adapter.ts', 'local-mcp.ts', 'fixture-fetch.ts'];
     const deployed = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts') && !localOnly.includes(file));
     expect(deployed.length).toBeGreaterThan(localOnly.length);
     for (const file of deployed) {
-      expect(readFileSync(new URL(file.replaceAll('\\', '/'), src), 'utf8'), file).not.toMatch(/['"][^'"]*\/(local|local-adapter|fixture-fetch)['"]/);
+      expect(readFileSync(new URL(file.replaceAll('\\', '/'), src), 'utf8'), file).not.toMatch(/['"][^'"]*\/(local|local-adapter|local-mcp|fixture-fetch)['"]/);
     }
   });
+});
+
+it('the built Lambdas hold none of the local server, whose tokens are not checked', async () => {
+  const handlers = new URL('../src/handlers/', import.meta.url);
+  const { metafile } = await build({
+    entryPoints: readdirSync(handlers).map((file) => fileURLToPath(new URL(file, handlers))),
+    bundle: true,
+    platform: 'node',
+    write: false,
+    metafile: true,
+    outdir: 'unused',
+  });
+  const inputs = Object.keys(metafile.inputs);
+  expect(inputs.some((file) => file.endsWith('src/mcp/auth.ts'))).toBe(true);
+  expect(inputs.filter((file) => /src\/(local|fixture-fetch)/.test(file))).toEqual([]);
 });
 
 const token = (claims: unknown) => `Bearer e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.dev`;
@@ -63,8 +82,10 @@ describe('the local server', () => {
   afterEach(() => close());
 
   async function serve() {
+    const db = createMemoryDb();
     const handler = vi.fn<ApiHandler>(async () => ({ statusCode: 201, headers: { 'x-from': 'handler' }, body: '{"id":"1"}' }));
-    const server = createApp(handler, ORIGIN).listen(0, '127.0.0.1');
+    const mcp = createLocalMcp({ db: () => db, fetch: fixtureFetch(ON, now)!, now, resource: 'http://127.0.0.1:3020/mcp' });
+    const server = createApp(handler, ORIGIN, mcp).listen(0, '127.0.0.1');
     close = () => server.close();
     await new Promise((resolve) => server.once('listening', resolve));
     return { handler, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
@@ -90,6 +111,22 @@ describe('the local server', () => {
     await fetch(`${url}/locations`);
     expect(handler.mock.calls[0]![0]).toMatchObject({ body: undefined, rawQueryString: '', requestContext: { http: { method: 'GET', path: '/locations' } } });
     expect(handler.mock.calls[0]![0].requestContext).not.toHaveProperty('authorizer');
+  });
+
+  it('serves the MCP server beside the API, and sends someone with no token to sign in', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { handler, url } = await serve();
+    expect(await (await fetch(`${url}/.well-known/oauth-protected-resource/mcp`)).json()).toMatchObject({ resource: 'http://127.0.0.1:3020/mcp' });
+    const list = (headers: Record<string, string>) =>
+      fetch(`${url}/mcp`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      });
+    expect((await list({})).status).toBe(401);
+    expect(await (await list({ authorization: token({ sub: 'u1' }) })).text()).toContain('find_best_spots');
+    expect(handler).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it('answers preflight, health and oversized requests without the API', async () => {

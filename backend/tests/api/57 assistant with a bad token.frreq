@@ -1,0 +1,92 @@
+{
+    "id": "74de06a0-6b5f-42d3-b0eb-8d50274197a9",
+    "name": "57 assistant with a bad token",
+    "verb": "post",
+    "protocol": "http",
+    "url": "{{baseUrl}}/mcp",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "95d0d4ee-1e60-4349-bd8d-64475a1a8061",
+            "name": "sent to sign in",
+            "parameters": [],
+            "headers": [
+                {
+                    "key": "Authorization",
+                    "value": "Bearer not-a-valid-token",
+                    "active": true,
+                    "id": "25e77f37-aee6-4c75-8606-fd468d94c3af"
+                }
+            ],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "HeadersBody",
+                "headers": [
+                    {
+                        "key": "www-authenticate",
+                        "value": "Bearer resource_metadata=\"http://{{baseUrl}}/.well-known/oauth-protected-resource/mcp\", scope=\"http://{{baseUrl}}/mcp/access\", error=\"invalid_token\"",
+                        "active": true,
+                        "id": "cb5968c8-352c-49b1-a8ac-2f22e5c4267a"
+                    }
+                ],
+                "body": "JsonSchema",
+                "httpCode": 401,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\"}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"
+            }
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    },
+    "runsOnly": true
+}

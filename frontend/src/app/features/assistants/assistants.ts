@@ -53,7 +53,8 @@ const ADDRESS = `${environment.apiBaseUrl}/mcp`;
       What it reads, including your crewmates' names and notes, is sent to your AI provider (the company that runs your assistant). Your crewmates' email addresses are never sent.
     </p>
     <p>
-      For now it can only read: it cannot add or change anything yet. When changing becomes available, your crew will see what the assistant writes, the same as what you write.
+      With Read and change it can also log surfs for you, change surfs you have logged, and add or change places and spots (at most 10 new ones a day). In a crew these are the crew's
+      places, and your crew will see what the assistant writes, the same as what you write.
     </p>
     <p>An assistant cannot delete anything.</p>
 
@@ -131,7 +132,7 @@ export class AssistantsPage {
   protected readonly options: readonly { value: AssistantAccess; label: string; detail: string }[] = [
     { value: 'off', label: 'Off', detail: 'An assistant gets nothing, even one already connected.' },
     { value: 'read', label: 'Read only', detail: 'It can look, and change nothing.' },
-    { value: 'change', label: 'Read and change', detail: 'Changing is not available yet, so for now this is the same as Read only. It will apply when changing arrives.' },
+    { value: 'change', label: 'Read and change', detail: 'It can also log surfs, and add or change places.' },
   ];
 
   protected readonly ready = signal(false);

@@ -64,6 +64,8 @@ describe('AI assistants', () => {
   it('says what an assistant is sent, what the crew sees and that it cannot delete', async () => {
     const page = await open({ assistantAccess: jest.fn().mockResolvedValue('off') });
     expect(page.get('provider-note').textContent).toContain("crewmates' names and notes, is sent to your AI provider");
+    expect(page.text()).toContain('log surfs for you');
+    expect(page.text()).not.toContain('not available yet');
     expect(page.text()).toContain('your crew will see what the assistant writes');
     expect(page.text()).toContain('An assistant cannot delete anything.');
     expect(page.text()).not.toContain('ChatGPT');
