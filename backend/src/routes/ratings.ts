@@ -10,82 +10,25 @@
  * empty and never stops a rating from being saved. `crewRatings` are other people's, each with `by`. Only a rating's owner
  * can change or delete it: to anyone else it is not found.
  */
-import { randomUUID } from 'node:crypto';
-import { mergePatch, parseIsoTime, parseRating, RATING_FIELDS, type ForecastDay, type Rating } from '@surftracker/surf-core';
+import { parseIsoTime } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
-import { openStore, type Store } from '../crew';
-import { patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
+import { changeRating, keepDay, logSurf, type Changing } from '../changes';
+import { openStore } from '../crew';
+import { route, valueOf, type RequestCtx, type Route } from '../router';
 import { surfLog } from '../views';
-
-/** A failure is only logged: the rating matters more, and GET /ratings/{id}/day tries again. */
-async function keepDay(store: Store, rating: Rating, day: ForecastDay): Promise<void> {
-  try {
-    await store.saveRatingDay(rating, day);
-  } catch (err: unknown) {
-    console.error("A rating's day could not be kept", err);
-  }
-}
 
 export function ratingRoutes({ db, now, conditions }: ApiDeps): Route[] {
   const storeFor = ({ sub }: RequestCtx) => openStore(db(), sub);
-  /** A lookup can take seconds. In that time the person can be removed from their crew, or the spot deleted: then it is not found. */
-  const storeAfterLookup = async (ctx: RequestCtx, spotId: string): Promise<Store> => {
-    const store = await storeFor(ctx);
-    await store.spot(spotId);
-    return store;
-  };
+  const changing = (ctx: RequestCtx): Changing => ({ sub: ctx.sub, open: () => storeFor(ctx), conditions, now });
 
   return [
     route('GET', '/ratings', async (ctx) => {
       return { status: 200, body: await surfLog(await storeFor(ctx), ctx.query.locationId) };
     }),
 
-    route('POST', '/ratings', async (ctx) => {
-      const store = await storeFor(ctx);
-      const input = valueOf(parseRating(ctx.body, now()));
-      const spot = await store.spot(input.spotId);
-      const lookup = await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
-      const at = now().toISOString();
-      const id = randomUUID();
-      const rating: Rating = {
-        id,
-        locationId: spot.locationId,
-        ...input,
-        lookedUp: lookup.conditions,
-        createdAt: at,
-        updatedAt: at,
-      };
-      const latest = await storeAfterLookup(ctx, spot.id);
-      await latest.addRating(rating);
-      await keepDay(latest, rating, lookup.day);
-      return { status: 201, body: rating };
-    }),
+    route('POST', '/ratings', async (ctx) => ({ status: 201, body: await logSurf(changing(ctx), ctx.body) })),
 
-    route('PATCH', '/ratings/{id}', async (ctx) => {
-      const store = await storeFor(ctx);
-      const current = await store.rating(ctx.params.id);
-      const input = valueOf(parseRating(mergePatch(current, patchBody(ctx.body), RATING_FIELDS), now()));
-      const spot = await store.spot(input.spotId);
-      const isSameMoment = spot.locationId === current.locationId && input.at === current.at;
-      // A rating saved during an outage has nothing looked up yet, so an edit also gives it another chance.
-      const hasLookedUp = Object.keys(current.lookedUp).length > 0;
-      const lookup =
-        isSameMoment && hasLookedUp
-          ? undefined
-          : await conditions.at(ctx.sub, await store.location(spot.locationId), input.at);
-      const rating: Rating = {
-        id: current.id,
-        locationId: spot.locationId,
-        ...input,
-        lookedUp: lookup?.conditions ?? current.lookedUp,
-        createdAt: current.createdAt,
-        updatedAt: now().toISOString(),
-      };
-      if (lookup) await storeAfterLookup(ctx, spot.id);
-      await store.replaceRating(rating);
-      if (lookup) await keepDay(store, rating, lookup.day);
-      return { status: 200, body: rating };
-    }),
+    route('PATCH', '/ratings/{id}', async (ctx) => ({ status: 200, body: await changeRating(changing(ctx), ctx.params.id, ctx.body) })),
 
     route('DELETE', '/ratings/{id}', async (ctx) => {
       const store = await storeFor(ctx);

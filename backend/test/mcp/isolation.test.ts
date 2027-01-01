@@ -19,9 +19,9 @@ type Result = { tools: Tool[]; content: { text: string }[]; isError?: boolean };
 const A = 'sub-of-a-0001';
 const B = 'sub-of-b-0002';
 
-async function rpc(api: Api, as: string, method: string, params: object): Promise<Result> {
+async function rpc(api: Api, as: string, method: string, params: object, access = 'read'): Promise<Result> {
   // Through the data role's real policy, with access on.
-  await api.db.putItem({ pk: `AISET#${as}`, sk: 'ACCESS', access: 'read' });
+  await api.db.putItem({ pk: `AISET#${as}`, sk: 'ACCESS', access });
   const serve = createMcp(ruled(api.db, () => api.clock.now).open);
   const request = new Request('https://api.surftracker.example.com/mcp', {
     method: 'POST',
@@ -33,8 +33,8 @@ async function rpc(api: Api, as: string, method: string, params: object): Promis
 }
 
 /** A tool's reply as the assistant reads it. */
-async function call(api: Api, as: string, name: string, args: object = {}): Promise<{ text: string; body: Body; isError: boolean }> {
-  const result = await rpc(api, as, 'tools/call', { name, arguments: args });
+async function call(api: Api, as: string, name: string, args: object = {}, access = 'read'): Promise<{ text: string; body: Body; isError: boolean }> {
+  const result = await rpc(api, as, 'tools/call', { name, arguments: args }, access);
   const { text } = result.content[0]!;
   return { text, body: (text.startsWith('{') ? JSON.parse(text) : {}) as Body, isError: result.isError === true };
 }
@@ -64,16 +64,36 @@ async function sameCrew(api: Api): Promise<void> {
 }
 
 type Strangers = Awaited<ReturnType<typeof twoStrangers>>;
+type Ids = Record<'location' | 'spot' | 'rating', { id: string }>;
+/** Each tool that takes the id of something, asked with these. */
+const WITH_AN_ID: Record<string, (ids: Ids) => object> = {
+  get_forecast: ({ location }) => ({ locationId: location.id, from: '2026-12-27' }),
+  log_surf: ({ spot }) => ({ spotId: spot.id, at: '2025-01-14T20:00:00Z', size: 5, breaking: 5, worthTrip: 4 }),
+  change_rating: ({ rating }) => ({ ratingId: rating.id, worthTrip: 1 }),
+  add_spot: ({ location }) => ({ locationId: location.id, name: 'New', lat: -36, lon: 174 }),
+  change_location: ({ location }) => ({ locationId: location.id, name: 'Changed' }),
+  change_spot: ({ spot }) => ({ spotId: spot.id, name: 'Changed' }),
+};
 /** Every way A can ask each tool, including with B's ids. */
 const AS_A: Record<string, (world: Strangers) => object[]> = {
   list_places: () => [{}, { limit: 1 }],
+  log_surf: ({ a, b }) => [WITH_AN_ID.log_surf!(a), WITH_AN_ID.log_surf!(b)],
+  // The last moves A's own surf to B's spot.
+  change_rating: ({ a, b }) => [WITH_AN_ID.change_rating!(a), WITH_AN_ID.change_rating!(b), { ratingId: a.rating.id, spotId: b.spot.id }],
+  add_location: () => [{ name: 'New', lat: -36, lon: 174 }],
+  add_spot: ({ a, b }) => [WITH_AN_ID.add_spot!(a), WITH_AN_ID.add_spot!(b)],
+  change_location: ({ a, b }) => [WITH_AN_ID.change_location!(a), WITH_AN_ID.change_location!(b)],
+  change_spot: ({ a, b }) => [WITH_AN_ID.change_spot!(a), WITH_AN_ID.change_spot!(b)],
   whoami: () => [{}],
   find_best_spots: () => [{ date: '2026-12-27' }, { date: '2026-12-27', limit: 1 }],
   get_forecast: ({ a, b }) => [a.location.id, b.location.id, b.spot.id].map((locationId) => ({ locationId, from: '2026-12-27' })),
   list_ratings: ({ a, b }) => [{}, { locationId: a.location.id }, { locationId: b.location.id }, { locationId: b.spot.id }, { limit: 1 }],
 };
 
-const toolNames = async (api: Api): Promise<string[]> => (await rpc(api, A, 'tools/list', {})).tools.map((t) => t.name);
+const toolNames = async (api: Api, access = 'read'): Promise<string[]> => (await rpc(api, A, 'tools/list', {}, access)).tools.map((t) => t.name);
+
+/** Everything stored that B owns: nothing A's assistant does may alter it. */
+const ofB = (api: Api) => structuredClone([...api.db.items.values()].filter((item) => item.pk.endsWith(`#${B}`) && !item.pk.startsWith('AISET')));
 
 describe('the tools', () => {
   it('that read are read only, with no way to name a person or a crew', async () => {
@@ -88,13 +108,25 @@ describe('the tools', () => {
 
   it('show a person nothing of a stranger, however they ask', async () => {
     const world = await twoStrangers();
-    for (const name of await toolNames(world.api)) {
+    const before = ofB(world.api);
+    for (const name of await toolNames(world.api, 'change')) {
       expect(AS_A[name], `no isolation case for ${name}`).toBeDefined();
       for (const args of AS_A[name]!(world)) {
-        const { text } = await call(world.api, A, name, args);
+        const { text } = await call(world.api, A, name, args, 'change');
         expect(text).not.toContain('BRAVO');
         expect(text).not.toContain(world.b.rating.id);
       }
+    }
+    expect(ofB(world.api)).toEqual(before);
+  });
+
+  it("give not_found for a stranger's id, as for one that does not exist", async () => {
+    const world = await twoStrangers();
+    for (const [name, args] of Object.entries(WITH_AN_ID)) {
+      const strangers = await call(world.api, A, name, args(world.b), 'change');
+      const nowhere = await call(world.api, A, name, args({ location: { id: 'none' }, spot: { id: 'none' }, rating: { id: 'none' } }), 'change');
+      expect(strangers.body, name).toMatchObject({ error: 'not_found' });
+      expect(strangers.text).toBe(nowhere.text);
     }
   });
 
@@ -102,9 +134,9 @@ describe('the tools', () => {
     const world = await twoStrangers();
     await world.api.addRating(world.b.spot.id, { note: 'see https://evil.example.com/x or www.evil.example.com or evil.example.com/y' }, B);
     await sameCrew(world.api);
-    for (const name of await toolNames(world.api)) {
+    for (const name of await toolNames(world.api, 'change')) {
       for (const args of AS_A[name]!(world)) {
-        const { text } = await call(world.api, A, name, args);
+        const { text } = await call(world.api, A, name, args, 'change');
         for (const hidden of ['http', 'www.', '.com', A, B]) expect(text, `${name} ${JSON.stringify(args)}`).not.toContain(hidden);
       }
     }
@@ -217,6 +249,8 @@ describe('errors', () => {
     await sameCrew(world.api);
     const item = (await world.api.db.getItem(`MEMBER#${B}`, 'CREW'))!;
     await world.api.db.putItem({ ...item, toDo: { added: { locations: [], spots: [] }, moves: {} } });
+    // Nothing is added for someone whose own places are not in the crew yet.
+    for (const name of ['log_surf', 'add_location']) expect((await call(world.api, B, name, AS_A[name]!({ a: world.b, b: world.a, api: world.api })[0], 'change')).body).toMatchObject({ error: 'try_again' });
     // `whoami` reads nothing of the crew, so it answers all the same.
     expect((await call(world.api, B, 'whoami')).isError).toBe(false);
     for (const name of (await toolNames(world.api)).filter((n) => n !== 'whoami')) {

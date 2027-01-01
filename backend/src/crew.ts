@@ -221,6 +221,21 @@ export async function openReadStore(db: Db, sub: string) {
 }
 export type ReadStore = Awaited<ReturnType<typeof openReadStore>>;
 
+/** What adding and changing needs. Nothing in it deletes. */
+export type ChangeStore = Pick<
+  Store,
+  'addedBy' | 'location' | 'locations' | 'spot' | 'spots' | 'rating' | 'addRating' | 'replaceRating' | 'saveRatingDay' | 'addLocationWithSpot' | 'replaceLocation' | 'addSpot' | 'replaceSpot'
+>;
+
+/** For the MCP server, when the person allows changes. Like `openReadStore`, it never finishes a join. */
+export async function openChangeStore(db: Db, sub: string): Promise<ChangeStore> {
+  const { mine, placesPk } = await reach(readOnly(db), sub, asItIs);
+  const { location, locations, spot, spots, addLocationWithSpot, replaceLocation, addSpot, replaceSpot } = placeRecords(db, placesPk);
+  const { rating, addRating, replaceRating, saveRatingDay } = personRecords(db, sub);
+  const addedBy = mine && { addedBy: mine.me.id };
+  return { addedBy, location, locations, spot, spots, rating, addRating, replaceRating, saveRatingDay, addLocationWithSpot, replaceLocation, addSpot, replaceSpot };
+}
+
 async function requireNoCrew(db: Db, sub: string): Promise<void> {
   if (await readMembership(db, sub)) throw new HttpError(409, 'already_in_crew');
 }

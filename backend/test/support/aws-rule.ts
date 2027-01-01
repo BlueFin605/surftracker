@@ -61,8 +61,9 @@ export function ruled(table: Db, now: () => Date = () => new Date(), fetchImpl: 
         putItem: async (item, onlyIf) => (check('PutItem', item.pk), table.putItem(item, onlyIf)),
         deleteItem: async (pk, sk) => (check('DeleteItem', pk), table.deleteItem(pk, sk)),
         addToCounter: async (pk, sk, by, ttl) => (check('UpdateItem', pk), table.addToCounter(pk, sk, by, ttl)),
-        transact: async () => {
-          throw new Error('not used');
+        transact: async (writes) => {
+          for (const write of writes) check('put' in write ? 'PutItem' : 'DeleteItem', 'put' in write ? write.put.pk : write.remove.pk);
+          return table.transact(writes);
         },
       };
     },

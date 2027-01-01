@@ -23,9 +23,11 @@ const MAX_LIST_BYTES = 80_000;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
+/** What stands in a reply for a link. */
+export const NO_LINK = '[link removed]';
 const LINK = /\b(?:https?:\/\/|www\.)\S+|\b(?:[\w-]+\.)+[a-z]{2,}\/\S*/gi;
 /** Text a person wrote, which may hold a link. */
-export const written = (text: string): string => text.replace(LINK, '[link removed]');
+export const written = (text: string): string => text.replace(LINK, NO_LINK);
 
 export const paging = {
   cursor: z.string().max(200).optional().describe('nextCursor from the reply before, to get the next page'),
@@ -82,6 +84,7 @@ export function ratingReplies(known: readonly LocationWithSpots[]) {
     worthTrip: rating.worthTrip,
     note: rating.note === undefined ? undefined : written(rating.note),
     conditions: effectiveConditions(rating.lookedUp, rating.corrections),
+    corrections: Object.keys(rating.corrections).length > 0 ? rating.corrections : undefined,
     siteRatings: rating.siteRatings?.map((s) => ({ site: written(s.site), rating: written(s.rating) })),
   });
 }

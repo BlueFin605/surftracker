@@ -7,8 +7,8 @@ const MCP = fileURLToPath(new URL('../../src/mcp/', import.meta.url));
 /** The one file that may build the database client, scoped to the person asking. */
 const MAY_BUILD_THE_CLIENT = 'user-scope.ts';
 const DATABASE = /^(\.\.\/)+(db|db-memory|store|older-records)$|^@aws-sdk\/(client|lib)-dynamodb$/;
-/** From `crew`, only the store that never writes. */
-const FROM_CREW = new Set(['openReadStore', 'ReadStore']);
+/** From `crew`, only the stores that never finish a join and cannot delete. */
+const FROM_CREW = new Set(['openReadStore', 'ReadStore', 'openChangeStore', 'ChangeStore']);
 
 function breaches(file: string, source: string): string[] {
   const found: string[] = [];
@@ -43,7 +43,7 @@ describe('what src/mcp imports', () => {
     expect(breaches('server.ts', line)).not.toEqual([]);
   });
 
-  it('allows the store that never writes', () => {
-    expect(breaches('server.ts', `import { openReadStore, type ReadStore } from '../crew';\nimport { listPlaces } from '../views';`)).toEqual([]);
+  it('allows the stores made for it', () => {
+    expect(breaches('server.ts', `import { openChangeStore, openReadStore, type ReadStore } from '../crew';\nimport { listPlaces } from '../views';`)).toEqual([]);
   });
 });

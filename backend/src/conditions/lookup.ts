@@ -91,7 +91,8 @@ const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date
 
 /** Structured line counted by the failed-lookup metric (infrastructure). Holds no place and no person. */
 function logFailure(source: string, reason: unknown): void {
-  const message = reason instanceof Error ? reason.message : String(reason);
+  // A refusal from AWS spells out whose session it was.
+  const message = !(reason instanceof Error) ? String(reason) : reason.name === 'AccessDeniedException' ? reason.name : reason.message;
   console.error(JSON.stringify({ evt: 'conditions_lookup_failed', source, reason: message }));
 }
 

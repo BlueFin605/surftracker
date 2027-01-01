@@ -12,8 +12,8 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { readEmail } from '../account';
 import { readAssistantAccess, type AssistantAccess } from '../assistant-access';
 import { createConditionsLookup, type ConditionsLookup } from '../conditions/lookup';
-import { openReadStore, type ReadStore } from '../crew';
-import { assistantCallsKey, createDynamoDb, crewKey, membershipKey, type Db, type Item } from '../db';
+import { openChangeStore, openReadStore, type ChangeStore, type ReadStore } from '../crew';
+import { assistantCallsKey, assistantPlacesKey, createDynamoDb, crewKey, membershipKey, type Db, type Item, type Key } from '../db';
 
 const SESSION_SECONDS = 900;
 /** A session is not used in its last minute. */
@@ -49,6 +49,10 @@ export interface Session {
   /** The email they sign in to the web app with, once it has been seen. */
   email(): Promise<string | undefined>;
   store(): Promise<ReadStore>;
+  /** Fails unless the person allows changes. */
+  changeStore(): Promise<ChangeStore>;
+  /** Counts one place added, and returns how many that makes today (UTC). */
+  countNewPlace(): Promise<number>;
   /** Saves what it finds and counts its lookups, in Read only too: neither is the person's own record. */
   conditions: ConditionsLookup;
   now(): Date;
@@ -133,7 +137,7 @@ export function sessions(settings: ScopeSettings): OpenSession {
       addToCounter: async (pk, sk, by, ttl) => (await db()).addToCounter(pk, sk, by, ttl),
       putItem: async (item, onlyIf) => (await db()).putItem(item, onlyIf),
       deleteItem: refuse,
-      transact: refuse,
+      transact: async (writes) => (writes.every((write) => 'put' in write) ? (await db()).transact(writes) : refuse()),
     };
   }
 
@@ -142,16 +146,22 @@ export function sessions(settings: ScopeSettings): OpenSession {
     const db = scoped(sub, () => roleArn);
     const access = await readAssistantAccess(db, sub);
     if (access === 'change') roleArn = dataRoleArn;
+    const countOne = async (keyFor: (sub: string, utcDate: string) => Key): Promise<number> => {
+      const today = now();
+      const { pk, sk } = keyFor(sub, today.toISOString().slice(0, 10));
+      return db.addToCounter(pk, sk, 1, Math.floor(today.getTime() / 1000) + 2 * 86_400);
+    };
     return {
       sub,
       access,
-      async countCall() {
-        const today = now();
-        const { pk, sk } = assistantCallsKey(sub, today.toISOString().slice(0, 10));
-        return db.addToCounter(pk, sk, 1, Math.floor(today.getTime() / 1000) + 2 * 86_400);
-      },
+      countCall: () => countOne(assistantCallsKey),
+      countNewPlace: () => countOne(assistantPlacesKey),
       email: () => readEmail(db, sub),
       store: () => openReadStore(db, sub),
+      async changeStore() {
+        if (access !== 'change') throw new Error('The person does not allow changes');
+        return openChangeStore(db, sub);
+      },
       conditions: createConditionsLookup({ db: () => db, fetch, now }),
       now,
     };
