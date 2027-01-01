@@ -11,11 +11,11 @@
  * In a crew these are the crew's places, which any member may add or change. One where someone else has ratings cannot
  * be deleted: 409 in_use.
  */
-import { randomUUID } from 'node:crypto';
-import { LOCATION_FIELDS, SPOT_FIELDS, mergePatch, parseLocation, parseNewLocation, parseSpot, type Location, type LocationWithSpots, type Rating, type Spot } from '@surftracker/surf-core';
+import type { Rating } from '@surftracker/surf-core';
 import type { ApiDeps } from '../api';
+import { addLocation, addSpot, changeLocation, changeSpot, type Changing } from '../changes';
 import { openStore, type Store } from '../crew';
-import { HttpError, patchBody, route, valueOf, type RequestCtx, type Route } from '../router';
+import { HttpError, route, type RequestCtx, type Route } from '../router';
 import { listPlaces } from '../views';
 
 /** FR2.4: ratings are only deleted along with a place once the person has seen how many there are. */
@@ -30,8 +30,9 @@ async function ratingsToDelete(store: Store, isThere: (rating: Rating) => boolea
   return ratings.filter(isThere);
 }
 
-export function placeRoutes({ db, now }: ApiDeps): Route[] {
+export function placeRoutes({ db, now, conditions }: ApiDeps): Route[] {
   const storeFor = ({ sub }: RequestCtx) => openStore(db(), sub);
+  const changing = (ctx: RequestCtx): Changing => ({ sub: ctx.sub, open: () => storeFor(ctx), conditions, now });
 
   return [
     route('GET', '/locations', async (ctx) => {
@@ -39,26 +40,9 @@ export function placeRoutes({ db, now }: ApiDeps): Route[] {
       return { status: 200, body: { locations: await listPlaces(store) } };
     }),
 
-    route('POST', '/locations', async (ctx) => {
-      const at = now().toISOString();
-      const { facingDeg, ...input } = valueOf(parseNewLocation(ctx.body));
-      const store = await storeFor(ctx);
-      const added = { ...store.addedBy, createdAt: at, updatedAt: at };
-      const location: Location = { id: randomUUID(), ...input, ...added };
-      const { name, lat, lon } = input;
-      const spot: Spot = { id: randomUUID(), locationId: location.id, name, lat, lon, facingDeg, ...added };
-      await store.addLocationWithSpot(location, spot);
-      return { status: 201, body: { ...location, spots: [spot] } satisfies LocationWithSpots };
-    }),
+    route('POST', '/locations', async (ctx) => ({ status: 201, body: await addLocation(changing(ctx), ctx.body) })),
 
-    route('PATCH', '/locations/{id}', async (ctx) => {
-      const store = await storeFor(ctx);
-      const { id, createdAt, addedBy, ...current } = await store.location(ctx.params.id);
-      const input = valueOf(parseLocation(mergePatch(current, patchBody(ctx.body), LOCATION_FIELDS)));
-      const location: Location = { id, ...input, addedBy, createdAt, updatedAt: now().toISOString() };
-      await store.replaceLocation(location);
-      return { status: 200, body: location };
-    }),
+    route('PATCH', '/locations/{id}', async (ctx) => ({ status: 200, body: await changeLocation(changing(ctx), ctx.params.id, ctx.body) })),
 
     route('DELETE', '/locations/{id}', async (ctx) => {
       const store = await storeFor(ctx);
@@ -72,23 +56,9 @@ export function placeRoutes({ db, now }: ApiDeps): Route[] {
       return { status: 204 };
     }),
 
-    route('POST', '/locations/{id}/spots', async (ctx) => {
-      const store = await storeFor(ctx);
-      const location = await store.location(ctx.params.id);
-      const at = now().toISOString();
-      const spot: Spot = { id: randomUUID(), locationId: location.id, ...valueOf(parseSpot(ctx.body)), ...store.addedBy, createdAt: at, updatedAt: at };
-      await store.addSpot(spot);
-      return { status: 201, body: spot };
-    }),
+    route('POST', '/locations/{id}/spots', async (ctx) => ({ status: 201, body: await addSpot(changing(ctx), ctx.params.id, ctx.body) })),
 
-    route('PATCH', '/spots/{id}', async (ctx) => {
-      const store = await storeFor(ctx);
-      const { id, locationId, createdAt, addedBy, ...current } = await store.spot(ctx.params.id);
-      const input = valueOf(parseSpot(mergePatch(current, patchBody(ctx.body), SPOT_FIELDS)));
-      const spot: Spot = { id, locationId, ...input, addedBy, createdAt, updatedAt: now().toISOString() };
-      await store.replaceSpot(spot);
-      return { status: 200, body: spot };
-    }),
+    route('PATCH', '/spots/{id}', async (ctx) => ({ status: 200, body: await changeSpot(changing(ctx), ctx.params.id, ctx.body) })),
 
     route('DELETE', '/spots/{id}', async (ctx) => {
       const store = await storeFor(ctx);

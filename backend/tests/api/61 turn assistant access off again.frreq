@@ -1,0 +1,78 @@
+{
+    "id": "a1a7408c-cf70-4ba9-bbf0-aa52b1703946",
+    "name": "61 turn assistant access off again",
+    "verb": "patch",
+    "protocol": "http",
+    "url": "{{baseUrl}}/assistant-access",
+    "headers": [],
+    "parameters": [],
+    "body": {
+        "contentType": "none"
+    },
+    "authentication": {
+        "authentication": "inherit",
+        "awsSig": {
+            "signUrl": false,
+            "accessKey": "",
+            "secretKey": "",
+            "sessionToken": "",
+            "awsRegion": "eu-central-1",
+            "serviceName": ""
+        },
+        "basicAuth": {
+            "userName": "",
+            "password": ""
+        },
+        "bearerToken": {
+            "token": ""
+        }
+    },
+    "runs": [
+        {
+            "id": "d96ccfcf-5ebe-4074-949b-acd26eb89a50",
+            "name": "off again",
+            "parameters": [],
+            "headers": [],
+            "variables": [],
+            "secrets": [],
+            "authentication": {
+                "authentication": "inherit",
+                "awsSig": {
+                    "signUrl": false,
+                    "accessKey": "",
+                    "secretKey": "",
+                    "sessionToken": "",
+                    "awsRegion": "eu-central-1",
+                    "serviceName": ""
+                },
+                "basicAuth": {
+                    "userName": "",
+                    "password": ""
+                },
+                "bearerToken": {
+                    "token": ""
+                }
+            },
+            "validation": {
+                "type": "Body",
+                "headers": [],
+                "body": "JsonSchema",
+                "httpCode": 200,
+                "jsonSchema": {
+                    "schema": "{\"type\":\"object\",\"required\":[\"access\"],\"properties\":{\"access\":{\"const\":\"off\"}},\"additionalProperties\":false}"
+                }
+            },
+            "body": {
+                "contentType": "application/json",
+                "body": "{\"access\":\"off\"}"
+            }
+        }
+    ],
+    "validation": {
+        "type": "None",
+        "headers": [],
+        "body": "None",
+        "httpCode": 200
+    },
+    "runsOnly": true
+}

@@ -10,13 +10,14 @@
  *   profile           pk=USER#{sub}         sk=PROFILE
  *   assistant access  pk=AISET#{sub}        sk=ACCESS              (off, read or change)
  *   sign-in email     pk=AISET#{sub}        sk=ACCOUNT             (not under USER#, which crewmates' assistants may read)
- *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl)
+ *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl; the MCP server only adds to these, though AWS would let it do more)
+ *   new places        pk=AICALLS#{sub}      sk=PLACES#{yyyy-mm-dd} (count, ttl; only those an assistant added)
  *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
  *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)
  *   crew's location   pk=CREW#{crewId}      sk=LOC#{locationId}
  *   crew's spot       pk=CREW#{crewId}      sk=SPOT#{spotId}
  *   conditions cache  pk=COND#{lat},{lon}   sk=DAY#{yyyy-mm-dd}    (ttl)
- *   lookup counter    pk=GLOBAL|USER#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl)
+ *   lookup counter    pk=GLOBAL|AICALLS#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl; lookups from the web app and from an assistant)
  * The key builders put every personal record in its owner's partition, so another person's id is simply not found.
  * Which other partitions a person may read is decided in `crew.ts`, from their membership only.
  * Membership and crew records have partitions of their own because AWS access rules can only tell partitions apart: the
@@ -95,6 +96,8 @@ export const accountKey = (sub: string): Key => ({ pk: assistantKey(sub).pk, sk:
 
 /** Calls an assistant made for a person on one UTC day. */
 export const assistantCallsKey = (sub: string, utcDate: string): Key => ({ pk: `AICALLS#${sub}`, sk: `DAY#${utcDate}` });
+/** Places an assistant added for a person on one UTC day. */
+export const assistantPlacesKey = (sub: string, utcDate: string): Key => ({ pk: assistantCallsKey(sub, utcDate).pk, sk: `PLACES#${utcDate}` });
 
 export const profileKey = (sub: string): Key => ({ pk: userPk(sub), sk: 'PROFILE' });
 
@@ -105,9 +108,12 @@ const round = (degrees: number): string => {
 };
 export const conditionsKey = (lat: number, lon: number, date: string): Key => ({ pk: `COND#${round(lat)},${round(lon)}`, sk: `DAY#${date}` });
 
-/** Lookup counter for one UTC day: of one person, or of the whole app when `sub` is undefined. */
+/**
+ * Lookup counter for one UTC day: of one person, or of the whole app when `sub` is undefined. A person's is beside their
+ * assistant calls, as Read only may not write in their own partition.
+ */
 export const usageKey = (sub: string | undefined, utcDate: string): Key => ({
-  pk: sub === undefined ? 'GLOBAL' : userPk(sub),
+  pk: sub === undefined ? 'GLOBAL' : assistantCallsKey(sub, utcDate).pk,
   sk: `USAGE#${utcDate}`,
 });
 

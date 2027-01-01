@@ -60,7 +60,7 @@ describe('asking for places together (NFR4)', () => {
     await lookup.days('u1', OMAHA, DATE, 1);
     expect(statuses(await lookup.dayEach('u1', places(3), DATE))).toEqual(['ok', 'ok', 'ok']);
     expect(requests()[2]!.lats).toEqual(['-36.35', '-36.36']);
-    expect(await count('USER#u1')).toBe(6);
+    expect(await count('AICALLS#u1')).toBe(6);
     await lookup.dayEach('u1', places(3), DATE);
     expect(requests()).toHaveLength(4);
   });
@@ -106,13 +106,13 @@ describe('asking for places together (NFR4)', () => {
       { source: 'marine', date: '2026-12-28', to: '2027-01-03', lats: ['-36.34'] },
       { source: 'wind', date: '2026-12-28', to: '2027-01-03', lats: ['-36.34'] },
     ]);
-    expect(await count('USER#u1')).toBe(2);
+    expect(await count('AICALLS#u1')).toBe(2);
     expect(savedPlaces()).toBe(7);
 
     // The next week along overlaps this one, so only its new days are asked for.
     await lookup.days('u1', OMAHA, '2026-12-31', 7);
     expect(requests()[2]).toMatchObject({ date: '2027-01-04', to: '2027-01-06' });
-    expect(await count('USER#u1')).toBe(4);
+    expect(await count('AICALLS#u1')).toBe(4);
   });
 
   it.each(['marine', 'wind'] as const)('keeps a saved day in full when the %s request for the days around it fails', async (failing) => {
@@ -150,11 +150,11 @@ describe('daily caps for several places (NFR3)', () => {
     const { lookup, addToCounter, count } = setup();
     await lookup.dayEach('u1', places(20), DATE);
     expect(addToCounter).toHaveBeenCalledTimes(2);
-    expect([await count('USER#u1'), await count('GLOBAL')]).toEqual([40, 40]);
+    expect([await count('AICALLS#u1'), await count('GLOBAL')]).toEqual([40, 40]);
   });
 
   it.each([
-    ['person', 'USER#u1', PERSON_DAILY_CALLS],
+    ['person', 'AICALLS#u1', PERSON_DAILY_CALLS],
     ['app', 'GLOBAL', GLOBAL_DAILY_CALLS],
   ])('looks up the places that fit in the last of the %s allowance', async (_who, pk, cap) => {
     const { lookup, db, requests } = setup();
@@ -172,7 +172,7 @@ describe('daily caps for several places (NFR3)', () => {
 
   it('takes from the app allowance only what the person may use', async () => {
     const { lookup, db, count } = setup();
-    await db.putItem({ pk: 'USER#u1', sk: 'USAGE#2026-12-25', count: PERSON_DAILY_CALLS - 2, ttl: 1 });
+    await db.putItem({ pk: 'AICALLS#u1', sk: 'USAGE#2026-12-25', count: PERSON_DAILY_CALLS - 2, ttl: 1 });
     await lookup.dayEach('u1', places(4), DATE);
     expect(await count('GLOBAL')).toBe(2);
   });

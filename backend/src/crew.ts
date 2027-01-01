@@ -1,6 +1,7 @@
 /**
  * Crews: who is in one, and so whose records a person may read. `openStore` is the way the routes reach shared records,
- * and `openReadStore` the way the MCP server does, without writing anything.
+ * and the MCP server uses `openReadStore`, which writes nothing, and `openChangeStore`, which also saves surfs and places
+ * but never finishes a join or deletes.
  *
  * The crew item holds its members and invites, with a version. Every change to who is in it is one transaction over that
  * item and the person's membership, so the two never disagree. Places are copied and keep their ids:
@@ -220,6 +221,21 @@ export async function openReadStore(db: Db, sub: string) {
   return { location, locations, spot, spots, rating, ratingIfAny, ratings, ratingDay, savedPreferences, profile, crewRatings, crewRating, leftOut };
 }
 export type ReadStore = Awaited<ReturnType<typeof openReadStore>>;
+
+/** What adding and changing needs. Nothing in it deletes. */
+export type ChangeStore = Pick<
+  Store,
+  'addedBy' | 'location' | 'locations' | 'spot' | 'spots' | 'rating' | 'addRating' | 'replaceRating' | 'saveRatingDay' | 'addLocationWithSpot' | 'replaceLocation' | 'addSpot' | 'replaceSpot'
+>;
+
+/** For the MCP server, when the person allows changes. Like `openReadStore`, it never finishes a join. */
+export async function openChangeStore(db: Db, sub: string): Promise<ChangeStore> {
+  const { mine, placesPk } = await reach(readOnly(db), sub, asItIs);
+  const { location, locations, spot, spots, addLocationWithSpot, replaceLocation, addSpot, replaceSpot } = placeRecords(db, placesPk);
+  const { rating, addRating, replaceRating, saveRatingDay } = personRecords(db, sub);
+  const addedBy = mine && { addedBy: mine.me.id };
+  return { addedBy, location, locations, spot, spots, rating, addRating, replaceRating, saveRatingDay, addLocationWithSpot, replaceLocation, addSpot, replaceSpot };
+}
 
 async function requireNoCrew(db: Db, sub: string): Promise<void> {
   if (await readMembership(db, sub)) throw new HttpError(409, 'already_in_crew');
