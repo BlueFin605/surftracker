@@ -174,14 +174,14 @@ describe('daily caps (NFR3)', () => {
   it('counts every outside call against the person and the app', async () => {
     const { lookup, db } = setup();
     await lookup.days('u1', OMAHA, '2026-12-27', 1);
-    expect(await db.getItem('USER#u1', 'USAGE#2026-12-25')).toMatchObject({ count: 2, ttl: expect.any(Number) as number });
+    expect(await db.getItem('AICALLS#u1', 'USAGE#2026-12-25')).toMatchObject({ count: 2, ttl: expect.any(Number) as number });
     expect(await db.getItem('GLOBAL', 'USAGE#2026-12-25')).toMatchObject({ count: 2 });
     expect(GLOBAL_DAILY_CALLS).toBeLessThan(10_000);
   });
 
   it.each([
     ['app', usage('GLOBAL', GLOBAL_DAILY_CALLS - 1)],
-    ['person', usage('USER#u1', PERSON_DAILY_CALLS - 1)],
+    ['person', usage('AICALLS#u1', PERSON_DAILY_CALLS - 1)],
   ])('stops calling at the %s cap', async (_who, item) => {
     const { lookup, db, fetchImpl } = setup();
     await db.putItem(item);
@@ -191,14 +191,14 @@ describe('daily caps (NFR3)', () => {
 
   it("does not pass one person's cap to someone asking for the same place at the same moment", async () => {
     const { lookup, db } = setup();
-    await db.putItem(usage('USER#u1', PERSON_DAILY_CALLS));
+    await db.putItem(usage('AICALLS#u1', PERSON_DAILY_CALLS));
     const [capped, other] = await Promise.all([lookup.at('u1', OMAHA, AT_9AM), lookup.at('u2', OMAHA, AT_9AM)]);
     expect([capped.status, other.status]).toEqual(['unavailable', 'ok']);
   });
 
   it('still allows the last calls under the cap', async () => {
     const { lookup, db } = setup();
-    await db.putItem(usage('USER#u1', PERSON_DAILY_CALLS - 2));
+    await db.putItem(usage('AICALLS#u1', PERSON_DAILY_CALLS - 2));
     expect((await lookup.at('u1', OMAHA, AT_9AM)).status).toBe('ok');
   });
 });

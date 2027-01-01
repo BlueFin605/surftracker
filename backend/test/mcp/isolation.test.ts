@@ -22,7 +22,7 @@ const B = 'sub-of-b-0002';
 async function rpc(api: Api, as: string, method: string, params: object): Promise<Result> {
   // Through the data role's real policy, with access on.
   await api.db.putItem({ pk: `AISET#${as}`, sk: 'ACCESS', access: 'read' });
-  const serve = createMcp(ruled(api.db).open);
+  const serve = createMcp(ruled(api.db, () => api.clock.now).open);
   const request = new Request('https://api.surftracker.example.com/mcp', {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
@@ -68,19 +68,21 @@ type Strangers = Awaited<ReturnType<typeof twoStrangers>>;
 const AS_A: Record<string, (world: Strangers) => object[]> = {
   list_places: () => [{}, { limit: 1 }],
   whoami: () => [{}],
+  find_best_spots: () => [{ date: '2026-12-27' }, { date: '2026-12-27', limit: 1 }],
+  get_forecast: ({ a, b }) => [a.location.id, b.location.id, b.spot.id].map((locationId) => ({ locationId, from: '2026-12-27' })),
   list_ratings: ({ a, b }) => [{}, { locationId: a.location.id }, { locationId: b.location.id }, { locationId: b.spot.id }, { limit: 1 }],
 };
 
 const toolNames = async (api: Api): Promise<string[]> => (await rpc(api, A, 'tools/list', {})).tools.map((t) => t.name);
 
 describe('the tools', () => {
-  it('are list_places, list_ratings and whoami, read only, with no way to name a person or a crew', async () => {
+  it('that read are read only, with no way to name a person or a crew', async () => {
     const { tools } = await rpc(setupApi(), A, 'tools/list', {});
-    expect(tools.map((t) => t.name)).toEqual(['list_places', 'list_ratings', 'whoami']);
+    expect(tools.map((t) => t.name)).toEqual(['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami']);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
       expect(tool.inputSchema.additionalProperties).toBe(false);
-      expect(Object.keys(tool.inputSchema.properties).filter((p) => !['locationId', 'cursor', 'limit'].includes(p))).toEqual([]);
+      expect(Object.keys(tool.inputSchema.properties).filter((p) => !['locationId', 'date', 'from', 'cursor', 'limit'].includes(p))).toEqual([]);
     }
   });
 
@@ -218,8 +220,9 @@ describe('errors', () => {
     // `whoami` reads nothing of the crew, so it answers all the same.
     expect((await call(world.api, B, 'whoami')).isError).toBe(false);
     for (const name of (await toolNames(world.api)).filter((n) => n !== 'whoami')) {
-      expect((await call(world.api, A, name)).body).toMatchObject({ leftOut: ['Bo'], leftOutNote: expect.stringContaining('Surf Tracker') });
-      expect((await call(world.api, B, name)).body).toMatchObject({ error: 'try_again', message: expect.stringContaining('Open Surf Tracker') });
+      const args = AS_A[name]!(world)[0]!;
+      expect((await call(world.api, A, name, args)).body).toMatchObject({ leftOut: ['Bo'], leftOutNote: expect.stringContaining('Surf Tracker') });
+      expect((await call(world.api, B, name, args)).body).toMatchObject({ error: 'try_again', message: expect.stringContaining('Open Surf Tracker') });
     }
   });
 

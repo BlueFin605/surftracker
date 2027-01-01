@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { Db } from '../../src/db';
+import { savedResponses } from './open-meteo-fake';
 import { sessions, type ScopeSettings } from '../../src/mcp/user-scope';
 
 interface Statement {
@@ -35,13 +36,14 @@ export interface Assumed {
   tags: Record<string, string>;
 }
 
-export function ruled(table: Db, now: () => Date = () => new Date()) {
+export function ruled(table: Db, now: () => Date = () => new Date(), fetchImpl: typeof fetch = savedResponses()) {
   const assumed: Assumed[] = [];
   const denied: string[] = [];
   const settings: ScopeSettings = {
     readRoleArn: READ_ROLE,
     dataRoleArn: DATA_ROLE,
     now,
+    fetch: fetchImpl,
     async assume(role, _name, tags) {
       assumed.push({ role, tags });
       return { accessKeyId: 'k', secretAccessKey: 's', sessionToken: String(assumed.length - 1), expiration: new Date(now().getTime() + 900_000) };

@@ -11,6 +11,7 @@ import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { readEmail } from '../account';
 import { readAssistantAccess, type AssistantAccess } from '../assistant-access';
+import { createConditionsLookup, type ConditionsLookup } from '../conditions/lookup';
 import { openReadStore, type ReadStore } from '../crew';
 import { assistantCallsKey, createDynamoDb, crewKey, membershipKey, type Db, type Item } from '../db';
 
@@ -34,6 +35,8 @@ export interface ScopeSettings {
   dataRoleArn: string;
   assume: (roleArn: string, sessionName: string, tags: Record<string, string>) => Promise<Credentials>;
   connect: (credentials: Credentials) => Db;
+  /** For the weather services. */
+  fetch: typeof fetch;
   now: () => Date;
 }
 
@@ -46,6 +49,9 @@ export interface Session {
   /** The email they sign in to the web app with, once it has been seen. */
   email(): Promise<string | undefined>;
   store(): Promise<ReadStore>;
+  /** Saves what it finds and counts its lookups, in Read only too: neither is the person's own record. */
+  conditions: ConditionsLookup;
+  now(): Date;
 }
 export type OpenSession = (sub: string) => Promise<Session>;
 
@@ -55,7 +61,7 @@ interface Proven {
 }
 
 export function sessions(settings: ScopeSettings): OpenSession {
-  const { readRoleArn, dataRoleArn, assume, connect, now } = settings;
+  const { readRoleArn, dataRoleArn, assume, connect, fetch, now } = settings;
   if (!readRoleArn || !dataRoleArn) throw new Error('The data roles are not configured');
   // Keyed on role and every tag, so a changed member list never reuses what an earlier one opened. It holds the
   // promise, so reads made at the same time share one assume.
@@ -146,12 +152,14 @@ export function sessions(settings: ScopeSettings): OpenSession {
       },
       email: () => readEmail(db, sub),
       store: () => openReadStore(db, sub),
+      conditions: createConditionsLookup({ db: () => db, fetch, now }),
+      now,
     };
   };
 }
 
 /** The AWS halves of `ScopeSettings`. */
-export function awsSettings(tableName: string): Pick<ScopeSettings, 'assume' | 'connect' | 'now'> {
+export function awsSettings(tableName: string): Pick<ScopeSettings, 'assume' | 'connect' | 'fetch' | 'now'> {
   const sts = new STSClient({});
   return {
     async assume(RoleArn, RoleSessionName, tags) {
@@ -167,6 +175,7 @@ export function awsSettings(tableName: string): Pick<ScopeSettings, 'assume' | '
           marshallOptions: { removeUndefinedValues: true },
         }),
       ),
+    fetch: globalThis.fetch,
     now: () => new Date(),
   };
 }

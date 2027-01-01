@@ -1,118 +1,19 @@
 /**
- * The tools. Each takes its data from a `ReadStore` opened for the signed-in person, so no argument says whose data to
- * read. A reply names its fields one by one: nothing else of a record, such as a link, gets out.
+ * The tools. Each takes its data from stores opened for the signed-in person, so no argument says whose data to use.
  *
  * Before a tool runs: access has to be on, a tool that writes needs `change`, and the call is counted.
  */
-import { effectiveConditions, newestFirst, type CrewRating, type LocationWithSpots, type Rating } from '@surftracker/surf-core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import type { ReadStore } from '../crew';
-import type { Session } from './user-scope';
 import { HttpError } from '../router';
-import { listPlaces, surfLog } from '../views';
-
-type ErrorCode = 'not_found' | 'invalid_argument' | 'access_off' | 'read_only' | 'limit_reached' | 'try_again' | 'internal';
+import { findBestSpots, getForecast, places, ratings } from './read-tools';
+import { paging, ToolError, type ErrorCode } from './replies';
+import type { Session } from './user-scope';
 
 export const CALLS_A_DAY = 1000;
 const MAX_REPLY_BYTES = 100_000;
 const ASSISTANTS_PAGE = 'the AI assistants page, in the account menu of Surf Tracker';
-
-/** An error whose message the assistant may read. */
-export class ToolError extends Error {
-  constructor(
-    readonly code: ErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ToolError';
-  }
-}
-
-/** A reply is at most 100 KB. This leaves room for what is around the list and for escaping inside the MCP message. */
-const MAX_LIST_BYTES = 80_000;
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
-
-const LINK = /\b(?:https?:\/\/|www\.)\S+|\b(?:[\w-]+\.)+[a-z]{2,}\/\S*/gi;
-/** Text a person wrote, which may hold a link. */
-const written = (text: string): string => text.replace(LINK, '[link removed]');
-
-const paging = {
-  cursor: z.string().max(200).optional().describe('nextCursor from the reply before, to get the next page'),
-  limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`How many to return, at most ${MAX_LIMIT}; ${DEFAULT_LIMIT} when left out`),
-};
-
-/** A page of `sorted`, starting after the item the cursor names, so what is added or removed meanwhile does not shift it. */
-function page<T>(sorted: readonly T[], keyOf: (item: T) => string, { cursor, limit = DEFAULT_LIMIT }: { cursor?: string | undefined; limit?: number | undefined }) {
-  let from = 0;
-  if (cursor !== undefined) {
-    const after = Buffer.from(cursor, 'base64url').toString('utf8');
-    const found = sorted.findIndex((item) => keyOf(item) === after);
-    if (found < 0) throw new ToolError('invalid_argument', 'That cursor is not usable any more. Start again without one.');
-    from = found + 1;
-  }
-  const items: T[] = [];
-  let bytes = 0;
-  for (const item of sorted.slice(from, from + limit)) {
-    bytes += Buffer.byteLength(JSON.stringify(JSON.stringify(item)));
-    if (items.length > 0 && bytes > MAX_LIST_BYTES) break;
-    items.push(item);
-  }
-  const isMore = from + items.length < sorted.length;
-  return { items, ...(isMore && { nextCursor: Buffer.from(keyOf(items[items.length - 1]!)).toString('base64url') }) };
-}
-
-const leftOut = (store: ReadStore) =>
-  store.leftOut.length === 0
-    ? {}
-    : {
-        leftOut: store.leftOut.map(({ name }) => written(name)),
-        leftOutNote: 'Nothing of these crew members is shown. They need to open Surf Tracker once to finish joining.',
-      };
-
-const place = ({ id, name, lat, lon, spots }: LocationWithSpots) => ({
-  locationId: id,
-  name: written(name),
-  lat,
-  lon,
-  spots: spots.map((spot) => ({ spotId: spot.id, name: written(spot.name), lat: spot.lat, lon: spot.lon, facingDeg: spot.facingDeg })),
-});
-
-async function places(store: ReadStore, args: { cursor?: string | undefined; limit?: number | undefined }) {
-  const { items, ...next } = page((await listPlaces(store)).map(place), (p) => p.locationId, args);
-  return { places: items, ...next, ...leftOut(store) };
-}
-
-async function ratings(store: ReadStore, { locationId, ...args }: { locationId?: string | undefined; cursor?: string | undefined; limit?: number | undefined }) {
-  // Someone else's place is not found, like one that does not exist.
-  if (locationId !== undefined) await store.location(locationId);
-  const [log, known] = await Promise.all([surfLog(store, locationId), listPlaces(store)]);
-  const locations = new Map(known.map((l) => [l.id, written(l.name)]));
-  const spots = new Map(known.flatMap((l) => l.spots.map((s) => [s.id, written(s.name)] as const)));
-  const one = (rating: Rating, by?: CrewRating['by']) => ({
-    ratingId: rating.id,
-    mine: by === undefined,
-    by: by && written(by.name),
-    locationId: rating.locationId,
-    location: locations.get(rating.locationId),
-    spotId: rating.spotId,
-    spot: spots.get(rating.spotId),
-    at: rating.at,
-    size: rating.size,
-    breaking: rating.breaking,
-    worthTrip: rating.worthTrip,
-    note: rating.note === undefined ? undefined : written(rating.note),
-    conditions: effectiveConditions(rating.lookedUp, rating.corrections),
-    siteRatings: rating.siteRatings?.map((s) => ({ site: written(s.site), rating: written(s.rating) })),
-  });
-  const all: { rating: Rating; by?: CrewRating['by'] }[] = [...log.ratings.map((rating) => ({ rating })), ...log.crewRatings.map(({ by, ...rating }) => ({ rating, by }))];
-  // The web app's order, then the id, so it is the same every time.
-  all.sort((a, b) => newestFirst(a.rating, b.rating) || a.rating.id.localeCompare(b.rating.id));
-  const newest = all.map(({ rating, by }) => one(rating, by));
-  const { items, ...next } = page(newest, (r) => r.ratingId, args);
-  return { ratings: items, ...next, ...leftOut(store) };
-}
 
 async function whoami(session: Session) {
   const email = await session.email();
@@ -126,6 +27,7 @@ function failure(tool: string, err: unknown): { error: ErrorCode; message: strin
   if (err instanceof ToolError) return { error: err.code, message: err.message };
   if (err instanceof HttpError) {
     if (err.status === 404) return { error: 'not_found', message: 'There is nothing with that id.' };
+    if (err.code === 'validation') return { error: 'invalid_argument', message: String(err.details['message']) };
     if (err.code === 'join_unfinished') return { error: 'try_again', message: String(err.details['message']) };
     if (err.code === 'try_again') return { error: 'try_again', message: 'The crew was changing. Ask again.' };
   }
@@ -141,9 +43,15 @@ export interface Tool {
   args: z.ZodRawShape;
   writes?: boolean;
   run?(store: ReadStore, args: never, who: { sub: string; canWrite: boolean }): Promise<object>;
-  /** In place of `run`, for an answer from the person's own record: it works whatever state their crew is in. */
-  own?(session: Session): Promise<object>;
+  /** In place of `run`, for a tool that needs more than the store, or must work whatever state the person's crew is in. */
+  own?(session: Session, args: never): Promise<object>;
 }
+
+const placeId = z.string().max(100);
+const HOW_SCORED =
+  'score is 1 to 5 for the best daylight hour, and says nothing about safety. scoredFrom says where it comes from: ratings is how ' +
+  'much similar surfs (similarSurfs of them) were worth the trip to this person, forecast is a general score for their preferredSwell, ' +
+  'none is no score. forecast beyond_forecast is a date too far ahead, and unavailable a failed lookup. Times are local to the place.';
 
 export const TOOLS: readonly Tool[] = [
   { name: 'list_places', title: 'List surf places', description: "Lists the person's surf places, or their crew's, each with its spots, oldest first.", args: paging, run: places },
@@ -154,8 +62,23 @@ export const TOOLS: readonly Tool[] = [
       "Lists logged surfs, newest first: the person's own (mine) and their crew's (by). size is 1 to 9, far too small to far too big " +
       'for whoever logged it, with 4 to 6 just right. breaking is 1 to 9, hardly breaking to dumping in the shallows, with 5 perfect. ' +
       'worthTrip is 1 to 5.',
-    args: { locationId: z.string().max(100).optional().describe('Only this place, from list_places'), ...paging },
+    args: { locationId: placeId.optional().describe('Only this place, from list_places'), ...paging },
     run: ratings,
+  },
+  {
+    name: 'find_best_spots',
+    title: 'Find the best spots for a day',
+    description: `Ranks the person's spots, best first, for one day. For today the hours that have passed are left out. ${HOW_SCORED}`,
+    args: { date: z.string().max(10).describe('The day, such as 2026-12-27'), ...paging },
+    own: findBestSpots,
+  },
+  {
+    name: 'get_forecast',
+    title: 'Get the forecast for a place',
+    description:
+      `Seven days at one place: swell, wind and tide through each day, and every spot's score for each day, hours that have passed included. ${HOW_SCORED}`,
+    args: { locationId: placeId.describe('From list_places'), from: z.string().max(10).describe('The first day, such as 2026-12-27'), ...paging },
+    own: getForecast,
   },
   {
     name: 'whoami',
@@ -189,7 +112,7 @@ export function registerTools(server: McpServer, session: Session, tools: readon
       const names = parsed.error.issues.flatMap((issue) => (issue.code === 'unrecognized_keys' ? issue.keys : issue.path.map(String)));
       throw new ToolError('invalid_argument', `Not usable: ${names.join(', ').slice(0, 200)}.`);
     }
-    const answer = tool.own ? await tool.own(session) : await tool.run!(await session.store(), parsed.data as never, who);
+    const answer = tool.own ? await tool.own(session, parsed.data as never) : await tool.run!(await session.store(), parsed.data as never, who);
     const reply = JSON.stringify(answer);
     if (Buffer.byteLength(JSON.stringify(reply)) > MAX_REPLY_BYTES) throw new ToolError('internal', 'The reply would be too large.');
     return reply;

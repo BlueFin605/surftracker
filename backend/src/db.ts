@@ -10,13 +10,13 @@
  *   profile           pk=USER#{sub}         sk=PROFILE
  *   assistant access  pk=AISET#{sub}        sk=ACCESS              (off, read or change)
  *   sign-in email     pk=AISET#{sub}        sk=ACCOUNT             (not under USER#, which crewmates' assistants may read)
- *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl)
+ *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl; the MCP server can only add to what is in this partition)
  *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
  *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)
  *   crew's location   pk=CREW#{crewId}      sk=LOC#{locationId}
  *   crew's spot       pk=CREW#{crewId}      sk=SPOT#{spotId}
  *   conditions cache  pk=COND#{lat},{lon}   sk=DAY#{yyyy-mm-dd}    (ttl)
- *   lookup counter    pk=GLOBAL|USER#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl)
+ *   lookup counter    pk=GLOBAL|AICALLS#{sub}  sk=USAGE#{yyyy-mm-dd}  (count, ttl; lookups from the web app and from an assistant)
  * The key builders put every personal record in its owner's partition, so another person's id is simply not found.
  * Which other partitions a person may read is decided in `crew.ts`, from their membership only.
  * Membership and crew records have partitions of their own because AWS access rules can only tell partitions apart: the
@@ -105,9 +105,12 @@ const round = (degrees: number): string => {
 };
 export const conditionsKey = (lat: number, lon: number, date: string): Key => ({ pk: `COND#${round(lat)},${round(lon)}`, sk: `DAY#${date}` });
 
-/** Lookup counter for one UTC day: of one person, or of the whole app when `sub` is undefined. */
+/**
+ * Lookup counter for one UTC day: of one person, or of the whole app when `sub` is undefined. A person's is beside their
+ * assistant calls, as Read only may not write in their own partition.
+ */
 export const usageKey = (sub: string | undefined, utcDate: string): Key => ({
-  pk: sub === undefined ? 'GLOBAL' : userPk(sub),
+  pk: sub === undefined ? 'GLOBAL' : assistantCallsKey(sub, utcDate).pk,
   sk: `USAGE#${utcDate}`,
 });
 

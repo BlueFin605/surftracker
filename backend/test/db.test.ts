@@ -30,7 +30,7 @@ describe('key builders', () => {
 
   it('keep the app-wide counter apart from each person', () => {
     expect(usageKey(undefined, '2026-12-25')).toEqual({ pk: 'GLOBAL', sk: 'USAGE#2026-12-25' });
-    expect(usageKey('u1', '2026-12-25')).toEqual({ pk: 'USER#u1', sk: 'USAGE#2026-12-25' });
+    expect(usageKey('u1', '2026-12-25')).toEqual({ pk: 'AICALLS#u1', sk: 'USAGE#2026-12-25' });
   });
 });
 

@@ -9,7 +9,7 @@ import { ruled } from '../support/aws-rule';
 const NOW = new Date('2025-03-01T10:00:00Z');
 const ran: object[] = [];
 const WRITE: Tool = {
-  name: 'log_surf',
+  name: 'save_test',
   title: 'Log a surf',
   description: 'A tool that writes.',
   args: { note: z.string() },
@@ -47,8 +47,8 @@ describe('access', () => {
   it('off, as it starts: every tool says where to turn it on, and nothing is read or counted', async () => {
     const { api, names, call, count } = setup();
     await api.addLocation('Secret beach', 'ana');
-    expect(await names()).toEqual(['list_places', 'list_ratings', 'whoami']);
-    for (const name of ['list_places', 'list_ratings', 'whoami', 'log_surf']) {
+    expect(await names()).toEqual(['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami']);
+    for (const name of ['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami', 'save_test']) {
       expect(await call(name)).toEqual({ error: 'access_off', message: expect.stringContaining('AI assistants page') });
     }
     expect(count()).toBeUndefined();
@@ -57,17 +57,17 @@ describe('access', () => {
   it('read: the writing tool is not offered, and is refused if called', async () => {
     const { names, call, denied } = setup('read');
     ran.length = 0;
-    expect(await names()).toEqual(['list_places', 'list_ratings', 'whoami']);
+    expect(await names()).toEqual(['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami']);
     expect(await call('list_places')).toEqual({ places: [] });
-    expect(await call('log_surf', { note: 'x' })).toMatchObject({ error: 'read_only' });
+    expect(await call('save_test', { note: 'x' })).toMatchObject({ error: 'read_only' });
     expect([ran, denied]).toEqual([[], []]);
   });
 
   it('change: the writing tool is offered, and is told who is asking', async () => {
     const { names, call } = setup('change');
     ran.length = 0;
-    expect(await names()).toEqual(['list_places', 'list_ratings', 'whoami', 'log_surf']);
-    expect(await call('log_surf', { note: 'x' })).toEqual({ saved: true });
+    expect(await names()).toEqual(['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami', 'save_test']);
+    expect(await call('save_test', { note: 'x' })).toEqual({ saved: true });
     expect(ran).toEqual([{ args: { note: 'x' }, who: { sub: 'ana', canWrite: true } }]);
   });
 
