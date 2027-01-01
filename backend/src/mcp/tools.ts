@@ -114,6 +114,13 @@ async function ratings(store: ReadStore, { locationId, ...args }: { locationId?:
   return { ratings: items, ...next, ...leftOut(store) };
 }
 
+async function whoami(session: Session) {
+  const email = await session.email();
+  // An error, so that not knowing never looks like an empty account.
+  if (email === undefined) throw new ToolError('not_found', `The email of this account is not known yet. Open ${ASSISTANTS_PAGE}, then ask again.`);
+  return { email };
+}
+
 /** What the assistant is told about a failure. Anything unexpected is only named in the log, without its message. */
 function failure(tool: string, err: unknown): { error: ErrorCode; message: string } {
   if (err instanceof ToolError) return { error: err.code, message: err.message };
@@ -133,7 +140,9 @@ export interface Tool {
   description: string;
   args: z.ZodRawShape;
   writes?: boolean;
-  run(store: ReadStore, args: never, who: { sub: string; canWrite: boolean }): Promise<object>;
+  run?(store: ReadStore, args: never, who: { sub: string; canWrite: boolean }): Promise<object>;
+  /** In place of `run`, for an answer from the person's own record: it works whatever state their crew is in. */
+  own?(session: Session): Promise<object>;
 }
 
 export const TOOLS: readonly Tool[] = [
@@ -147,6 +156,13 @@ export const TOOLS: readonly Tool[] = [
       'worthTrip is 1 to 5.',
     args: { locationId: z.string().max(100).optional().describe('Only this place, from list_places'), ...paging },
     run: ratings,
+  },
+  {
+    name: 'whoami',
+    title: 'Which account this is',
+    description: 'The email of the Surf Tracker account you are connected to. Check it when a list is unexpectedly empty: it may be the wrong account.',
+    args: {},
+    own: whoami,
   },
 ];
 
@@ -173,7 +189,8 @@ export function registerTools(server: McpServer, session: Session, tools: readon
       const names = parsed.error.issues.flatMap((issue) => (issue.code === 'unrecognized_keys' ? issue.keys : issue.path.map(String)));
       throw new ToolError('invalid_argument', `Not usable: ${names.join(', ').slice(0, 200)}.`);
     }
-    const reply = JSON.stringify(await tool.run(await session.store(), parsed.data as never, who));
+    const answer = tool.own ? await tool.own(session) : await tool.run!(await session.store(), parsed.data as never, who);
+    const reply = JSON.stringify(answer);
     if (Buffer.byteLength(JSON.stringify(reply)) > MAX_REPLY_BYTES) throw new ToolError('internal', 'The reply would be too large.');
     return reply;
   }

@@ -47,8 +47,8 @@ describe('access', () => {
   it('off, as it starts: every tool says where to turn it on, and nothing is read or counted', async () => {
     const { api, names, call, count } = setup();
     await api.addLocation('Secret beach', 'ana');
-    expect(await names()).toEqual(['list_places', 'list_ratings']);
-    for (const name of ['list_places', 'list_ratings', 'log_surf']) {
+    expect(await names()).toEqual(['list_places', 'list_ratings', 'whoami']);
+    for (const name of ['list_places', 'list_ratings', 'whoami', 'log_surf']) {
       expect(await call(name)).toEqual({ error: 'access_off', message: expect.stringContaining('AI assistants page') });
     }
     expect(count()).toBeUndefined();
@@ -57,7 +57,7 @@ describe('access', () => {
   it('read: the writing tool is not offered, and is refused if called', async () => {
     const { names, call, denied } = setup('read');
     ran.length = 0;
-    expect(await names()).toEqual(['list_places', 'list_ratings']);
+    expect(await names()).toEqual(['list_places', 'list_ratings', 'whoami']);
     expect(await call('list_places')).toEqual({ places: [] });
     expect(await call('log_surf', { note: 'x' })).toMatchObject({ error: 'read_only' });
     expect([ran, denied]).toEqual([[], []]);
@@ -66,7 +66,7 @@ describe('access', () => {
   it('change: the writing tool is offered, and is told who is asking', async () => {
     const { names, call } = setup('change');
     ran.length = 0;
-    expect(await names()).toEqual(['list_places', 'list_ratings', 'log_surf']);
+    expect(await names()).toEqual(['list_places', 'list_ratings', 'whoami', 'log_surf']);
     expect(await call('log_surf', { note: 'x' })).toEqual({ saved: true });
     expect(ran).toEqual([{ args: { note: 'x' }, who: { sub: 'ana', canWrite: true } }]);
   });

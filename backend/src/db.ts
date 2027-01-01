@@ -9,6 +9,7 @@
  *   rating's day      pk=USER#{sub}         sk=RATINGDAY#{ratingId}
  *   profile           pk=USER#{sub}         sk=PROFILE
  *   assistant access  pk=AISET#{sub}        sk=ACCESS              (off, read or change)
+ *   sign-in email     pk=AISET#{sub}        sk=ACCOUNT             (not under USER#, which crewmates' assistants may read)
  *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl)
  *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
  *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)
@@ -90,6 +91,7 @@ export function readOnly(db: Db): Db {
 export const ratingDayKey = (sub: string, id: string): Key => ({ pk: userPk(sub), sk: `RATINGDAY#${id}` });
 
 export const assistantKey = (sub: string): Key => ({ pk: `AISET#${sub}`, sk: 'ACCESS' });
+export const accountKey = (sub: string): Key => ({ pk: assistantKey(sub).pk, sk: 'ACCOUNT' });
 
 /** Calls an assistant made for a person on one UTC day. */
 export const assistantCallsKey = (sub: string, utcDate: string): Key => ({ pk: `AICALLS#${sub}`, sk: `DAY#${utcDate}` });

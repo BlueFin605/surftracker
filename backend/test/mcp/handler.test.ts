@@ -142,7 +142,7 @@ describe('requests', () => {
 describe('tools', () => {
   it('are listed for a signed-in person', async () => {
     const res = await post(LIST, await makeToken(keys));
-    expect(rpc(res).result.tools.map((t: { name: string }) => t.name)).toEqual(['list_places', 'list_ratings']);
+    expect(rpc(res).result.tools.map((t: { name: string }) => t.name)).toEqual(['list_places', 'list_ratings', 'whoami']);
   });
 
   // Claude uses both the 2026-07-28 protocol and the 2025 ones.
