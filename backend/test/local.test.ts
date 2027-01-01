@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtureFetch } from '../src/fixture-fetch';
 import { createApp } from '../src/local';
-import { subFromToken } from '../src/local-adapter';
+import { claimsFromToken } from '../src/local-adapter';
 import type { ApiHandler } from '../src/router';
 
 const ON = { NODE_ENV: 'development', SURFTRACKER_FIXTURE_FORECAST: '1' };
@@ -102,9 +102,10 @@ describe('the local server', () => {
   });
 });
 
-describe('subFromToken', () => {
-  it('reads the user of a development token and treats anything else as signed out', () => {
-    expect(subFromToken(token({ sub: 'u1' }))).toBe('u1');
-    for (const bad of [undefined, 'Bearer nonsense', 'Bearer a.b.c', token({}), token(null)]) expect(subFromToken(bad)).toBeUndefined();
+describe('claimsFromToken', () => {
+  it('reads the user and email of a development token and treats anything else as signed out', () => {
+    expect(claimsFromToken(token({ sub: 'u1' }))).toEqual({ sub: 'u1' });
+    expect(claimsFromToken(token({ sub: 'u1', email: 'one@example.test' }))).toEqual({ sub: 'u1', email: 'one@example.test' });
+    for (const bad of [undefined, 'Bearer nonsense', 'Bearer a.b.c', token({}), token(null)]) expect(claimsFromToken(bad)).toBeUndefined();
   });
 });

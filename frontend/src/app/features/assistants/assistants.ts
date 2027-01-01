@@ -46,10 +46,11 @@ const ADDRESS = `${environment.apiBaseUrl}/mcp`;
     <ul>
       <li>your places and their spots, including where they are on the map</li>
       <li>your logged surfs: when, your scores, notes, the conditions, and any forecast site ratings you added</li>
+      <li>your own email address, so it can tell you which account it is connected to</li>
       <li>if you are in a crew, the same for your crew, with each person's name</li>
     </ul>
     <p data-testid="provider-note">
-      What it reads, including your crewmates' names and notes, is sent to your AI provider (the company that runs your assistant). Your email address is not sent.
+      What it reads, including your crewmates' names and notes, is sent to your AI provider (the company that runs your assistant). Your crewmates' email addresses are never sent.
     </p>
     <p>
       For now it can only read: it cannot add or change anything yet. When changing becomes available, your crew will see what the assistant writes, the same as what you write.

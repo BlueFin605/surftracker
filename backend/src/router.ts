@@ -4,6 +4,8 @@ import type { Checked } from '@surftracker/surf-core';
 export interface RequestCtx {
   /** The signed-in person, from the verified login token only. */
   sub: string;
+  /** The sign-in email, from the same token, when it has one. */
+  email?: string;
   params: Record<string, string>;
   query: Record<string, string>;
   body: unknown;
@@ -82,9 +84,11 @@ const json = (statusCode: number, body?: unknown): APIGatewayProxyStructuredResu
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
 
+const claimsOf = (event: APIGatewayProxyEventV2): Record<string, unknown> =>
+  (event.requestContext as { authorizer?: { jwt?: { claims?: Record<string, unknown> } } }).authorizer?.jwt?.claims ?? {};
+
 function subOf(event: APIGatewayProxyEventV2): string {
-  const context = event.requestContext as { authorizer?: { jwt?: { claims?: Record<string, unknown> } } };
-  const sub = context.authorizer?.jwt?.claims?.sub;
+  const { sub } = claimsOf(event);
   if (typeof sub !== 'string' || sub === '') throw new HttpError(401, 'unauthorized');
   return sub;
 }
@@ -101,6 +105,7 @@ function bodyOf(event: APIGatewayProxyEventV2): unknown {
 
 async function dispatch(routes: readonly Route[], event: APIGatewayProxyEventV2): Promise<RouteResult> {
   const sub = subOf(event);
+  const { email } = claimsOf(event);
   // An empty segment ('//' or a trailing '/') is refused, so no path is another name for a route.
   if (event.rawPath.slice(1).split('/').includes('')) throw notFound();
   const parts = split(event.rawPath);
@@ -108,7 +113,7 @@ async function dispatch(routes: readonly Route[], event: APIGatewayProxyEventV2)
     const params = method === event.requestContext.http.method.toUpperCase() ? matchPath(segments, parts) : undefined;
     if (!params) continue;
     const query = Object.fromEntries(new URLSearchParams(event.rawQueryString ?? ''));
-    return handler({ sub, params, query, body: bodyOf(event) });
+    return handler({ sub, ...(typeof email === 'string' && email !== '' && { email }), params, query, body: bodyOf(event) });
   }
   throw notFound();
 }

@@ -32,6 +32,15 @@ describe('GET and PATCH /assistant-access', () => {
     expect(await call('GET', '/assistant-access')).toEqual(reply('read'));
   });
 
+  it('remembers the email of the sign-in, for the assistant to name the account', async () => {
+    const { call, db } = setupApi();
+    const account = () => db.getItem('AISET#u1', 'ACCOUNT');
+    await call('GET', '/assistant-access', { email: 'one@example.test' });
+    expect(await account()).toMatchObject({ email: 'one@example.test' });
+    await call('PATCH', '/assistant-access', { email: 'new@example.test', body: { access: 'read' } });
+    expect(await account()).toMatchObject({ email: 'new@example.test' });
+  });
+
   it('needs a signed-in person', async () => {
     const { call } = setupApi();
     expect((await call('GET', '/assistant-access', { as: null })).status).toBe(401);

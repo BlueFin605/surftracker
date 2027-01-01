@@ -9,6 +9,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { readEmail } from '../account';
 import { readAssistantAccess, type AssistantAccess } from '../assistant-access';
 import { openReadStore, type ReadStore } from '../crew';
 import { assistantCallsKey, createDynamoDb, crewKey, membershipKey, type Db, type Item } from '../db';
@@ -42,6 +43,8 @@ export interface Session {
   access: AssistantAccess;
   /** Counts one call, and returns how many that makes today (UTC). */
   countCall(): Promise<number>;
+  /** The email they sign in to the web app with, once it has been seen. */
+  email(): Promise<string | undefined>;
   store(): Promise<ReadStore>;
 }
 export type OpenSession = (sub: string) => Promise<Session>;
@@ -141,6 +144,7 @@ export function sessions(settings: ScopeSettings): OpenSession {
         const { pk, sk } = assistantCallsKey(sub, today.toISOString().slice(0, 10));
         return db.addToCounter(pk, sk, 1, Math.floor(today.getTime() / 1000) + 2 * 86_400);
       },
+      email: () => readEmail(db, sub),
       store: () => openReadStore(db, sub),
     };
   };

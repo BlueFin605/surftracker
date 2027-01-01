@@ -52,6 +52,8 @@ async function logSurf(api: Api, as: string, mark: string, over: object = {}) {
 
 async function twoStrangers() {
   const api = setupApi();
+  await api.call('GET', '/assistant-access', { as: A, email: 'ALPHA@example.test' });
+  await api.call('GET', '/assistant-access', { as: B, email: 'BRAVO@example.test' });
   return { api, a: await logSurf(api, A, 'ALPHA'), b: await logSurf(api, B, 'BRAVO') };
 }
 
@@ -65,15 +67,16 @@ type Strangers = Awaited<ReturnType<typeof twoStrangers>>;
 /** Every way A can ask each tool, including with B's ids. */
 const AS_A: Record<string, (world: Strangers) => object[]> = {
   list_places: () => [{}, { limit: 1 }],
+  whoami: () => [{}],
   list_ratings: ({ a, b }) => [{}, { locationId: a.location.id }, { locationId: b.location.id }, { locationId: b.spot.id }, { limit: 1 }],
 };
 
 const toolNames = async (api: Api): Promise<string[]> => (await rpc(api, A, 'tools/list', {})).tools.map((t) => t.name);
 
 describe('the tools', () => {
-  it('are list_places and list_ratings, read only, with no way to name a person or a crew', async () => {
+  it('are list_places, list_ratings and whoami, read only, with no way to name a person or a crew', async () => {
     const { tools } = await rpc(setupApi(), A, 'tools/list', {});
-    expect(tools.map((t) => t.name)).toEqual(['list_places', 'list_ratings']);
+    expect(tools.map((t) => t.name)).toEqual(['list_places', 'list_ratings', 'whoami']);
     for (const tool of tools) {
       expect(tool.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
       expect(tool.inputSchema.additionalProperties).toBe(false);
@@ -212,7 +215,9 @@ describe('errors', () => {
     await sameCrew(world.api);
     const item = (await world.api.db.getItem(`MEMBER#${B}`, 'CREW'))!;
     await world.api.db.putItem({ ...item, toDo: { added: { locations: [], spots: [] }, moves: {} } });
-    for (const name of await toolNames(world.api)) {
+    // `whoami` reads nothing of the crew, so it answers all the same.
+    expect((await call(world.api, B, 'whoami')).isError).toBe(false);
+    for (const name of (await toolNames(world.api)).filter((n) => n !== 'whoami')) {
       expect((await call(world.api, A, name)).body).toMatchObject({ leftOut: ['Bo'], leftOutNote: expect.stringContaining('Surf Tracker') });
       expect((await call(world.api, B, name)).body).toMatchObject({ error: 'try_again', message: expect.stringContaining('Open Surf Tracker') });
     }
