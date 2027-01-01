@@ -16,7 +16,7 @@ const ADDRESS = `${environment.apiBaseUrl}/mcp`;
     <p>You can connect an AI assistant, such as Claude, and ask it about your surfing. It is off until you turn it on here.</p>
 
     @if (ready()) {
-      <form (submit)="save($event)">
+      <form data-testid="ai-access" (submit)="save($event)">
         <fieldset [disabled]="busy()">
           <legend>What an assistant may do</legend>
           @for (option of options; track option.value) {
