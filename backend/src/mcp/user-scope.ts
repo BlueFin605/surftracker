@@ -14,6 +14,7 @@ import { readAssistantAccess, type AssistantAccess } from '../assistant-access';
 import { createConditionsLookup, type ConditionsLookup } from '../conditions/lookup';
 import { openChangeStore, openReadStore, type ChangeStore, type ReadStore } from '../crew';
 import { assistantCallsKey, assistantPlacesKey, createDynamoDb, crewKey, membershipKey, type Db, type Item, type Key } from '../db';
+import { checkAccess } from './replies';
 
 const SESSION_SECONDS = 900;
 /** A session is not used in its last minute. */
@@ -159,7 +160,8 @@ export function sessions(settings: ScopeSettings): OpenSession {
       email: () => readEmail(db, sub),
       store: () => openReadStore(db, sub),
       async changeStore() {
-        if (access !== 'change') throw new Error('The person does not allow changes');
+        // Read again: a save opens the store once more after a slow lookup, and access may have been turned off meanwhile.
+        checkAccess(access === 'change' ? await readAssistantAccess(db, sub) : access, true);
         return openChangeStore(db, sub);
       },
       conditions: createConditionsLookup({ db: () => db, fetch, now }),

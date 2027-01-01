@@ -3,6 +3,7 @@
  */
 import { effectiveConditions, type CrewRating, type LocationWithSpots, type Rating, type Spot } from '@surftracker/surf-core';
 import * as z from 'zod/v4';
+import type { AssistantAccess } from '../assistant-access';
 import type { ReadStore } from '../crew';
 
 export type ErrorCode = 'not_found' | 'invalid_argument' | 'access_off' | 'read_only' | 'limit_reached' | 'try_again' | 'internal';
@@ -16,6 +17,14 @@ export class ToolError extends Error {
     super(message);
     this.name = 'ToolError';
   }
+}
+
+export const ASSISTANTS_PAGE = 'the AI assistants page, in the account menu of Surf Tracker';
+
+/** Refuses what the person's setting does not allow. */
+export function checkAccess(access: AssistantAccess, writes: boolean): void {
+  if (access === 'off') throw new ToolError('access_off', `Assistant access is off. Turn it on in ${ASSISTANTS_PAGE}.`);
+  if (writes && access !== 'change') throw new ToolError('read_only', `Assistant access is read only. Change it in ${ASSISTANTS_PAGE}.`);
 }
 
 /** A reply is at most 100 KB. This leaves room for what is around the list and for escaping inside the MCP message. */

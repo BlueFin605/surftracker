@@ -10,7 +10,7 @@
  *   profile           pk=USER#{sub}         sk=PROFILE
  *   assistant access  pk=AISET#{sub}        sk=ACCESS              (off, read or change)
  *   sign-in email     pk=AISET#{sub}        sk=ACCOUNT             (not under USER#, which crewmates' assistants may read)
- *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl; the MCP server can only add to what is in this partition)
+ *   assistant calls   pk=AICALLS#{sub}      sk=DAY#{yyyy-mm-dd}    (count, ttl; the MCP server only adds to these, though AWS would let it do more)
  *   new places        pk=AICALLS#{sub}      sk=PLACES#{yyyy-mm-dd} (count, ttl; only those an assistant added)
  *   membership        pk=MEMBER#{sub}       sk=CREW                (which crew they are in)
  *   crew              pk=CREWREC#{crewId}   sk=CREW                (members, invites, version)

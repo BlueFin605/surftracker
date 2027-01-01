@@ -1,6 +1,7 @@
 /**
  * Crews: who is in one, and so whose records a person may read. `openStore` is the way the routes reach shared records,
- * and `openReadStore` the way the MCP server does, without writing anything.
+ * and the MCP server uses `openReadStore`, which writes nothing, and `openChangeStore`, which also saves surfs and places
+ * but never finishes a join or deletes.
  *
  * The crew item holds its members and invites, with a version. Every change to who is in it is one transaction over that
  * item and the person's membership, so the two never disagree. Places are copied and keep their ids:

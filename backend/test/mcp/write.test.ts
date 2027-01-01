@@ -66,6 +66,18 @@ describe('log_surf', () => {
     expect(await api.db.getItem('USER#u1', `RATINGDAY#${own.id}`)).toBeDefined();
   });
 
+  it.each([['off', 'access_off'], ['read', 'read_only']])('saves nothing once access goes to %s while the conditions are being looked up', async (access, error) => {
+    const api = setupApi();
+    const spot = await api.addSpot((await api.addLocation()).id);
+    const { fetchImpl } = api;
+    const fetchAfter = (async (...args: Parameters<typeof fetch>) => {
+      await api.db.putItem({ pk: 'AISET#u1', sk: 'ACCESS', access });
+      return fetchImpl(...args);
+    }) as typeof fetch;
+    expect(await change({ ...api, fetchImpl: fetchAfter } as Api, 'log_surf', { spotId: spot.id, ...SURF })).toMatchObject({ error });
+    expect((await log(api)).ratings).toEqual([]);
+  });
+
   it('says what is wrong, and saves nothing', async () => {
     const api = setupApi();
     const spot = await api.addSpot((await api.addLocation()).id);

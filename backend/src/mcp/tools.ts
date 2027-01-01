@@ -8,13 +8,12 @@ import * as z from 'zod/v4';
 import type { ReadStore } from '../crew';
 import { HttpError } from '../router';
 import { findBestSpots, getForecast, places, ratings } from './read-tools';
-import { NO_LINK, paging, ToolError, type ErrorCode } from './replies';
+import { ASSISTANTS_PAGE, checkAccess, NO_LINK, paging, ToolError, type ErrorCode } from './replies';
 import type { Session } from './user-scope';
 import { addLocationTool, addSpotTool, changeLocationTool, changeRatingTool, changeSpotTool, logSurfTool, NEW_PLACES_A_DAY } from './write-tools';
 
 export const CALLS_A_DAY = 1000;
 const MAX_REPLY_BYTES = 100_000;
-const ASSISTANTS_PAGE = 'the AI assistants page, in the account menu of Surf Tracker';
 
 async function whoami(session: Session) {
   const email = await session.email();
@@ -202,8 +201,7 @@ export function registerTools(server: McpServer, session: Session, tools: readon
   const who = { sub: session.sub, canWrite: session.access === 'change' };
 
   async function attempt(tool: Tool, args: unknown): Promise<string> {
-    if (session.access === 'off') throw new ToolError('access_off', `Assistant access is off. Turn it on in ${ASSISTANTS_PAGE}.`);
-    if (tool.writes && !who.canWrite) throw new ToolError('read_only', `Assistant access is read only. Change it in ${ASSISTANTS_PAGE}.`);
+    checkAccess(session.access, tool.writes === true);
     if ((await session.countCall()) > CALLS_A_DAY) {
       throw new ToolError('limit_reached', `The ${CALLS_A_DAY} calls for today are used up. It starts again at midnight UTC.`);
     }
