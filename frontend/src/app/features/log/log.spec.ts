@@ -151,6 +151,33 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
       ['Surfcam: North end', 'https://example.com/cam2'],
     ]);
   });
+
+  it('opens the current surfcam picture on every click, and a surfcam page as it was saved', async () => {
+    const now = jest.spyOn(Date, 'now');
+    const surfcams = [{ url: 'https://example.com/cam.jpg' }, { url: 'https://example.com/cam' }];
+    const page = await open('/log/new', { locations: jest.fn().mockResolvedValue([aLocation({ surfcams })]) });
+    const [picture, site] = page.all('surfcam-link') as HTMLAnchorElement[];
+    now.mockReturnValue(1000);
+    picture.click();
+    expect(picture.href).toBe('https://example.com/cam.jpg?t=1000');
+    now.mockReturnValue(2000);
+    picture.dispatchEvent(new MouseEvent('auxclick', { button: 1 })); // The middle button opens a tab too.
+    expect(picture.href).toBe('https://example.com/cam.jpg?t=2000');
+    site.click();
+    expect(site.href).toBe('https://example.com/cam');
+    now.mockRestore();
+  });
+
+  it('never makes an unsafe surfcam address live, even when clicked', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined); // Angular reports the address it blocks.
+    const surfcams = [{ url: 'javascript:alert(1)' }, { url: 'javascript:alert(1)//a.jpg' }];
+    const page = await open('/log/new', { locations: jest.fn().mockResolvedValue([aLocation({ surfcams })]) });
+    for (const link of page.all('surfcam-link') as HTMLAnchorElement[]) {
+      link.dispatchEvent(new MouseEvent('auxclick', { button: 1 }));
+      expect(link.href).toMatch(/^unsafe:/);
+    }
+    warn.mockRestore();
+  });
 });
 
 describe('changing a rating (FR3.4, FR4.3)', () => {

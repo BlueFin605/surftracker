@@ -230,7 +230,7 @@ test('uses a forecast site of their own and a surfcam, on a place and on a surf'
   await page.getByTestId('forecast-site-0').selectOption('Windguru');
   await page.getByTestId('forecast-url-0').fill('https://example.com/omaha');
   await page.getByTestId('add-surfcam').click();
-  await page.getByTestId('surfcam-url-0').fill('https://example.com/cam');
+  await page.getByTestId('surfcam-url-0').fill('https://example.com/cam.jpg');
   await page.getByTestId('surfcam-name-0').fill('North end');
   await expectNoSidewaysScroll(page);
   await page.getByTestId('save-location').click();
@@ -239,6 +239,18 @@ test('uses a forecast site of their own and a surfcam, on a place and on a surf'
   await page.getByTestId('check-location').click();
   await expect(page.getByTestId('forecast-link')).toHaveAttribute('href', 'https://example.com/omaha');
   await expect(page.getByTestId('surfcam-link')).toHaveText('Surfcam: North end');
+  await page.context().route('https://example.com/**', (route) => route.fulfill({ body: 'A picture' }));
+  const opened = page.waitForEvent('popup');
+  await page.getByTestId('surfcam-link').click();
+  await (await opened).waitForURL(/^https:\/\/example\.com\/cam\.jpg\?t=\d+$/); // A new address, so never a saved picture.
+  await (await opened).close();
+
+  await page.goto('/best');
+  const tile = page.getByTestId('best-entry');
+  await expect(tile.getByTestId('best-spot')).toBeHidden();
+  await expect(tile.getByTestId('forecast-link')).toBeVisible();
+  await expect(tile.getByTestId('surfcam-link')).toBeVisible();
+  await expectNoSidewaysScroll(page);
 
   await page.goto('/log/new');
   await expect(page.getByTestId('forecast-link')).toHaveText('Windguru');
