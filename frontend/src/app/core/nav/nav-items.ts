@@ -22,4 +22,4 @@ export const MORE_LINKS: readonly NavItem[] = [
   { link: '/faq', label: 'FAQ', testId: 'nav-faq', openDuringSetup: true },
 ];
 
-export const open = (items: readonly NavItem[], settingUp: boolean): readonly NavItem[] => (settingUp ? items.filter((i) => i.openDuringSetup) : items);
+export const availableItems = (items: readonly NavItem[], settingUp: boolean): readonly NavItem[] => (settingUp ? items.filter((i) => i.openDuringSetup) : items);

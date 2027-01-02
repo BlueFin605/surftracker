@@ -4,7 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter, map } from 'rxjs';
 import { Auth } from './core/auth/auth';
 import { AccountRow } from './core/nav/account-row';
-import { EXTRA_PLACES, MORE_LINKS, PLACES, open } from './core/nav/nav-items';
+import { EXTRA_PLACES, MORE_LINKS, PLACES, availableItems } from './core/nav/nav-items';
 import { wideScreen } from './core/nav/wide';
 import { Setup, WELCOME_URL } from './core/setup/setup';
 import { AppUpdates } from './core/updates/app-updates';
@@ -38,9 +38,9 @@ export class App {
 
   protected readonly isLanding = computed(() => this.path() === '/');
 
-  protected readonly tabs = computed(() => open(PLACES, this.isSettingUp()));
-  protected readonly sidebarPlaces = computed(() => open([...PLACES, ...EXTRA_PLACES], this.isSettingUp()));
-  protected readonly sidebarMore = computed(() => open(MORE_LINKS, this.isSettingUp()));
+  protected readonly tabs = computed(() => availableItems(PLACES, this.isSettingUp()));
+  protected readonly sidebarPlaces = computed(() => availableItems([...PLACES, ...EXTRA_PLACES], this.isSettingUp()));
+  protected readonly sidebarMore = computed(() => availableItems(MORE_LINKS, this.isSettingUp()));
 
   protected readonly underMore = computed(() => UNDER_MORE.test(this.path()));
   protected readonly moreCurrent = computed(() => {

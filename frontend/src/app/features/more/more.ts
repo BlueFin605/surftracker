@@ -2,7 +2,7 @@ import { Component, computed, effect, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { HOME_URL } from '../../core/auth/auth';
 import { AccountRow } from '../../core/nav/account-row';
-import { EXTRA_PLACES, MORE_LINKS, open } from '../../core/nav/nav-items';
+import { EXTRA_PLACES, MORE_LINKS, availableItems } from '../../core/nav/nav-items';
 import { wideScreen } from '../../core/nav/wide';
 import { Setup } from '../../core/setup/setup';
 
@@ -38,7 +38,7 @@ import { Setup } from '../../core/setup/setup';
 export class MorePage {
   private readonly setup = inject(Setup);
   protected readonly wide = wideScreen();
-  protected readonly items = computed(() => open([...EXTRA_PLACES, ...MORE_LINKS], this.setup.pending()));
+  protected readonly items = computed(() => availableItems([...EXTRA_PLACES, ...MORE_LINKS], this.setup.pending()));
 
   constructor() {
     const router = inject(Router);

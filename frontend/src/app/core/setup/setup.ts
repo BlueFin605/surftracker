@@ -55,9 +55,13 @@ export const setupGuard: CanActivateFn = async () => {
   return (await inject(Setup).isNeeded()) ? router.createUrlTree([WELCOME_URL]) : true;
 };
 
-/** Only finds out whether the setup is waiting, so the page knows what it can offer. */
-export const setupCheck: CanActivateFn = async () => {
-  await inject(Setup).isNeeded();
+/**
+ * For pages open during the setup: finds out whether it is waiting, so the frame knows what it can offer. The page does
+ * not wait for the answer, and is never left for the setup.
+ */
+export const setupCheck: CanActivateFn = () => {
+  const setup = inject(Setup);
+  if (!setup.pending()) void setup.isNeeded(); // Already known otherwise. A failure counts as not waiting.
   return true;
 };
 

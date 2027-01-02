@@ -44,7 +44,6 @@ test('has the FAQ among the More items of someone signed in, and skips the landi
   await openFromMore(page, 'nav-faq');
   await expect(page).toHaveURL(/\/faq$/);
   if (isPhone(page)) await expect(page.getByTestId('nav-more')).toHaveAttribute('aria-current', 'true');
-  await expect(page).toHaveURL(/\/faq$/);
   await expect(page.getByTestId('nav-best')).toBeVisible();
   await expect(page.getByTestId('faq-sign-in')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
@@ -67,4 +66,12 @@ test('lets a new person read the FAQ before they finish the setup', async ({ pag
     await page.goBack();
   }
   await expect(page).toHaveURL(/\/welcome$/);
+});
+
+test('offers a new person who opens the FAQ directly only what works before the setup', async ({ page }) => {
+  await asNewPerson(page);
+  await page.goto('/faq');
+  await expect(page.getByTestId('faq-entry').first()).toBeVisible();
+  await expect(page.getByTestId('nav-best')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/faq$/);
 });

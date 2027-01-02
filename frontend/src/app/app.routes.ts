@@ -9,7 +9,7 @@ export const routes: Routes = [
     canActivate: [landingGuard],
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
   },
-  { path: 'faq', canActivate: [authReady], loadComponent: () => import('./features/faq/faq').then((m) => m.FaqPage) },
+  { path: 'faq', canActivate: [authReady, setupCheck], loadComponent: () => import('./features/faq/faq').then((m) => m.FaqPage) },
   { path: 'signin', loadComponent: () => import('./features/signin/signin').then((m) => m.Signin) },
   { path: 'callback', loadComponent: () => import('./features/signin/callback').then((m) => m.Callback) },
   {
@@ -20,7 +20,7 @@ export const routes: Routes = [
       // Open during the setup too, as it has the way to sign out.
       { path: 'more', canActivate: [setupCheck], loadComponent: () => import('./features/more/more').then((m) => m.MorePage) },
       // Not held up by the setup: joining a crew can bring places with it, which makes the setup shorter.
-      { path: 'join/:invite', loadComponent: () => import('./features/crew/join').then((m) => m.JoinPage) },
+      { path: 'join/:invite', canActivate: [setupCheck], loadComponent: () => import('./features/crew/join').then((m) => m.JoinPage) },
     ],
   },
   {
