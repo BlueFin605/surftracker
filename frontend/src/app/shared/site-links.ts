@@ -40,6 +40,7 @@ export class SiteLinks {
 
   /** Runs before the browser follows the link, so it opens the new address. */
   protected freshen(link: HTMLAnchorElement, url: string): void {
-    link.href = freshPictureUrl(url);
+    const fresh = freshPictureUrl(url);
+    if (fresh !== url) link.href = fresh; // Otherwise keep the address Angular has checked.
   }
 }

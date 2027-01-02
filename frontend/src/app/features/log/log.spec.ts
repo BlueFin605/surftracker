@@ -167,6 +167,17 @@ describe('logging a rating (FR3, FR4, FR5)', () => {
     expect(site.href).toBe('https://example.com/cam');
     now.mockRestore();
   });
+
+  it('never makes an unsafe surfcam address live, even when clicked', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined); // Angular reports the address it blocks.
+    const surfcams = [{ url: 'javascript:alert(1)' }, { url: 'javascript:alert(1)//a.jpg' }];
+    const page = await open('/log/new', { locations: jest.fn().mockResolvedValue([aLocation({ surfcams })]) });
+    for (const link of page.all('surfcam-link') as HTMLAnchorElement[]) {
+      link.dispatchEvent(new MouseEvent('auxclick', { button: 1 }));
+      expect(link.href).toMatch(/^unsafe:/);
+    }
+    warn.mockRestore();
+  });
 });
 
 describe('changing a rating (FR3.4, FR4.3)', () => {

@@ -9,7 +9,7 @@ describe('opening a surfcam picture', () => {
     expect(freshPictureUrl('https://example.com/cam.jpg?size=big%20one#top', 123)).toBe('https://example.com/cam.jpg?size=big%20one&t=123#top');
   });
 
-  it.each(['https://example.com/cams', 'https://example.com/', 'https://example.com/view?file=cam.jpg', 'https://example.com/cam.jpg/live', 'not a link'])(
+  it.each(['https://example.com/cams', 'https://example.com/', 'https://example.com/view?file=cam.jpg', 'https://example.com/cam.jpg/live', 'javascript:alert(1)//a.jpg', 'not a link'])(
     'leaves %s alone',
     (url) => {
       expect(freshPictureUrl(url, 123)).toBe(url);
