@@ -58,7 +58,7 @@ describe('App shell', () => {
     ['/settings/assistants', 'true'],
     ['/settings?from=a', 'true'],
     ['/places', null],
-    ['/faq', null],
+    ['/faq', 'true'],
   ])('marks More on %s: %s', async (url, current) => {
     const { get, goTo } = render(true);
     await goTo(url);

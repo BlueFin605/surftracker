@@ -43,6 +43,8 @@ test('has the FAQ among the More items of someone signed in, and skips the landi
   await expect(page).toHaveURL(/\/best$/);
   await openFromMore(page, 'nav-faq');
   await expect(page).toHaveURL(/\/faq$/);
+  if (isPhone(page)) await expect(page.getByTestId('nav-more')).toHaveAttribute('aria-current', 'true');
+  await expect(page).toHaveURL(/\/faq$/);
   await expect(page.getByTestId('nav-best')).toBeVisible();
   await expect(page.getByTestId('faq-sign-in')).toHaveCount(0);
   await expectNoSidewaysScroll(page);

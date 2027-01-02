@@ -11,7 +11,7 @@ import { AppUpdates } from './core/updates/app-updates';
 import { UpdateBar } from './core/updates/update-bar';
 
 /** The More tab is also marked on the pages it leads to. */
-const UNDER_MORE = /^\/(more|crew|settings)(\/|$)/;
+const UNDER_MORE = /^\/(more|crew|settings|faq)(\/|$)/;
 
 @Component({
   selector: 'app-root',
