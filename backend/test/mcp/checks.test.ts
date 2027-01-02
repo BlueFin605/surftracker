@@ -51,7 +51,7 @@ describe('access', () => {
     await api.addLocation('Secret beach', 'ana');
     expect(await names()).toEqual(['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami']);
     for (const name of ['list_places', 'list_ratings', 'find_best_spots', 'get_forecast', 'whoami', 'save_test']) {
-      expect(await call(name)).toEqual({ error: 'access_off', message: expect.stringContaining('AI assistants page') });
+      expect(await call(name)).toEqual({ error: 'access_off', message: expect.stringContaining('Settings, then AI assistants') });
     }
     expect(count()).toBeUndefined();
   });

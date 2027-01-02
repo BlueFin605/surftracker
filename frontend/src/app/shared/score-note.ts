@@ -6,7 +6,7 @@ import { levelOf, type Profile } from '@surftracker/surf-core';
 @Component({
   selector: 'app-score-note',
   imports: [RouterLink],
-  template: `<p class="muted" data-testid="score-note">Forecast scores are for {{ text() }}. <a routerLink="/profile">Change</a></p>`,
+  template: `<p class="muted" data-testid="score-note">Forecast scores are for {{ text() }}. <a routerLink="/settings">Change</a></p>`,
 })
 export class ScoreNote {
   readonly profile = input.required<Profile>();

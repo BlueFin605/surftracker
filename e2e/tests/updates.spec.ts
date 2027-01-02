@@ -18,7 +18,7 @@ function deployNewVersion(): void {
 
 /** Opens the app and waits until the service worker is in charge of it. */
 async function openInstalled(page: Page): Promise<void> {
-  await page.goto('/profile');
+  await page.goto('/settings');
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.reload();
   expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
@@ -53,7 +53,7 @@ test('offers a new version, and moves to it only when asked', async ({ page }) =
   await expect(page.getByTestId('update-bar')).toHaveCount(0);
 
   const reloaded = page.waitForEvent('load');
-  await page.getByTestId('update-from-profile').click();
+  await page.getByTestId('update-from-settings').click();
   await reloaded;
   await page.getByTestId('check-for-updates').click();
   await expect(page.getByTestId('update-check')).toHaveText('You have the latest version.');

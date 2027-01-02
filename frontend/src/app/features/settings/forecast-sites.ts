@@ -10,7 +10,7 @@ import { ApiClient, errorText } from '../../core/api/api-client';
   selector: 'app-forecast-sites',
   imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
-    <h2>Forecast sites</h2>
+    <h3>Forecast sites</h3>
     <p>The surf forecasting sites you look at. You can link each place to them, and note what they said when you log a surf.</p>
     <ul class="plain-list">
       @for (site of sites(); track site) {

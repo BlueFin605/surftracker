@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { environment } from '../../../environments/environment';
 import { ApiClient, errorText, type AssistantAccess } from '../../core/api/api-client';
+import { ACCESS_LABELS } from '../../shared/access-labels';
 
 /** Where the MCP server answers: the web API's own address with /mcp, as the server expects it. */
 const ADDRESS = `${environment.apiBaseUrl}/mcp`;
@@ -130,9 +131,9 @@ export class AssistantsPage {
   private readonly window = inject(DOCUMENT).defaultView!;
   protected readonly address = ADDRESS;
   protected readonly options: readonly { value: AssistantAccess; label: string; detail: string }[] = [
-    { value: 'off', label: 'Off', detail: 'An assistant gets nothing, even one already connected.' },
-    { value: 'read', label: 'Read only', detail: 'It can look, and change nothing.' },
-    { value: 'change', label: 'Read and change', detail: 'It can also log surfs, and add or change places.' },
+    { value: 'off', label: ACCESS_LABELS.off, detail: 'An assistant gets nothing, even one already connected.' },
+    { value: 'read', label: ACCESS_LABELS.read, detail: 'It can look, and change nothing.' },
+    { value: 'change', label: ACCESS_LABELS.change, detail: 'It can also log surfs, and add or change places.' },
   ];
 
   protected readonly ready = signal(false);

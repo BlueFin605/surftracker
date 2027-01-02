@@ -8,11 +8,11 @@ import { AppUpdates } from '../../core/updates/app-updates';
   selector: 'app-version',
   imports: [MatButtonModule],
   template: `
-    <h2>App</h2>
+    <h2>About</h2>
     <p data-testid="app-version">Version {{ version }}, built {{ builtOn }}</p>
     @if (updates.ready()) {
       <p class="muted">A new version is ready. Updating loses anything you have not saved.</p>
-      <button mat-stroked-button type="button" data-testid="update-from-profile" (click)="updates.update()">Update</button>
+      <button mat-stroked-button type="button" data-testid="update-from-settings" (click)="updates.update()">Update</button>
     } @else if (updates.canCheck) {
       <button mat-stroked-button type="button" [disabled]="checking()" data-testid="check-for-updates" (click)="check()">Check for updates</button>
     }

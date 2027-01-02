@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPlace, asNewPerson, expectNoSidewaysScroll, friendWithCrew, startClean } from './support';
+import { addPlace, asNewPerson, expectNoSidewaysScroll, friendWithCrew, openFromMore, startClean } from './support';
 
 test.beforeEach(({ page, request }) => startClean(page, request));
 
@@ -52,8 +52,7 @@ test('can be skipped, and says what is still missing', async ({ page }) => {
   await expect(page.getByTestId('add-first-place')).toBeVisible();
   await page.getByTestId('finish').click();
   await expect(page).toHaveURL(/\/best$/);
-  await page.getByTestId('account-menu').click();
-  await page.getByTestId('nav-profile').click();
+  await openFromMore(page, 'nav-settings');
   await expect(page.getByTestId('level')).toHaveValue('Intermediate');
 });
 

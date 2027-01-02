@@ -1,19 +1,31 @@
 @if (auth.isAuthenticated()) {
-  <header class="top-bar">
-    <span class="app-name">surftracker</span>
-    <app-account-menu (signOut)="signOut()" />
-  </header>
-  @if (!isSettingUp()) {
-    <nav class="tabs" aria-label="Main">
-      @for (tab of tabs; track tab.link) {
-        <a class="tab" [routerLink]="tab.link" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-testid]="'nav-' + tab.label.toLowerCase()">{{ tab.label }}</a>
+  @if (wide()) {
+    <nav class="sidebar" aria-label="Main">
+      <span class="app-name">surftracker</span>
+      @for (item of sidebarPlaces(); track item.link) {
+        <a class="item" [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-testid]="item.testId">{{ item.label }}</a>
       }
+      <div class="bottom">
+        @for (item of sidebarMore(); track item.link) {
+          <a class="item" [routerLink]="item.link" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-testid]="item.testId">{{ item.label }}</a>
+        }
+        <app-account-row class="beside" />
+      </div>
+    </nav>
+  } @else {
+    <nav class="tabs" aria-label="Main">
+      @for (tab of tabs(); track tab.link) {
+        <a class="tab" [routerLink]="tab.link" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-testid]="tab.testId">{{ tab.label }}</a>
+      }
+      <a class="tab" routerLink="/more" [class.active]="underMore()" [attr.aria-current]="moreCurrent()" data-testid="nav-more">More</a>
     </nav>
   }
 }
 
-<app-update-bar />
+<div class="page">
+  <app-update-bar />
 
-<main class="content" [class.wide]="isLanding()">
-  <router-outlet />
-</main>
+  <main class="content" [class.wide]="isLanding()">
+    <router-outlet />
+  </main>
+</div>

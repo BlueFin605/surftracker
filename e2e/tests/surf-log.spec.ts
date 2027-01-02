@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPlace, dateIn, expectNoSidewaysScroll, startClean } from './support';
+import { addPlace, dateIn, expectNoSidewaysScroll, startClean, isPhone } from './support';
 
 test.beforeEach(({ page, request }) => startClean(page, request));
 
@@ -191,9 +191,9 @@ test('scores for the swell the person prefers, chosen by level or by number', as
   await expect(page.getByTestId('score-note')).toContainText('0.7 to 1.5 m of swell (intermediate)');
   const intermediate = await bestScore();
 
-  await page.getByTestId('account-menu').click();
+  if (isPhone(page)) await page.getByTestId('nav-more').click();
   await expect(page.getByTestId('menu-version')).toHaveText('Version e2e');
-  await page.getByTestId('nav-profile').click();
+  await page.getByTestId('nav-settings').click();
   await page.getByTestId('level').selectOption('Learner');
   await expect(page.getByTestId('min-swell')).toHaveValue('0.5');
   await expectNoSidewaysScroll(page);
@@ -216,7 +216,7 @@ test('scores for the swell the person prefers, chosen by level or by number', as
 
 test('uses a forecast site of their own and a surfcam, on a place and on a surf', async ({ page, request }) => {
   await addPlace(request, 'Omaha', 'North end');
-  await page.goto('/profile');
+  await page.goto('/settings');
   await page.getByTestId('site-name').fill('Windguru');
   await page.getByTestId('add-site').click();
   await expect(page.getByTestId('site')).toHaveText(['Surfline', 'SwellMap', 'Windguru']);

@@ -33,6 +33,11 @@ h2 {
   font-size: 1.15rem;
 }
 
+h3 {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+}
+
 a {
   color: var(--mat-sys-primary);
 }
@@ -65,7 +70,7 @@ a {
 }
 
 .mat-mdc-button-base {
-  min-height: 44px;
+  min-height: 48px;
 }
 
 .card {

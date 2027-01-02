@@ -2,19 +2,26 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { RouterLink } from '@angular/router';
 import { LEVELS, levelOf, parseProfile, type Profile } from '@surftracker/surf-core';
-import { ApiClient, errorText } from '../../core/api/api-client';
+import { ApiClient, errorText, type AssistantAccess } from '../../core/api/api-client';
+import { Auth } from '../../core/auth/auth';
+import { ACCESS_LABELS } from '../../shared/access-labels';
 import { AppVersion } from './app-version';
 import { ForecastSites } from './forecast-sites';
 import { SwellRange } from '../../shared/swell-range';
 import { typedNumber } from '../../shared/typed-number';
 
-/** The swell the person likes best, and the forecast sites they look at. A level fills in the range, and either end can then be changed. */
+/**
+ * The person's own choices and account. For Surf: the swell they like best, where a level fills in the range and either
+ * end can then be changed, and the forecast sites they look at.
+ */
 @Component({
-  selector: 'app-profile',
-  imports: [AppVersion, ForecastSites, MatButtonModule, MatFormFieldModule, MatInputModule, SwellRange],
+  selector: 'app-settings',
+  imports: [AppVersion, ForecastSites, MatButtonModule, MatFormFieldModule, MatInputModule, RouterLink, SwellRange],
   template: `
-    <h1>Preferences</h1>
+    <h1>Settings</h1>
+    <h2>Surf</h2>
     @if (ready()) {
       <p>Forecast scores are highest for the swell you like best. Pick a level to start from, or set your own.</p>
       <form novalidate (submit)="save($event)">
@@ -48,11 +55,27 @@ import { typedNumber } from '../../shared/typed-number';
     @if (ready()) {
       <app-forecast-sites [(sites)]="forecastSites" [(busy)]="busy" />
     }
+    <h2>AI assistants</h2>
+    <a mat-stroked-button routerLink="/settings/assistants" data-testid="open-assistants">{{ assistantsText() }}</a>
+    <h2>Account</h2>
+    <p class="email" data-testid="account-email">{{ auth.user()?.email }}</p>
     <app-version />
   `,
+  styles: `
+    .email {
+      overflow-wrap: anywhere;
+    }
+  `,
 })
-export class ProfilePage {
+export class SettingsPage {
   private readonly api = inject(ApiClient);
+  protected readonly auth = inject(Auth);
+  /** Unknown while it is read, or when it cannot be: the button then opens the page, which says why. */
+  private readonly access = signal<AssistantAccess | null>(null);
+  protected readonly assistantsText = computed(() => {
+    const access = this.access();
+    return access ? `AI assistants: ${ACCESS_LABELS[access]}` : 'AI assistants';
+  });
   protected readonly levels = LEVELS;
   protected readonly ready = signal(false);
   protected readonly forecastSites = signal<string[]>([]);
@@ -71,6 +94,7 @@ export class ProfilePage {
 
   constructor() {
     void this.load();
+    void this.loadAccess();
   }
 
   protected choose(name: string): void {
@@ -109,6 +133,14 @@ export class ProfilePage {
   private show({ minSwellM, maxSwellM }: Profile): void {
     this.min.set(String(minSwellM));
     this.max.set(String(maxSwellM));
+  }
+
+  private async loadAccess(): Promise<void> {
+    try {
+      this.access.set(await this.api.assistantAccess());
+    } catch (err: unknown) {
+      console.warn('Could not read the assistant access', err);
+    }
   }
 
   private async load(): Promise<void> {

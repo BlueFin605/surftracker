@@ -19,7 +19,7 @@ export class ToolError extends Error {
   }
 }
 
-export const ASSISTANTS_PAGE = 'the AI assistants page, in the account menu of Surf Tracker';
+export const ASSISTANTS_PAGE = 'Settings, then AI assistants, in Surf Tracker';
 
 /** Refuses what the person's setting does not allow. */
 export function checkAccess(access: AssistantAccess, writes: boolean): void {

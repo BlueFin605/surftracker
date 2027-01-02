@@ -11,7 +11,7 @@ import { FaqList } from './faq-list';
   selector: 'app-faq',
   imports: [RouterLink, MatButtonModule, FaqList],
   template: `
-    <!-- Signed-in people have the header and tabs instead. -->
+    <!-- Signed-in people have the sidebar or tabs instead. -->
     @if (!auth.isAuthenticated()) {
       <nav class="actions visitor" aria-label="Main">
         <a mat-button routerLink="/" data-testid="faq-home">About surftracker</a>
