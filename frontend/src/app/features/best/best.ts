@@ -3,7 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
-import { groupByPlace, parseDate, sourceLabel, type BestEntry, type BestPlaces } from '@surftracker/surf-core';
+import { groupByPlace, parseDate, sourceLabel, type BestEntry, type BestPlaces, type Location } from '@surftracker/surf-core';
 import { ApiClient, errorText } from '../../core/api/api-client';
 import { ConditionsView } from '../../shared/conditions-view';
 import { DataCredit } from '../../shared/data-credit';
@@ -11,11 +11,12 @@ import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
 import { MapsLink } from '../../shared/maps-link';
 import { ScoreNote } from '../../shared/score-note';
+import { SiteLinks } from '../../shared/site-links';
 
 /** The person's places for one date, best first. A place opens to show its spots, each with its best hour and where the score came from (FR7). */
 @Component({
   selector: 'app-best',
-  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, MapsLink, ScoreNote],
+  imports: [RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, ConditionsView, DataCredit, MapsLink, ScoreNote, SiteLinks],
   template: `
     <h1>Best places</h1>
     <mat-form-field subscriptSizing="dynamic">
@@ -39,6 +40,9 @@ import { ScoreNote } from '../../shared/score-note';
       }
       @if (best.entries.length > 0) {
         <app-score-note [profile]="best.profile" />
+      }
+      @if (linksFailed()) {
+        <p class="muted" data-testid="links-problem">The links to forecast sites and surfcams could not be loaded.</p>
       }
       <ol class="plain-list">
         @for (place of places(); track place.locationId) {
@@ -86,6 +90,7 @@ import { ScoreNote } from '../../shared/score-note';
                 }
               </ul>
             </details>
+            <app-site-links [location]="locations().get(place.locationId)" />
           </li>
         } @empty {
           <li class="notice">Only places with a spot are ranked. Add a place, or a spot to one you have. <a routerLink="/places">Go to Places</a></li>
@@ -125,6 +130,10 @@ import { ScoreNote } from '../../shared/score-note';
     details[open] > summary::before {
       transform: rotate(45deg);
     }
+    app-site-links {
+      display: block;
+      padding-left: 24px;
+    }
     .spot {
       padding: 12px 0 12px 24px;
       border-top: 1px solid var(--mat-sys-outline-variant);
@@ -151,6 +160,9 @@ export class Best {
   protected readonly date = signal(this.today);
   protected readonly result = signal<BestPlaces | null>(null);
   protected readonly places = computed(() => groupByPlace(this.result()?.entries ?? []));
+  /** Each place by id, for its links: the ranking has none. */
+  protected readonly locations = signal<ReadonlyMap<string, Location>>(new Map());
+  protected readonly linksFailed = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly beyondForecast = computed(() => this.result()?.entries.some((e) => e.status === 'beyond_forecast') ?? false);
@@ -159,6 +171,7 @@ export class Best {
   private requests = 0;
 
   constructor() {
+    void this.loadLocations();
     effect(() => {
       const date = this.date();
       untracked(() => void this.load(date));
@@ -172,6 +185,16 @@ export class Best {
 
   protected clock(hour: number): string {
     return `${String(hour).padStart(2, '0')}:00`;
+  }
+
+  /** Apart from the ranking, which is still worth showing without the links. */
+  private async loadLocations(): Promise<void> {
+    try {
+      this.locations.set(new Map((await this.api.locations()).map((l) => [l.id, l])));
+    } catch (err: unknown) {
+      console.warn("Could not load the places' links", err);
+      this.linksFailed.set(true);
+    }
   }
 
   private async load(typed: string): Promise<void> {

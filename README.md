@@ -7,7 +7,7 @@ A surf log for your phone, kept to yourself or shared with friends. Pin the beac
 - **Check:** a week of swell, wind and tide at a location in daylight, with a score for each spot. Open a day to see every hour, tide times, and your past ratings from similar conditions first.
 - **Best:** your places ranked for a date by their best spot. For today it looks only at the hours still to come. Open a place to see its spots, scored from your own ratings where the conditions are similar, otherwise from the forecast.
 - **Crew:** share logs with friends. Everyone in a crew has the same list of places and sees everyone's ratings and notes, each with a name. Tap a name to hide that person's. Scores still use only your own ratings, as what size is right differs between people.
-- **Links:** add links to your favourite surf forecasting sites on each place, and to any surfcams there. They show when you check the place or log a surf.
+- **Links:** add links to your favourite surf forecasting sites on each place, and to any surfcams there. They show on the Best page, and when you check the place or log a surf.
 - **Preferences:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range. Also the forecasting sites you use: each can be linked to your places, and gets a box for what it said when you log a surf.
 
 The first time you sign in, the app guides you through your level and your first place. You can skip either.

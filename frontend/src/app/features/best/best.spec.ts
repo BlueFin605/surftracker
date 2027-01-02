@@ -3,11 +3,11 @@ import { Router } from '@angular/router';
 import { DEFAULT_PROFILE, type BestEntry } from '@surftracker/surf-core';
 import { addDays, toLocalDate } from '../../shared/local-time';
 import { lookupText } from '../../shared/lookup-text';
-import { openPage } from '../../testing/page';
+import { aLocation, openPage } from '../../testing/page';
 import { Best } from './best';
 
 const CONDITIONS = { swellHeightM: 0.9, swellDirectionDeg: 45, swellPeriodS: 11, tideStage: 'high', tideRising: true } as const;
-const open = (url: string, api: object) => openPage([{ path: 'best', component: Best }], url, api);
+const open = (url: string, api: object) => openPage([{ path: 'best', component: Best }], url, { locations: jest.fn().mockResolvedValue([]), ...api });
 
 describe('Best (FR7)', () => {
   const entry = (over: Partial<BestEntry>): BestEntry => ({
@@ -70,6 +70,38 @@ describe('Best (FR7)', () => {
     const page = await open('/best', { best: jest.fn().mockResolvedValue({ date: '', profile: DEFAULT_PROFILE, entries }) });
     expect(page.all('best-check')).toHaveLength(1);
     expect(page.all('open-in-maps').map((a) => a.getAttribute('href')?.split('query=')[1])).toEqual(['-36.34%2C174.79', '-36.35%2C174.78']);
+  });
+
+  it("shows each place's own links on its tile, without opening it", async () => {
+    const entries = [entry({}), entry({ spotId: 's2', spotName: 'South end' }), entry({ spotId: 's3', locationId: 'l2', locationName: 'Piha' })];
+    const locations = [
+      aLocation({ id: 'l2', name: 'Piha' }),
+      aLocation({ forecastLinks: [{ site: 'Windguru', url: 'https://example.com/omaha' }], surfcams: [{ name: 'North end', url: 'https://example.com/cam' }] }),
+    ];
+    const page = await open('/best', {
+      best: jest.fn().mockResolvedValue({ date: '', profile: DEFAULT_PROFILE, entries }),
+      locations: jest.fn().mockResolvedValue(locations),
+    });
+    const [omaha, piha] = page.all('best-entry');
+    const links = [...omaha.querySelectorAll('[data-testid="forecast-link"], [data-testid="surfcam-link"]')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Windguru', 'https://example.com/omaha'],
+      ['Surfcam: North end', 'https://example.com/cam'],
+    ]);
+    expect(links.every((a) => a.closest('details') === null)).toBe(true); // Inside, they would be hidden until it is opened.
+    expect(piha.querySelector('app-site-links')?.textContent?.trim() ?? '').toBe('');
+    expect(piha.querySelector('app-site-links p')).toBeNull(); // No gap where links would be.
+  });
+
+  it('still ranks the places when their links could not be loaded', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const page = await open('/best', {
+      best: jest.fn().mockResolvedValue({ date: '', profile: DEFAULT_PROFILE, entries: [entry({})] }),
+      locations: jest.fn().mockRejectedValue(new Error('x')),
+    });
+    expect(page.all('best-place')).toHaveLength(1);
+    expect(page.get('links-problem').textContent).toContain('could not be loaded');
+    warn.mockRestore();
   });
 
   it('says on the place itself when its conditions could not be looked up', async () => {

@@ -245,6 +245,13 @@ test('uses a forecast site of their own and a surfcam, on a place and on a surf'
   await (await opened).waitForURL(/^https:\/\/example\.com\/cam\.jpg\?t=\d+$/); // A new address, so never a saved picture.
   await (await opened).close();
 
+  await page.goto('/best');
+  const tile = page.getByTestId('best-entry');
+  await expect(tile.getByTestId('best-spot')).toBeHidden();
+  await expect(tile.getByTestId('forecast-link')).toBeVisible();
+  await expect(tile.getByTestId('surfcam-link')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
   await page.goto('/log/new');
   await expect(page.getByTestId('forecast-link')).toHaveText('Windguru');
   await page.getByTestId('rating-when').fill(`${dateIn(-1)}T07:00`);

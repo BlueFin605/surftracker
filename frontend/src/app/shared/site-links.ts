@@ -7,23 +7,25 @@ import { freshPictureUrl } from './fresh-picture';
   selector: 'app-site-links',
   template: `
     @if (location(); as place) {
-      <p class="actions">
-        @for (link of place.forecastLinks; track $index) {
-          <a [href]="link.url" target="_blank" rel="noopener" data-testid="forecast-link">{{ link.site }}</a>
-        }
-        @for (cam of place.surfcams; track $index) {
-          <a
-            #camLink
-            [href]="cam.url"
-            target="_blank"
-            rel="noopener"
-            data-testid="surfcam-link"
-            (click)="freshen(camLink, cam.url)"
-            (auxclick)="freshen(camLink, cam.url)"
-            >{{ cam.name ? 'Surfcam: ' + cam.name : 'Surfcam' }}</a
-          >
-        }
-      </p>
+      @if (place.forecastLinks?.length || place.surfcams?.length) {
+        <p class="actions">
+          @for (link of place.forecastLinks; track $index) {
+            <a [href]="link.url" target="_blank" rel="noopener" data-testid="forecast-link">{{ link.site }}</a>
+          }
+          @for (cam of place.surfcams; track $index) {
+            <a
+              #camLink
+              [href]="cam.url"
+              target="_blank"
+              rel="noopener"
+              data-testid="surfcam-link"
+              (click)="freshen(camLink, cam.url)"
+              (auxclick)="freshen(camLink, cam.url)"
+              >{{ cam.name ? 'Surfcam: ' + cam.name : 'Surfcam' }}</a
+            >
+          }
+        </p>
+      }
     }
   `,
   styles: `
