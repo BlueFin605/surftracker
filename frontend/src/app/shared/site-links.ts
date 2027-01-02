@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import type { Location } from '@surftracker/surf-core';
+import { freshPictureUrl } from './fresh-picture';
 
 /** Links to a location's own pages on forecast sites, then to its surfcams, when it has any (FR5.2). */
 @Component({
@@ -11,7 +12,16 @@ import type { Location } from '@surftracker/surf-core';
           <a [href]="link.url" target="_blank" rel="noopener" data-testid="forecast-link">{{ link.site }}</a>
         }
         @for (cam of place.surfcams; track $index) {
-          <a [href]="cam.url" target="_blank" rel="noopener" data-testid="surfcam-link">{{ cam.name ? 'Surfcam: ' + cam.name : 'Surfcam' }}</a>
+          <a
+            #camLink
+            [href]="cam.url"
+            target="_blank"
+            rel="noopener"
+            data-testid="surfcam-link"
+            (click)="freshen(camLink, cam.url)"
+            (auxclick)="freshen(camLink, cam.url)"
+            >{{ cam.name ? 'Surfcam: ' + cam.name : 'Surfcam' }}</a
+          >
         }
       </p>
     }
@@ -25,4 +35,9 @@ import type { Location } from '@surftracker/surf-core';
 })
 export class SiteLinks {
   readonly location = input<Location | undefined>();
+
+  /** Runs before the browser follows the link, so it opens the new address. */
+  protected freshen(link: HTMLAnchorElement, url: string): void {
+    link.href = freshPictureUrl(url);
+  }
 }
