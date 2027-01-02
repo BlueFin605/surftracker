@@ -26,7 +26,7 @@ export const FAQ: readonly FaqEntry[] = [
     id: 'links',
     question: 'Can I add links to other sites and surfcams?',
     answer:
-      'Yes. Add links to your favourite surf forecasting sites on each place, and to any surfcams there. They then show on the Best page, and when you check the place or log a surf. If a surfcam is a single picture, link straight to the picture, at an address that ends in .jpg or .png, and tapping the link gets the latest one. Choose which forecasting sites you use in Preferences.',
+      'Yes. Add links to your favourite surf forecasting sites on each place, and to any surfcams there. They then show on the Best page, and when you check the place or log a surf. If a surfcam is a single picture, link straight to the picture, at an address that ends in .jpg or .png, and tapping the link gets the latest one. Choose which forecasting sites you use in Settings.',
   },
   {
     id: 'safety',

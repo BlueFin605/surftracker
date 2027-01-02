@@ -8,19 +8,19 @@ A surf log for your phone, kept to yourself or shared with friends. Pin the beac
 - **Best:** your places ranked for a date by their best spot. For today it looks only at the hours still to come. Open a place to see its spots, scored from your own ratings where the conditions are similar, otherwise from the forecast.
 - **Crew:** share logs with friends. Everyone in a crew has the same list of places and sees everyone's ratings and notes, each with a name. Tap a name to hide that person's. Scores still use only your own ratings, as what size is right differs between people.
 - **Links:** add links to your favourite surf forecasting sites on each place, and to any surfcams there. They show on the Best page, and when you check the place or log a surf.
-- **Preferences:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range. Also the forecasting sites you use: each can be linked to your places, and gets a box for what it said when you log a surf.
+- **Settings:** the swell height you like best. Pick a level (learner, intermediate, advanced or expert) to fill it in, or set your own range. Also the forecasting sites you use: each can be linked to your places, and gets a box for what it said when you log a surf.
 
 The first time you sign in, the app guides you through your level and your first place. You can skip either.
 
-You can install it from the browser's menu like any other app. When a new version is out, it asks before updating. The menu under your initial, at the top right, shows which version you have.
+You can install it from the browser's menu like any other app. When a new version is out, it asks before updating. Settings, the FAQ and signing out are at the bottom of the sidebar, or under the More tab on a phone, along with which version you have. Settings also has your email address, the way to connect an AI assistant and a button that checks for updates.
 
-Common questions are answered at `/faq`, which is in the same menu and open to anyone.
+Common questions are answered at `/faq`, which is in the same place and open to anyone.
 
 ## Sharing
 
 Everything is private to the person who logged it, unless they join a crew. You can be in one crew at a time.
 
-- **Start or join:** open Crew in the menu to start one, and make an invite link. It works for 7 days, for anyone who has it. The person who opens it picks a name and chooses whether to share or just use the app. Email addresses are never shown.
+- **Start or join:** open Crew (in the sidebar, or under More on a phone) to start one, and make an invite link. It works for 7 days, for anyone who has it. The person who opens it picks a name and chooses whether to share or just use the app. Email addresses are never shown.
 - **What is shared:** all your places, ratings and notes, with everyone in the crew, including people who are invited later. Anyone in the crew can add or change a place. Only you can change or delete your ratings.
 - **The same beach twice:** when you join, you say which of your places the crew already has. Your ratings move to those, and the rest are added.
 - **Leave:** at any time. Your ratings disappear from the crew. You keep them, with your own copy of the places you brought, added or rated. The person who has been in the crew longest can remove someone, which also stops every invite link made so far.
@@ -29,7 +29,7 @@ Everything is private to the person who logged it, unless they join a crew. You 
 
 A score from 1 to 5 multiplies three things, so one bad part spoils the rest:
 
-- **Size:** best inside the range in your preferences, falling away on either side. A long-period swell counts as bigger, and a swell that has to wrap around to reach the beach counts as smaller.
+- **Size:** best inside the range in your settings, falling away on either side. A long-period swell counts as bigger, and a swell that has to wrap around to reach the beach counts as smaller.
 - **Period:** longer is better, up to about 12 seconds.
 - **Wind:** light or off the land is best. Strong wind off the sea is worst.
 
@@ -101,7 +101,7 @@ You need the .NET 10 SDK, the AWS CDK CLI, AWS credentials, a Route 53 hosted zo
    cdk deploy -c globalCertArn=<certificate ARN>
    ```
 
-   With `identity` set, the stack also serves an MCP server at `https://api.<domain>/mcp` for AI assistants. Sign-in works once the pool has a resource server with that address as its identifier, and lets the assistant in. It has tools to read places, logged surfs, a place's forecast and the best spots for a day, and to log and correct surfs and add and change places. None of them deletes anything. They do nothing until the person turns access on, on the app's AI assistants page, where they choose between read only and read and change.
+   With `identity` set, the stack also serves an MCP server at `https://api.<domain>/mcp` for AI assistants. Sign-in works once the pool has a resource server with that address as its identifier, and lets the assistant in. It has tools to read places, logged surfs, a place's forecast and the best spots for a day, and to log and correct surfs and add and change places. None of them deletes anything. They do nothing until the person turns access on, in Settings, then AI assistants, where they choose between read only and read and change.
 
    `-c configFile=<path>` reads the settings from somewhere else. `-c identityUserPoolId=... -c identityDomain=...` override `identity`.
 

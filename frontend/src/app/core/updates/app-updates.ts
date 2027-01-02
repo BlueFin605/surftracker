@@ -74,7 +74,7 @@ export class AppUpdates {
     this.reloadPage();
   }
 
-  /** Stays quiet until another version comes out. The Preferences page still offers this one. */
+  /** Stays quiet until another version comes out. The Settings page still offers this one. */
   later(): void {
     this.postponed.set(true);
   }

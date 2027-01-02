@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { ports } from '../scripts/ports.mjs';
-import { expectNoSidewaysScroll, startClean } from './support';
+import { expectNoSidewaysScroll, openFromMore, startClean } from './support';
 
 test.beforeEach(({ page, request }) => startClean(page, request));
 
 test('turns assistant access on and off, and copies the address', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/places');
-  await page.getByTestId('account-menu').click();
-  await page.getByTestId('nav-assistants').click();
+  await openFromMore(page, 'nav-settings');
+  await expect(page.getByTestId('open-assistants')).toHaveText('AI assistants: Off');
+  await page.getByTestId('open-assistants').click();
   await expect(page.getByTestId('access-off')).toBeChecked();
   await expectNoSidewaysScroll(page);
 
@@ -30,4 +31,7 @@ test('turns assistant access on and off, and copies the address', async ({ page,
   await expect(page.getByTestId('copied')).toHaveText('Address copied.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
   await expectNoSidewaysScroll(page);
+
+  await openFromMore(page, 'nav-settings');
+  await expect(page.getByTestId('open-assistants')).toHaveText('AI assistants: Read and change');
 });

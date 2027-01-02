@@ -19,7 +19,7 @@ const OWN = 'own';
     @switch (step()) {
       @case ('level') {
         <h1 #heading tabindex="-1">Welcome to surftracker</h1>
-        <p>First, what swell do you like? The app scores the forecast for it. You can change this later in Preferences.</p>
+        <p>First, what swell do you like? The app scores the forecast for it. You can change this later in Settings.</p>
         <form novalidate (submit)="saveLevel($event)">
           <fieldset>
             <legend>Your level</legend>

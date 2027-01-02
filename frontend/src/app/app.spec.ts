@@ -1,40 +1,85 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { App } from './app';
 import { Auth } from './core/auth/auth';
+import { Setup } from './core/setup/setup';
 import { AppUpdates } from './core/updates/app-updates';
 
-function render(signedIn: boolean) {
+function render(signedIn: boolean, wide = false) {
   const auth = { isAuthenticated: signal(signedIn), user: signal({ userId: 'u1', email: 'sam@example.com' }), logout: jest.fn(() => true) };
-  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: Auth, useValue: auth }] });
+  const setup = { pending: signal(false) };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: Auth, useValue: auth },
+      { provide: Setup, useValue: setup },
+      { provide: BreakpointObserver, useValue: { observe: () => of({ matches: wide }) } },
+    ],
+  });
   const fixture = TestBed.createComponent(App);
   fixture.detectChanges();
-  return { auth, fixture, el: fixture.nativeElement as HTMLElement };
+  const el = fixture.nativeElement as HTMLElement;
+  const ids = () => [...el.querySelectorAll('nav [data-testid]')].map((e) => e.getAttribute('data-testid'));
+  const get = (testId: string) => el.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!;
+  const goTo = async (url: string) => {
+    TestBed.inject(Router).resetConfig([{ path: '**', children: [] }]);
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture.detectChanges();
+  };
+  return { auth, setup, fixture, el, ids, get, goTo };
 }
 
 describe('App shell', () => {
-  it('shows the tabs to a signed-in person', () => {
-    const { auth, el } = render(true);
-    expect(el.querySelector('[data-testid="nav-places"]')?.getAttribute('href')).toBe('/places');
-    expect(auth.logout).not.toHaveBeenCalled();
+  it('has the four places and More as tabs on a phone, and no button at the top', () => {
+    const { el, ids, get } = render(true);
+    expect(ids()).toEqual(['nav-best', 'nav-check', 'nav-log', 'nav-places', 'nav-more']);
+    expect(get('nav-places').getAttribute('href')).toBe('/places');
+    expect(get('nav-more').getAttribute('href')).toBe('/more');
+    expect(el.querySelector('header')).toBeNull();
   });
 
-  it('has preferences, the crew, AI assistants, the version and sign-out under the account button', () => {
-    const { auth, el, fixture } = render(true);
-    const button = el.querySelector<HTMLButtonElement>('[data-testid="account-menu"]')!;
-    expect(button.textContent.trim()).toBe('S');
-    button.click();
-    fixture.detectChanges();
-    const item = (testId: string) => document.querySelector<HTMLElement>(`.mat-mdc-menu-panel [data-testid="${testId}"]`)!;
-    expect(item('menu-email').textContent).toBe('sam@example.com');
-    expect(item('nav-profile').getAttribute('href')).toBe('/profile');
-    expect(item('nav-crew').getAttribute('href')).toBe('/crew');
-    expect(item('nav-assistants').getAttribute('href')).toBe('/assistants');
-    expect(item('nav-faq').getAttribute('href')).toBe('/faq');
-    expect(item('menu-version').textContent).toBe('Version dev');
-    item('sign-out').click();
+  it('has a sidebar on a wide screen, with the More items at the bottom', () => {
+    const { auth, ids, get } = render(true, true);
+    expect(ids()).toEqual(['nav-best', 'nav-check', 'nav-log', 'nav-places', 'nav-crew', 'nav-settings', 'nav-faq', 'sign-out', 'menu-email', 'menu-version']);
+    expect(get('nav-settings').getAttribute('href')).toBe('/settings');
+    expect(get('menu-email').textContent).toBe('sam@example.com');
+    expect(get('menu-version').textContent).toBe('Version dev');
+    get('sign-out').click();
     expect(auth.logout).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/more', 'page'],
+    ['/crew', 'true'],
+    ['/settings', 'true'],
+    ['/settings/assistants', 'true'],
+    ['/settings?from=a', 'true'],
+    ['/places', null],
+    ['/faq', null],
+  ])('marks More on %s: %s', async (url, current) => {
+    const { get, goTo } = render(true);
+    await goTo(url);
+    expect(get('nav-more').getAttribute('aria-current')).toBe(current);
+    expect(get('nav-more').classList.contains('active')).toBe(current !== null);
+  });
+
+  it.each([
+    [false, ['nav-more']],
+    [true, ['nav-faq', 'sign-out', 'menu-email', 'menu-version']],
+  ])('keeps only what works during the setup, wide: %s', async (wide, expected) => {
+    const { ids, goTo } = render(true, wide);
+    await goTo('/welcome');
+    expect(ids()).toEqual(expected);
+  });
+
+  it('still hides the places on another page while the setup is waiting', async () => {
+    const { setup, ids, goTo } = render(true);
+    setup.pending.set(true);
+    await goTo('/more');
+    expect(ids()).toEqual(['nav-more']);
   });
 
   it('offers a new version to anyone, until they say later', () => {
@@ -56,14 +101,12 @@ describe('App shell', () => {
     ['/#questions', true],
     ['/faq', false],
   ])('gives %s the wide layout: %s', async (url, wide) => {
-    const { fixture, el } = render(false);
-    TestBed.inject(Router).resetConfig([{ path: '**', children: [] }]);
-    await TestBed.inject(Router).navigateByUrl(url);
-    fixture.detectChanges();
+    const { el, goTo } = render(false);
+    await goTo(url);
     expect(el.querySelector('main')!.classList.contains('wide')).toBe(wide);
   });
 
-  it('shows neither to a visitor', () => {
-    expect(render(false).el.querySelector('nav, header')).toBeNull();
+  it.each([false, true])('shows a visitor no navigation, wide: %s', (wide) => {
+    expect(render(false, wide).el.querySelector('nav')).toBeNull();
   });
 });

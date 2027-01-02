@@ -1,13 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { AppUpdates } from '../../core/updates/app-updates';
+import { Auth } from '../../core/auth/auth';
 import { openPage } from '../../testing/page';
-import { ProfilePage } from './profile';
+import { SettingsPage } from './settings';
 
-const open = (api: object) => openPage([{ path: 'profile', component: ProfilePage }], '/profile', api);
+const open = (api: object) => {
+  TestBed.overrideProvider(Auth, { useValue: { user: signal({ userId: 'u1', email: 'sam@example.com' }) } });
+  return openPage([{ path: 'settings', component: SettingsPage }], '/settings', { assistantAccess: jest.fn().mockResolvedValue('off'), ...api });
+};
 const saved = () => jest.fn((profile: object) => Promise.resolve(profile));
 
-describe('Profile', () => {
+describe('Settings', () => {
   const values = (page: Awaited<ReturnType<typeof open>>) => ['level', 'min-swell', 'max-swell'].map((id) => page.get<HTMLInputElement>(id).value);
 
   it('shows the saved range and the level it belongs to', async () => {
@@ -116,7 +120,7 @@ describe('Profile', () => {
     expect(page.get('update-check').textContent).toContain('Could not check');
     ready.set(true);
     await page.settle();
-    await page.click('update-from-profile');
+    await page.click('update-from-settings');
     expect(updates.update).toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -132,5 +136,33 @@ describe('Profile', () => {
     expect(failed.alert()).toContain('Something went wrong');
     expect(failed.all('save-profile')).toHaveLength(0);
     log.mockRestore();
+  });
+
+  const range = () => jest.fn().mockResolvedValue({ minSwellM: 0.5, maxSwellM: 1, forecastSites: [] });
+
+  it('has a section for each thing, and the email signed in with', async () => {
+    const page = await open({ profile: range() });
+    const headings = [...document.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(headings).toEqual(['Surf', 'AI assistants', 'Account', 'About']);
+    expect(page.get('account-email').textContent).toBe('sam@example.com');
+  });
+
+  it.each([
+    ['off', 'Off'],
+    ['read', 'Read only'],
+    ['change', 'Read and change'],
+  ])('shows assistant access %s on the button that opens it', async (access, label) => {
+    const page = await open({ profile: range(), assistantAccess: jest.fn().mockResolvedValue(access) });
+    expect(page.get('open-assistants').textContent.trim()).toBe(`AI assistants: ${label}`);
+    expect(page.get('open-assistants').getAttribute('href')).toBe('/settings/assistants');
+  });
+
+  it('still opens the AI assistants page when the access cannot be read', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const page = await open({ profile: range(), assistantAccess: jest.fn().mockRejectedValue(new Error('x')) });
+    expect(page.get('open-assistants').textContent.trim()).toBe('AI assistants');
+    expect(page.get('open-assistants').getAttribute('href')).toBe('/settings/assistants');
+    expect(page.all('save-profile')).toHaveLength(1);
+    warn.mockRestore();
   });
 });

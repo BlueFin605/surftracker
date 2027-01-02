@@ -12,7 +12,7 @@ import { loadForecastSites, type LoadedSites } from '../../shared/forecast-sites
   imports: [MatButtonModule, MatFormFieldModule, MatInputModule],
   template: `
     <h3>Forecast sites (optional)</h3>
-    <p class="muted">Link to this beach on the sites you look at. Choose which sites are offered here in Preferences.</p>
+    <p class="muted">Link to this beach on the sites you look at. Choose which sites are offered here in Settings.</p>
     @if (loaded().problem; as problem) {
       <p role="status" class="notice" data-testid="sites-problem">{{ problem }}</p>
     }

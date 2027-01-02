@@ -73,3 +73,12 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(content, `sideways scrolling on ${page.url()}`).toBeLessThanOrEqual(screen);
 }
+
+/** Whether the page is narrow enough to have bottom tabs rather than a sidebar. */
+export const isPhone = (page: Page): boolean => page.viewportSize()!.width < 768;
+
+/** Opens one of the More items: from the sidebar, or on a phone from the More tab. */
+export async function openFromMore(page: Page, testId: string): Promise<void> {
+  if (isPhone(page)) await page.getByTestId('nav-more').click();
+  await page.getByTestId(testId).click();
+}

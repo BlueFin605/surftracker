@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { asNewPerson, expectNoSidewaysScroll } from './support';
+import { asNewPerson, expectNoSidewaysScroll, isPhone, openFromMore } from './support';
 
 /** As after signing out: the local stack otherwise signs everyone in. */
 const signedOut = (page: Page) => page.addInitScript(() => sessionStorage.setItem('surftracker.signedOut', '1'));
@@ -8,7 +8,7 @@ test('shows a visitor what the app does, and answers questions', async ({ page }
   await signedOut(page);
   await page.goto('/');
   await expect(page.getByTestId('landing-sign-in')).toBeInViewport();
-  await expect(page.getByTestId('account-menu')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   for (const picture of await page.locator('app-landing img').all()) {
     await picture.scrollIntoViewIfNeeded();
     await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(750);
@@ -28,7 +28,7 @@ test('shows a visitor what the app does, and answers questions', async ({ page }
   await page.getByTestId('faq-home').click();
   await expect(page.getByTestId('landing-sign-in')).toBeInViewport();
   await page.getByTestId('landing-sign-in').click();
-  await expect(page.getByTestId('sign-in').or(page.getByTestId('account-menu'))).toBeVisible();
+  await expect(page.getByTestId('sign-in').or(page.getByTestId('nav-best'))).toBeVisible();
 });
 
 test('opens the question a link names', async ({ page }) => {
@@ -38,11 +38,10 @@ test('opens the question a link names', async ({ page }) => {
   await expect(page.locator('details[open]')).toHaveCount(1);
 });
 
-test('has the FAQ in the menu of someone signed in, and skips the landing page', async ({ page }) => {
+test('has the FAQ among the More items of someone signed in, and skips the landing page', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/best$/);
-  await page.getByTestId('account-menu').click();
-  await page.getByTestId('nav-faq').click();
+  await openFromMore(page, 'nav-faq');
   await expect(page).toHaveURL(/\/faq$/);
   await expect(page.getByTestId('nav-best')).toBeVisible();
   await expect(page.getByTestId('faq-sign-in')).toHaveCount(0);
@@ -53,10 +52,17 @@ test('lets a new person read the FAQ before they finish the setup', async ({ pag
   await asNewPerson(page);
   await page.goto('/best');
   await expect(page).toHaveURL(/\/welcome$/);
-  await page.getByTestId('account-menu').click();
-  await page.getByTestId('nav-faq').click();
+  await expect(page.getByRole('heading', { name: 'Welcome to surftracker' })).toBeVisible();
+  await expect(page.getByTestId('nav-best')).toHaveCount(0);
+  await openFromMore(page, 'nav-faq');
   await expect(page).toHaveURL(/\/faq$/);
   await expect(page.getByTestId('faq-entry').first()).toBeVisible();
   await page.goBack();
+  if (isPhone(page)) {
+    // Back through More, which has only what works before the setup is done.
+    await expect(page.getByTestId('sign-out')).toBeVisible();
+    await expect(page.getByTestId('nav-settings')).toHaveCount(0);
+    await page.goBack();
+  }
   await expect(page).toHaveURL(/\/welcome$/);
 });

@@ -29,6 +29,15 @@ function start(profile: jest.Mock, user: { userId: string } | null = { userId: '
 describe('Setup', () => {
   beforeEach(() => localStorage.clear());
 
+  it('says the setup is waiting until it is done', async () => {
+    const setup = start(jest.fn().mockResolvedValue({ ...RANGE, isSaved: false }));
+    expect(setup.pending()).toBe(false);
+    await setup.isNeeded();
+    expect(setup.pending()).toBe(true);
+    setup.finish();
+    expect(setup.pending()).toBe(false);
+  });
+
   it('is needed until the preferences are saved, and then never asked about again on this device', async () => {
     const profile = jest.fn().mockResolvedValue({ ...RANGE, isSaved: false });
     const setup = start(profile);

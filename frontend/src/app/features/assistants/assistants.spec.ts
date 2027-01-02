@@ -2,7 +2,7 @@ import { environment } from '../../../environments/environment';
 import { openPage } from '../../testing/page';
 import { AssistantsPage } from './assistants';
 
-const open = (api: object) => openPage([{ path: 'assistants', component: AssistantsPage }], '/assistants', api);
+const open = (api: object) => openPage([{ path: 'settings/assistants', component: AssistantsPage }], '/settings/assistants', api);
 const ADDRESS = `${environment.apiBaseUrl}/mcp`;
 
 describe('AI assistants', () => {

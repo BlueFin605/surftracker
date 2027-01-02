@@ -108,7 +108,7 @@ describe('Check (FR6)', () => {
     expect(page.all('score')[0].textContent).toBe('5');
     expect(page.all('score')[7].textContent).not.toBe('5'); // 13:00, when the swell is up.
     expect(page.get('score-note').textContent).toContain('for 0.5 to 0.9 m of swell.');
-    expect(page.get('score-note').querySelector('a')?.getAttribute('href')).toBe('/profile');
+    expect(page.get('score-note').querySelector('a')?.getAttribute('href')).toBe('/settings');
   });
 
   it('opens a day with every daylight hour, tide times and past ratings, and goes back', async () => {

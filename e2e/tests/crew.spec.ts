@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addPlace, addRating, expectNoSidewaysScroll, friendWithCrew, startClean } from './support';
+import { addPlace, addRating, expectNoSidewaysScroll, friendWithCrew, startClean, openFromMore } from './support';
 
 test.beforeEach(({ page, request }) => startClean(page, request));
 
@@ -54,8 +54,7 @@ test("joins a crew, reads and hides a friend's surfs, then leaves", async ({ pag
   await page.getByTestId('confirm-ok').click();
   await expect(page.getByRole('alert')).toContainText('Someone else in your crew has logged surfs here');
 
-  await page.getByTestId('account-menu').click();
-  await page.getByTestId('nav-crew').click();
+  await openFromMore(page, 'nav-crew');
   await expect(page.getByTestId('member')).toHaveCount(2);
   await expect(page.getByTestId('remove-member')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
